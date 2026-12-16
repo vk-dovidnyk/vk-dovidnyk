@@ -158,6 +158,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <h2>Нормативні критерії швидкості для каналізаційних труб</h2>
 <ul class="small"><li>Зовнішні самопливні труби: ДБН В.2.5-75:2013 зі Зміною №1, пп. 8.4.1, 8.4.3, таблиця 6.</li><li>Труби КНС: п. 9.1.16 — попередні швидкості 0,7–1,5 м/с для всмоктувальних і 1,0–2,5 м/с для напірних труб у межах станції; для побутових стоків додатково враховується п. 8.4.1.</li><li>Внутрішні самопливні труби: ДБН В.2.5-64:2012 зі Зміною №1, п. 20.2 — v≥0,7 м/с; h/D≥0,3; v·√(h/D)≥K, K=0,5 для полімерних та 0,6 для інших труб.</li></ul>
 <p class="small">Канали, лотки, решітки, відкриті канави та споруди з некруглим поперечним перерізом не включені.</p>
+<p class="small">Офіційні реєстрові джерела: <a href="https://e-construction.gov.ua/laws_detail/3200391384846566485" target="_blank" rel="noopener">ДБН В.2.5-75:2013 зі Зміною №1</a> (пп. 8.4.1, 8.4.3, 9.1.16) та <a href="https://e-construction.gov.ua/laws_detail/3074969964927518256?doc_type=2" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною №1</a> (п. 20.2).</p>
 </section>
 <section class="panel" style="margin-top:18px">
 <h2>Застереження щодо застосування</h2>
@@ -425,7 +426,7 @@ function run(){
  if(method==="delta"&&$("viscosityMode").value==="manual"&&!(nu>0)){showError("Введіть додатну кінематичну в'язкість ν.");return;}
  if(material==="corrugated"&&!confirm("Для гофрованої труби застосовується кругова модель за ID. Внутрішній профіль може змінювати гідравлічні характеристики. Продовжити лише як попередню оцінку?"))return;
  const q=Ql/1000;let h,r,roots=[],notes=[];
- let maxFill=network==="domestic"?(allowedFill(Dmm)??1):1;
+ let maxFill=$("pipeUse").value==="external"&&network==="domestic"?(allowedFill(Dmm)??1):1;
  if(mode==="capacity"){
   const f=num("fill");if(!(f>0&&f<=1)){showError("h/D має бути більше 0 та не більше 1.");return;}
   h=D*f;r=calcAt(D,h,i,method,p);
@@ -469,7 +470,7 @@ function run(){
  }else if(pipeUse==="pumpSuction"||pipeUse==="pumpDischarge"){
   const vPipe=q/(Math.PI*D*D/4),vMin=pipeUse==="pumpSuction"?0.7:1.0,vMax=pipeUse==="pumpSuction"?1.5:2.5;
   const pass=vPipe>=vMin&&vPipe<=vMax;
-  pipeUseResult={cls:pass?"ok":"warn",title:pass?"Швидкість у попередньому діапазоні п. 9.1.16":"Швидкість поза попереднім діапазоном п. 9.1.16",detail:(pipeUse==="pumpSuction"?"Всмоктувальна":"Напірна в межах КНС")+" труба: "+fmt(vMin,1)+"–"+fmt(vMax,1)+" м/с; за Q/повною площею ID швидкість "+fmt(vPipe,3)+" м/с. Це попередня перевірка швидкості, не повний гідравлічний розрахунок напірної лінії КНС.",source:"ДБН В.2.5-75:2013 зі Зміною №1, п. 9.1.16."};
+  pipeUseResult={cls:pass?"ok":"warn",title:pass?"Швидкість у попередньому діапазоні п. 9.1.16":"Швидкість поза попереднім діапазоном п. 9.1.16",detail:(pipeUse==="pumpSuction"?"Всмоктувальна":"Напірна в межах КНС")+" труба: "+fmt(vMin,1)+"–"+fmt(vMax,1)+" м/с; за Q/повною площею ID швидкість "+fmt(vPipe,3)+" м/с. Це лише попередня оцінка швидкості повністю заповненої труби. Основні показники наповнення самопливної моделі не є розрахунком напірної лінії КНС.",source:"ДБН В.2.5-75:2013 зі Зміною №1, п. 9.1.16."};
   checks.push({warn:!pass,text:pipeUseResult.detail});
   if(network==="domestic"){
    const vminDomestic=minVelocity(Dmm,1,material);
