@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://vk-dovidnyk.github.io/vk-dovidnyk/</loc>
-  </url>
-  <url>
-    <loc>https://vk-dovidnyk.github.io/vk-dovidnyk/map.html</loc>
-  </url>
-  <url>
-    <loc>https://vk-dovidnyk.github.io/vk-dovidnyk/methodology.html</loc>
-  </url>
+  <url><loc>https://vk-dovidnyk.github.io/vk-dovidnyk/</loc></url>
+  <url><loc>https://vk-dovidnyk.github.io/vk-dovidnyk/map.html</loc></url>
+  <url><loc>https://vk-dovidnyk.github.io/vk-dovidnyk/methodology.html</loc></url>
 </urlset>
