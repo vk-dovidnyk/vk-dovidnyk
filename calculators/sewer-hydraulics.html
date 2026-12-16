@@ -489,7 +489,7 @@ function run(){
  }
 
  if(material==="corrugated")checks.push({warn:true,text:"Гофрована труба: кругова модель за ID є спрощенням; потрібна перевірка профілю."});
- if(pipeUseResult&&(pipeUseResult.cls==="warn"||pipeUseResult.cls==="bad"))notes.push(pipeUseResult.detail+" Джерело: "+pipeUseResult.source);
+ if(pipeUseResult)notes.push(pipeUseResult.title+": "+pipeUseResult.detail+" Джерело: "+pipeUseResult.source);
  notes.push(...checks.filter(c=>c.ok===false||c.warn).map(c=>c.text));
  const allPass=checks.every(c=>c.ok!==false&&!c.warn);
  $("resultIntro").className="status "+(allPass?"ok":"warn");
