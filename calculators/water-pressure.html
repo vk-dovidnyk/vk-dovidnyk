@@ -126,7 +126,7 @@ let lastResult=null, historyMemory=[];
 const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("uk-UA",{minimumFractionDigits:0,maximumFractionDigits:d}):"—";
 const n=id=>Number($(id).value);
 function getSelectedDn(){return DN_MAP.find(x=>x.dn===Number($("pipeSize").value))||null;}
-function selectedSteelSource(){const d=getSelectedDn();return d&&d.electric>530?STEEL_STANDARD_META.dstu9218:STEEL_STANDARD_META.dstu8943;}
+function selectedSteelSource(){const d=getSelectedDn();if(!d)return STEEL_STANDARD_META.dstu8943;if(d.electric>530)return STEEL_STANDARD_META.dstu9218;if(STEEL_DATA.some(x=>Math.abs(x.od_mm-d.electric)<0.01))return STEEL_STANDARD_META.catalog;return STEEL_STANDARD_META.dstu8943;}
 function populateSizes(){
  const material=$("material").value,sel=$("pipeSize");sel.innerHTML="";const sdr=$("peSdr").value||"11";
  const rows=DN_MAP.filter(d=>material!=="pe"||PE_DATA.some(p=>p.od_mm===d.pe&&p.sdr===sdr));
@@ -149,8 +149,8 @@ function updatePipe(){
   $("pipeDims").innerHTML=`<span class="chip">DN ${d.dn}</span><span class="chip">${grade}</span><span class="chip">SDR ${p.sdr}</span><span class="chip">PN ${pn??"—"}</span><span class="chip">OD ${fmt(p.od_mm,1)} мм</span><span class="chip">e ${fmt(p.wall_mm,1)} мм</span><span class="chip">ID ≈ ${fmt(id,1)} мм</span>`;
   $("pipeSource").textContent="DN→OD: надана таблиця відповідності; товщина стінки: каталог ELPLAST, стор. 5. ID за OD−2e; фактичний ID звірити з паспортом.";
  }else{
-  $("steelWallField").hidden=false;$("steelWall").innerHTML="";
-  if(p.wall_options&&p.wall_options.length){const previous=Number($("steelWall").value);p.wall_options.forEach(e=>{const o=document.createElement("option");o.value=String(e);o.textContent=fmt(e,2)+" мм";$("steelWall").appendChild(o);});const def=p.wall_options.includes(previous)?previous:(p.wall_options.includes(6)?6:p.wall_options[Math.floor(p.wall_options.length/2)]);$("steelWall").value=String(def);$("steelWall").hidden=false;$("steelWallManual").hidden=true;$("steelWallHint").textContent="Доступні товщини з вибірки таблиці ДСТУ 8943:2019 для цього OD. Остаточно звірити з повним стандартом та паспортом.";
+  const previousWall=Number($("steelWall").value);$("steelWallField").hidden=false;$("steelWall").innerHTML="";
+  if(p.wall_options&&p.wall_options.length){p.wall_options.forEach(e=>{const o=document.createElement("option");o.value=String(e);o.textContent=fmt(e,2)+" мм";$("steelWall").appendChild(o);});const def=p.wall_options.includes(previousWall)?previousWall:(p.wall_options.includes(6)?6:p.wall_options[Math.floor(p.wall_options.length/2)]);$("steelWall").value=String(def);$("steelWall").hidden=false;$("steelWallManual").hidden=true;$("steelWallHint").textContent="Доступні товщини з вибірки таблиці ДСТУ 8943:2019 для цього OD. Остаточно звірити з повним стандартом та паспортом.";
   }else{$("steelWall").hidden=true;$("steelWallManual").hidden=false;if($("steelWallManual").dataset.dn!==String(d.dn)){$("steelWallManual").value="";$("steelWallManual").dataset.dn=String(d.dn);}if(p.wall_min!=null&&p.wall_max!=null){$("steelWallManual").min=p.wall_min;$("steelWallManual").max=p.wall_max;$("steelWallHint").textContent=`Каталог містить діапазон e=${p.wall_min}…${p.wall_max} мм; точне значення введіть за паспортом.`;}else{$("steelWallManual").removeAttribute("min");$("steelWallManual").removeAttribute("max");$("steelWallHint").textContent="Для цього OD у підключеній бібліотеці немає підтвердженого переліку товщин. Введіть e за повною таблицею стандарту або паспортом виробника.";}}
   const e=$("steelWall").hidden?n("steelWallManual"):n("steelWall"),id=e>0?p.od_mm-2*e:null;
   $("pipeDims").innerHTML=`<span class="chip">DN ${d.dn}</span><span class="chip">Електрозварна сталь</span><span class="chip">OD ${fmt(p.od_mm,1)} мм</span>`+(e>0?`<span class="chip">e ${fmt(e,2)} мм</span><span class="chip">ID ≈ ${fmt(id,1)} мм</span>`:"");
