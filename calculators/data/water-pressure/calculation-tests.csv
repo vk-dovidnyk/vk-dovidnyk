@@ -1,0 +1,9 @@
+test_id,description,pipe_family_or_standard,OD_mm,wall_mm,ID_mm,Q_l_s,L_m,water_temp_C,expected_result_or_check,data_status
+CALC-PE-01,Control calculation from PE catalog,PE100 SDR17 / ELPLAST catalogue p.5,315,18.7,277.6,10,100,10,"Compare v, Re, lambda and i to the test reference values in this record; ID is OD−2e estimate",Catalogue dimensions; verify against product passport
+CALC-ST-01,Control calculation — new steel,Metinvest 2026 / EN 10217-1,114.3,3.6,107.1,10,100,10,"Compare v, Re, lambda and i to reference calculations",Catalogue range; selected wall thickness
+CALC-ST-02,Control calculation — polymer-coated steel,Metinvest 2026 / EN 10217-1; DBN K.1 row for internal polymer coating,114.3,4.0,106.3,10,100,10,"Compare v, Re, lambda and i to reference calculations",Catalogue range; selected wall thickness
+STEEL-D8943-01,DСТУ 8943 selected normative combination,DСТУ 8943:2019 Table 1,325,6,313,10,100,10,OD 325 and e 6 must be available in the selected row; displayed ID should equal 313 mm,Selected subset of the full normative table
+STEEL-D9218-01,Manual size within large straight-seam scope,DСТУ 9218:2023,630,10,610,100,100,10,Manual OD 630 is within 426–1420 mm scope; ID should equal 610 mm,Check thickness in full Table 5 or supplier passport
+STEEL-EN10224-01,Water-specific steel pipe — manual product dimensions,DСТУ EN 10224:2019 + Amendment 1,406.4,8,390.4,75,100,10,"Calculator must expose manual OD/e, calculate ID=390.4 mm and preserve the water-pipe standard as source",Dimensions must be read from full standard or product passport
+VALID-01,Reject invalid internal diameter,Manual input,100,60,-20,10,100,10,Calculation must reject ID<=0 or ID>=OD,Input validation
+VALID-02,Reject unsupported DСТУ 9218 diameter,DСТУ 9218:2023,400,8,384,20,100,10,Calculation must reject OD below 426 mm for this standard route,Scope validation
