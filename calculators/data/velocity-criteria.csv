@@ -22,6 +22,4 @@ water,internal_hot,plastic_metalplastic,,2.5,maximum,ДБН В.2.5-64:2012 зі 
 water,hot_circulation,normal,0.2,0.5,recommended,ДБН В.2.5-64:2012 зі Зміною №1 п.12.6,Поблизу циркуляційного насоса допускається 0.5–1.0 м/с
 sewer,external_domestic_gravity,by DN and H/D,table6,table8,min_and_max,ДБН В.2.5-75:2013 зі Зміною №1 пп.8.4.1,8.4.3 табл.6,,
 sewer,external_storm_gravity,P=0.33,0.6,,minimum,ДБН В.2.5-75:2013 зі Зміною №1 примітка 4 до табл.6,Перевірка за повного розрахункового наповнення
-sewer,pump_suction,preliminary,0.7,1.5,recommended_preliminary,ДБН В.2.5-75:2013 зі Зміною №1 п.9.1.16,Швидкість оцінюється як Q/A повністю заповненої труби; це не повний напірний розрахунок КНС
-sewer,pump_discharge,within_station,1.0,2.5,recommended_preliminary,ДБН В.2.5-75:2013 зі Зміною №1 п.9.1.16,Швидкість оцінюється як Q/A повністю заповненої труби; це не повний напірний розрахунок КНС
 sewer,internal_gravity_pipe,all,0.7,,minimum,ДБН В.2.5-64:2012 зі Зміною №1 п.20.2,Додатково h/D>=0.3 та v*sqrt(h/D)>=K; K=0.5 полімери K=0.6 інші
