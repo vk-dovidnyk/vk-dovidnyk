@@ -63,7 +63,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 </div>
 <input id="mode" type="hidden" value="solve">
 <div class="field full"><label for="segmentName">Назва ділянки трубопроводу</label><input id="segmentName" type="text" placeholder="Наприклад, К1–К2"></div>
-<div class="field full"><label for="pipeUse">Призначення трубопроводу</label><select id="pipeUse"><option value="external">Зовнішня самопливна труба (перевірка 8.4.1 та 8.4.3)</option><option value="pumpSuction">Труба КНС — всмоктувальна (попередній діапазон 9.1.16)</option><option value="pumpDischarge">Труба КНС — напірна в межах станції (попередній діапазон 9.1.16)</option><option value="internalGravity">Внутрішня самопливна каналізаційна труба (ДБН В.2.5-64, 20.2)</option><option value="custom">Інша труба — власний діапазон швидкості</option></select><div class="hint">Перевірка застосовується тільки до труб круглого перерізу. Канали, лотки, решітки та відкриті споруди не включені.</div></div>
+<div class="field full"><label for="pipeUse">Призначення трубопроводу</label><select id="pipeUse"><option value="external">Зовнішня самопливна труба (перевірка 8.4.1 та 8.4.3)</option><option value="internalGravity">Внутрішня самопливна каналізаційна труба (ДБН В.2.5-64, 20.2)</option><option value="custom">Інша труба — власний діапазон швидкості</option></select><div class="hint">Перевірка застосовується тільки до труб круглого перерізу. Канали, лотки, решітки та відкриті споруди не включені.</div></div>
 <div class="field full" id="customPipeVelocityField" hidden><div class="fields"><div class="field"><label for="customPipeVmin">Власна мінімальна швидкість, м/с</label><input id="customPipeVmin" type="number" min="0" step="any" placeholder="Необов’язково"></div><div class="field"><label for="customPipeVmax">Власна максимальна швидкість, м/с</label><input id="customPipeVmax" type="number" min="0" step="any" placeholder="Необов’язково"></div></div><div class="hint">Власний критерій, не вимога ДБН.</div></div>
 <div class="field"><label for="flow">Розрахункова витрата Q, л/с</label><input id="flow" type="number" min="0.001" step="any" value="25"></div>
 <div class="field"><label for="slope">Ухил трубопроводу i</label><input id="slope" type="number" min="0.00001" step="any" value="0.005"></div>
@@ -156,9 +156,9 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 </section>
 <section class="panel" style="margin-top:18px">
 <h2>Нормативні критерії швидкості для каналізаційних труб</h2>
-<ul class="small"><li>Зовнішні самопливні труби: ДБН В.2.5-75:2013 зі Зміною №1, пп. 8.4.1, 8.4.3, таблиця 6.</li><li>Труби КНС: п. 9.1.16 — попередні швидкості 0,7–1,5 м/с для всмоктувальних і 1,0–2,5 м/с для напірних труб у межах станції; для побутових стоків додатково враховується п. 8.4.1.</li><li>Внутрішні самопливні труби: ДБН В.2.5-64:2012 зі Зміною №1, п. 20.2 — v≥0,7 м/с; h/D≥0,3; v·√(h/D)≥K, K=0,5 для полімерних та 0,6 для інших труб.</li></ul>
+<ul class="small"><li>Зовнішні самопливні труби: ДБН В.2.5-75:2013 зі Зміною №1, пп. 8.4.1, 8.4.3, таблиця 6.</li><li>Внутрішні самопливні труби: ДБН В.2.5-64:2012 зі Зміною №1, п. 20.2 — v≥0,7 м/с; h/D≥0,3; v·√(h/D)≥K, K=0,5 для полімерних та 0,6 для інших труб.</li></ul>
 <p class="small">Канали, лотки, решітки, відкриті канави та споруди з некруглим поперечним перерізом не включені.</p>
-<p class="small">Офіційні реєстрові джерела: <a href="https://e-construction.gov.ua/laws_detail/3200391384846566485" target="_blank" rel="noopener">ДБН В.2.5-75:2013 зі Зміною №1</a> (пп. 8.4.1, 8.4.3, 9.1.16) та <a href="https://e-construction.gov.ua/laws_detail/3074969964927518256?doc_type=2" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною №1</a> (п. 20.2).</p>
+<p class="small">Офіційні реєстрові джерела: <a href="https://e-construction.gov.ua/laws_detail/3200391384846566485" target="_blank" rel="noopener">ДБН В.2.5-75:2013 зі Зміною №1</a> (пп. 8.4.1, 8.4.3) та <a href="https://e-construction.gov.ua/laws_detail/3074969964927518256?doc_type=2" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною №1</a> (п. 20.2).</p>
 </section>
 <section class="panel" style="margin-top:18px">
 <h2>Застереження щодо застосування</h2>
@@ -467,16 +467,6 @@ function run(){
   checks.push({ok:passV,text:"Швидкість внутрішньої труби: "+fmt(r.v,3)+" м/с; мінімум 0,7 м/с за п. 20.2."});
   checks.push({ok:passFill,text:"Наповнення h/D="+fmt(relFill,3)+"; мінімум 0,3 за п. 20.2."});
   checks.push({ok:passK,text:"Умова v·√(h/D)="+fmt(product,3)+"; потрібно ≥ "+fmt(K,1)+" за п. 20.2."});
- }else if(pipeUse==="pumpSuction"||pipeUse==="pumpDischarge"){
-  const vPipe=q/(Math.PI*D*D/4),vMin=pipeUse==="pumpSuction"?0.7:1.0,vMax=pipeUse==="pumpSuction"?1.5:2.5;
-  const pass=vPipe>=vMin&&vPipe<=vMax;
-  pipeUseResult={cls:pass?"ok":"warn",title:pass?"Швидкість у попередньому діапазоні п. 9.1.16":"Швидкість поза попереднім діапазоном п. 9.1.16",detail:(pipeUse==="pumpSuction"?"Всмоктувальна":"Напірна в межах КНС")+" труба: "+fmt(vMin,1)+"–"+fmt(vMax,1)+" м/с; за Q/повною площею ID швидкість "+fmt(vPipe,3)+" м/с. Це лише попередня оцінка швидкості повністю заповненої труби. Основні показники наповнення самопливної моделі не є розрахунком напірної лінії КНС.",source:"ДБН В.2.5-75:2013 зі Зміною №1, п. 9.1.16."};
-  checks.push({warn:!pass,text:pipeUseResult.detail});
-  if(network==="domestic"){
-   const vminDomestic=minVelocity(Dmm,1,material);
-   if(vminDomestic!==null)checks.push({ok:vPipe>=vminDomestic,text:"Для побутових стоків додатково за 8.4.1: v="+fmt(vPipe,3)+" м/с; мінімум для повного перерізу "+fmt(vminDomestic,2)+" м/с."});
-   else checks.push({warn:true,text:"Мінімальну швидкість побутових стоків за 8.4.1 необхідно перевірити вручну."});
-  }
  }else if(pipeUse==="custom"){
   const lo=num("customPipeVmin"),hi=num("customPipeVmax");
   if(lo>0&&hi>0&&lo>hi)pipeUseResult={cls:"bad",title:"Некоректний власний діапазон",detail:"Мінімальна швидкість більша за максимальну.",source:"Власний критерій."};
