@@ -8,7 +8,7 @@
 @page{size:A4 landscape;margin:10mm}@media print{body{background:#fff}.top,.hero,.input-panel,.result-panel,.sources-panel,footer,.no-print{display:none!important}main{padding:0}.wrap{max-width:none;padding:0}.history-panel{display:block!important;box-shadow:none;border:0;padding:0;margin:0!important}.history-table{min-width:0;width:100%;font-size:9px}.history-table th,.history-table td{border:1px solid #bbb;padding:4px}}
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html">ВК / ЗВК Довідник</a><a class="back" href="../index.html">← На головну</a></div></div>
-<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.0</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
+<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.1</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
 <main class="wrap"><div class="layout">
 <section class="panel input-panel"><h2>Вихідні дані ділянки</h2>
 <div class="fields">
@@ -180,7 +180,7 @@ function calcK12(v,d,nu,row,factor=1){
  const i=(lambda/d)*(v*v/(2*g));
  return {v,d,nu,C,A1,Re,lambda,i};
 }
-function updateFlowUnitHint(){$("flowUnitHint").textContent=$("flowUnit").value==="m3h"?"Витрата м³/год автоматично переводиться у л/с та м³/с для обчислень.":"Витрата л/с автоматично переводиться у м³/с для обчислень.";}
+function updateFlowUnitHint(){$("flowUnitHint").textContent=($("flowUnit").value==="m3h"?"Витрата м³/год автоматично переводиться у л/с та м³/с для обчислень. ":"Витрата л/с автоматично переводиться у м³/с для обчислень. ")+"Примітка: у формулі К.3 додатка К одиницю q зазначено як л/с; формула К.3 не використовується в цьому калькуляторі.";}
 function setVelocityFields(){}
 function evaluateWaterVelocity(v){
  const t=$("segmentUse").value,dn=Number($("pipeSize").value),make=(cls,title,detail,source)=>({cls,title,detail,source});
