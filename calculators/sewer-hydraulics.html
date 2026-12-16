@@ -30,7 +30,7 @@ button{border:0;border-radius:8px;padding:11px 16px;font-weight:750;font-size:13
 .metric{background:#f4f8fa;border:1px solid #e3edf1;border-radius:10px;padding:12px}
 .metric .k{font-size:11px;color:var(--muted)}.metric .v{font-size:22px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
 .metric .u{font-size:11px;color:var(--muted)}
-.status{padding:10px 12px;border-radius:9px;margin-top:12px;font-size:12px}
+.status{padding:10px 12px;border-radius:9px;margin-top:12px;font-size:12px}.pipe-use-check{padding:11px 13px;border-radius:9px;margin:10px 0;font-size:12px}.pipe-use-check.ok{background:#eaf5ef;color:var(--ok)}.pipe-use-check.warn{background:#fff6df;color:var(--warn)}.pipe-use-check.bad{background:#fff0ef;color:var(--bad)}.pipe-use-check.info{background:#edf5f8;color:#24536b}
 .status.info{background:#edf5f8;color:#24536b}.status.ok{background:#eaf5ef;color:var(--ok)}.status.warn{background:#fff6df;color:var(--warn)}.status.bad{background:#fff0ef;color:var(--bad)}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:#526979;background:#f7fafb}
 details{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}summary{font-size:13px;font-weight:750;cursor:pointer}
@@ -63,6 +63,8 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 </div>
 <input id="mode" type="hidden" value="solve">
 <div class="field full"><label for="segmentName">Назва ділянки трубопроводу</label><input id="segmentName" type="text" placeholder="Наприклад, К1–К2"></div>
+<div class="field full"><label for="pipeUse">Призначення трубопроводу</label><select id="pipeUse"><option value="external">Зовнішня самопливна труба (перевірка 8.4.1 та 8.4.3)</option><option value="pumpSuction">Труба КНС — всмоктувальна (попередній діапазон 9.1.16)</option><option value="pumpDischarge">Труба КНС — напірна в межах станції (попередній діапазон 9.1.16)</option><option value="internalGravity">Внутрішня самопливна каналізаційна труба (ДБН В.2.5-64, 20.2)</option><option value="custom">Інша труба — власний діапазон швидкості</option></select><div class="hint">Перевірка застосовується тільки до труб круглого перерізу. Канали, лотки, решітки та відкриті споруди не включені.</div></div>
+<div class="field full" id="customPipeVelocityField" hidden><div class="fields"><div class="field"><label for="customPipeVmin">Власна мінімальна швидкість, м/с</label><input id="customPipeVmin" type="number" min="0" step="any" placeholder="Необов’язково"></div><div class="field"><label for="customPipeVmax">Власна максимальна швидкість, м/с</label><input id="customPipeVmax" type="number" min="0" step="any" placeholder="Необов’язково"></div></div><div class="hint">Власний критерій, не вимога ДБН.</div></div>
 <div class="field"><label for="flow">Розрахункова витрата Q, л/с</label><input id="flow" type="number" min="0.001" step="any" value="25"></div>
 <div class="field"><label for="slope">Ухил трубопроводу i</label><input id="slope" type="number" min="0.00001" step="any" value="0.005"></div>
 <div class="field"><label for="material">Матеріал труби</label><select id="material">
@@ -91,7 +93,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <h2>Результати розрахунку</h2>
 <div id="resultIntro" class="status info">Введіть вихідні дані та натисніть «Розрахувати».</div>
 <div id="metrics" class="result-grid" style="margin-top:12px"></div>
-<div id="checks"></div>
+<div id="checks"></div><div id="pipeUseCheck"></div>
 <details open><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
 <details><summary>Нормативні перевірки та обмеження</summary><div id="normative" class="small" style="margin-top:9px"></div></details>
 <details><summary>Методика та формули</summary>
@@ -151,6 +153,12 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <li><a href="https://previewnorm.com/iec/IEC%2063461-2024%20PDF.pdf" target="_blank" rel="noopener">IEC 63461:2024</a> — таблиця B.3: кінематична в'язкість чистої води залежно від температури; для 10 °C ν=1,308·10⁻⁶ м²/с.</li>
 </ul>
 <p class="small">Для дощового стоку використання властивостей чистої води при 10 °C — початкове припущення, а не нормативне значення для всіх об'єктів. За потреби введіть ν за фактичною температурою/складом рідини.</p>
+</section>
+<section class="panel" style="margin-top:18px">
+<h2>Нормативні критерії швидкості для каналізаційних труб</h2>
+<ul class="small"><li>Зовнішні самопливні труби: ДБН В.2.5-75:2013 зі Зміною №1, пп. 8.4.1, 8.4.3, таблиця 6.</li><li>Труби КНС: п. 9.1.16 — попередні швидкості 0,7–1,5 м/с для всмоктувальних і 1,0–2,5 м/с для напірних труб у межах станції; для побутових стоків додатково враховується п. 8.4.1.</li><li>Внутрішні самопливні труби: ДБН В.2.5-64:2012 зі Зміною №1, п. 20.2 — v≥0,7 м/с; h/D≥0,3; v·√(h/D)≥K, K=0,5 для полімерних та 0,6 для інших труб.</li></ul>
+<p class="small">Канали, лотки, решітки, відкриті канави та споруди з некруглим поперечним перерізом не включені.</p>
+<p class="small">Офіційні реєстрові джерела: <a href="https://e-construction.gov.ua/laws_detail/3200391384846566485" target="_blank" rel="noopener">ДБН В.2.5-75:2013 зі Зміною №1</a> (пп. 8.4.1, 8.4.3, 9.1.16) та <a href="https://e-construction.gov.ua/laws_detail/3074969964927518256?doc_type=2" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною №1</a> (п. 20.2).</p>
 </section>
 <section class="panel" style="margin-top:18px">
 <h2>Застереження щодо застосування</h2>
@@ -390,7 +398,7 @@ function renderHistory(){
  $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>deleteHistory(b.dataset.del)));
  const side=$("sideHistory");
  if(side){
-  side.innerHTML=items.length?'<div class="side-history-list">'+items.slice(-5).reverse().map((x)=>`<div class="side-history-item"><strong>${x.segment||"Ділянка"} · ${x.designation||("ID "+x.ID+" мм")}</strong><span>${x.network} · ${x.method||"метод не вказано"} · ${x.roughness||""}</span><br><span>Q ${x.Q} л/с · h/D ${x.fill} · v ${x.v} м/с</span><br>${x.notes||"Без приміток"}</div>`).join("")+'</div>':'Збережених ділянок поки немає. Після розрахунку натисніть «Додати ділянку до відомості».';
+  side.innerHTML=items.length?'<div class="side-history-list">'+items.slice(-5).reverse().map((x)=>`<div class="side-history-item"><strong>${x.segment||"Ділянка"} · ${x.designation||("ID "+x.ID+" мм")}</strong><span>${x.network} · ${x.method||"метод не вказано"} · ${x.roughness||""}</span><span>${x.pipeUseNote||""}</span><br><span>Q ${x.Q} л/с · h/D ${x.fill} · v ${x.v} м/с</span><br>${x.notes||"Без приміток"}</div>`).join("")+'</div>':'Збережених ділянок поки немає. Після розрахунку натисніть «Додати ділянку до відомості».';
  }
 }
 function getHistory(){try{const raw=window.localStorage.getItem(STORAGE_KEY);return raw?JSON.parse(raw):memoryHistory;}catch(e){return memoryHistory;}}
@@ -418,7 +426,7 @@ function run(){
  if(method==="delta"&&$("viscosityMode").value==="manual"&&!(nu>0)){showError("Введіть додатну кінематичну в'язкість ν.");return;}
  if(material==="corrugated"&&!confirm("Для гофрованої труби застосовується кругова модель за ID. Внутрішній профіль може змінювати гідравлічні характеристики. Продовжити лише як попередню оцінку?"))return;
  const q=Ql/1000;let h,r,roots=[],notes=[];
- let maxFill=network==="domestic"?(allowedFill(Dmm)??1):1;
+ let maxFill=$("pipeUse").value==="external"&&network==="domestic"?(allowedFill(Dmm)??1):1;
  if(mode==="capacity"){
   const f=num("fill");if(!(f>0&&f<=1)){showError("h/D має бути більше 0 та не більше 1.");return;}
   h=D*f;r=calcAt(D,h,i,method,p);
@@ -435,23 +443,53 @@ function run(){
  if(r.valid===false||!Number.isFinite(r.v)){showError("Не вдалося визначити швидкість за вибраними параметрами. Перевірте Δ, a₂ та ν.");return;}
  const fill=h/D,actualQ=mode==="capacity"?r.Q:q,full=calcAt(D,D,i,method,p);
  let checks=[];
- if(network==="domestic"){
+ if($("pipeUse").value==="external" && network==="domestic"){
   const lim=allowedFill(Dmm);
   if(lim!==null)checks.push({ok:fill<=lim+1e-8,text:`Наповнення ${fmt(fill*100,1)} %; граничне за таблицею 6 — ${fmt(lim*100,0)} %.`});
   else checks.push({warn:true,text:"Межу наповнення для цього діаметра потрібно перевірити вручну за таблицею 6."});
   const vmin=minVelocity(Dmm,lim||fill,material);
   if(vmin!==null)checks.push({ok:r.v>=vmin,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; мінімальна ${fmt(vmin,2)} м/с.`});
   else checks.push({warn:true,text:"Мінімальну швидкість автоматично не визначено для цієї комбінації діаметра/наповнення."});
- }else{
+ }else if($("pipeUse").value==="external"){
   const P=num("returnPeriod"),vStorm=full.v;
   let vmin=Math.abs(P-.33)<.0001?.6:minVelocity(Dmm,1,material);
   if(vmin!==null)checks.push({ok:vStorm>=vmin,text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с; мінімальна для перевірки ${fmt(vmin,2)} м/с.`});
   else checks.push({warn:true,text:`Для P=${fmt(P,2)} роки критерій мінімальної швидкості потрібно звірити з таблицею 6 та примітками ДБН.`});
   checks.push({warn:true,text:"Розрахункове наповнення дощової мережі додатково перевірити за пп. 8.4.1 та 8.4.7 ДБН."});
  }
- const vmax=maxVelocity(material,network);
- checks.push({ok:r.v<=vmax,text:`Швидкість у робочому режимі ${fmt(r.v,3)} м/с; попередня межа vmax ${fmt(vmax,1)} м/с. Перевірте класифікацію матеріалу за п. 8.4.3.`});
+ let pipeUseResult=null;
+ const pipeUse=$("pipeUse").value;
+ if(pipeUse==="internalGravity"){
+  const K=["pvc","pe","pp","corrugated"].includes(material)?0.5:0.6;
+  const relFill=fill,product=r.v*Math.sqrt(relFill);
+  const passV=r.v>=0.7,passFill=relFill>=0.3,passK=product>=K,pass=passV&&passFill&&passK;
+  pipeUseResult={cls:pass?"ok":"warn",title:pass?"Внутрішня самопливна труба: умови 20.2 виконано":"Внутрішня самопливна труба: умову 20.2 не виконано",detail:"v="+fmt(r.v,3)+" м/с (мін. 0,7); h/D="+fmt(relFill,3)+" (мін. 0,3); v·√(h/D)="+fmt(product,3)+"; потрібно ≥ "+fmt(K,1)+" для "+(K===0.5?"полімерних":"інших")+" труб.",source:"ДБН В.2.5-64:2012 зі Зміною №1, п. 20.2."};
+  checks.push({ok:passV,text:"Швидкість внутрішньої труби: "+fmt(r.v,3)+" м/с; мінімум 0,7 м/с за п. 20.2."});
+  checks.push({ok:passFill,text:"Наповнення h/D="+fmt(relFill,3)+"; мінімум 0,3 за п. 20.2."});
+  checks.push({ok:passK,text:"Умова v·√(h/D)="+fmt(product,3)+"; потрібно ≥ "+fmt(K,1)+" за п. 20.2."});
+ }else if(pipeUse==="pumpSuction"||pipeUse==="pumpDischarge"){
+  const vPipe=q/(Math.PI*D*D/4),vMin=pipeUse==="pumpSuction"?0.7:1.0,vMax=pipeUse==="pumpSuction"?1.5:2.5;
+  const pass=vPipe>=vMin&&vPipe<=vMax;
+  pipeUseResult={cls:pass?"ok":"warn",title:pass?"Швидкість у попередньому діапазоні п. 9.1.16":"Швидкість поза попереднім діапазоном п. 9.1.16",detail:(pipeUse==="pumpSuction"?"Всмоктувальна":"Напірна в межах КНС")+" труба: "+fmt(vMin,1)+"–"+fmt(vMax,1)+" м/с; за Q/повною площею ID швидкість "+fmt(vPipe,3)+" м/с. Це лише попередня оцінка швидкості повністю заповненої труби. Основні показники наповнення самопливної моделі не є розрахунком напірної лінії КНС.",source:"ДБН В.2.5-75:2013 зі Зміною №1, п. 9.1.16."};
+  checks.push({warn:!pass,text:pipeUseResult.detail});
+  if(network==="domestic"){
+   const vminDomestic=minVelocity(Dmm,1,material);
+   if(vminDomestic!==null)checks.push({ok:vPipe>=vminDomestic,text:"Для побутових стоків додатково за 8.4.1: v="+fmt(vPipe,3)+" м/с; мінімум для повного перерізу "+fmt(vminDomestic,2)+" м/с."});
+   else checks.push({warn:true,text:"Мінімальну швидкість побутових стоків за 8.4.1 необхідно перевірити вручну."});
+  }
+ }else if(pipeUse==="custom"){
+  const lo=num("customPipeVmin"),hi=num("customPipeVmax");
+  if(lo>0&&hi>0&&lo>hi)pipeUseResult={cls:"bad",title:"Некоректний власний діапазон",detail:"Мінімальна швидкість більша за максимальну.",source:"Власний критерій."};
+  else if((lo>0&&r.v<lo)||(hi>0&&r.v>hi))pipeUseResult={cls:"warn",title:"Поза власним діапазоном",detail:"Фактична швидкість "+fmt(r.v,3)+" м/с; межі "+(lo>0?fmt(lo,2):"не задано")+"–"+(hi>0?fmt(hi,2):"не задано")+" м/с.",source:"Власний проєктний критерій."};
+  else pipeUseResult={cls:"info",title:"Власний критерій не виявив відхилень",detail:"Порівняння виконано за введеними користувачем межами.",source:"Власний проєктний критерій, не вимога ДБН."};
+ }
+ if(pipeUse==="external"){
+  const vmax=maxVelocity(material,network);
+  checks.push({ok:r.v<=vmax,text:"Швидкість у робочому режимі "+fmt(r.v,3)+" м/с; максимальна за п. 8.4.3 — "+fmt(vmax,1)+" м/с."});
+ }
+
  if(material==="corrugated")checks.push({warn:true,text:"Гофрована труба: кругова модель за ID є спрощенням; потрібна перевірка профілю."});
+ if(pipeUseResult&&(pipeUseResult.cls==="warn"||pipeUseResult.cls==="bad"))notes.push(pipeUseResult.detail+" Джерело: "+pipeUseResult.source);
  notes.push(...checks.filter(c=>c.ok===false||c.warn).map(c=>c.text));
  const allPass=checks.every(c=>c.ok!==false&&!c.warn);
  $("resultIntro").className="status "+(allPass?"ok":"warn");
@@ -461,12 +499,13 @@ function run(){
  $("metrics").innerHTML=metric("Наповнення h/D",fmt(fill*100,2)+" %","")+metric("Швидкість v",fmt(r.v,3),"м/с")+metric("Пропускна здатність Q",fmt(r.Q*1000,2),"л/с")+metric("Метод і параметри",methodValue,methodLabel)+metric("Гідравлічний радіус R",fmt(r.R,5),"м")+metric("Площа потоку A",fmt(r.A,5),"м²")+metric("Частка повної витрати",fmt(actualQ/full.Q*100,1),"від повного перерізу");
  $("roughnessSource").textContent=`Застосовано: ${methodValue}. Джерело: ${source}.`;
  $("checks").innerHTML=checks.map(c=>status(c.text,c.warn?"warn":c.ok?"ok":"bad")).join("");
- let rows=[["Тип мережі",network==="domestic"?"Господарсько-побутова":"Дощова"],["Матеріал",md.name],["Метод",methodLabel],["Параметри опору",methodValue],["Джерело параметрів",source],["ν",method==="delta"?nu.toExponential(3)+" м²/с":"не застосовується"],["Re",method==="delta"?fmt(r.Re,0):"не застосовується"],["λ",method==="delta"?fmt(r.lambda,6):"не застосовується"],["nₘ",method==="manning"?fmt(p.nManning,5):"не застосовується"],["ID",fmt(Dmm,2)+" мм"],["OD",$("od").value?fmt(num("od"),2)+" мм":"не задано"],["Q",fmt(actualQ*1000,3)+" л/с"],["Ухил",fmt(i,5)],["Наповнення",fmt(fill*100,2)+" %"],["Швидкість",fmt(r.v,3)+" м/с"],["Швидкість повного перерізу",fmt(full.v,3)+" м/с"],["Пропускна здатність повного перерізу",fmt(full.Q*1000,3)+" л/с"],["A",fmt(r.A,5)+" м²"],["χ",fmt(r.chi,5)+" м"],["R",fmt(r.R,5)+" м"]];
+ $("pipeUseCheck").innerHTML=pipeUseResult?'<div class="pipe-use-check '+pipeUseResult.cls+'"><strong>'+pipeUseResult.title+'</strong><br>'+pipeUseResult.detail+'<br><span>Джерело: '+pipeUseResult.source+'</span></div>':"";
+ let rows=[["Призначення труби",$("pipeUse").selectedOptions[0].textContent],["Перевірка швидкості",pipeUseResult?pipeUseResult.title+"; "+pipeUseResult.detail:"Базова перевірка зовнішньої самопливної труби"],["Тип мережі",network==="domestic"?"Господарсько-побутова":"Дощова"],["Матеріал",md.name],["Метод",methodLabel],["Параметри опору",methodValue],["Джерело параметрів",source],["ν",method==="delta"?nu.toExponential(3)+" м²/с":"не застосовується"],["Re",method==="delta"?fmt(r.Re,0):"не застосовується"],["λ",method==="delta"?fmt(r.lambda,6):"не застосовується"],["nₘ",method==="manning"?fmt(p.nManning,5):"не застосовується"],["ID",fmt(Dmm,2)+" мм"],["OD",$("od").value?fmt(num("od"),2)+" мм":"не задано"],["Q",fmt(actualQ*1000,3)+" л/с"],["Ухил",fmt(i,5)],["Наповнення",fmt(fill*100,2)+" %"],["Швидкість",fmt(r.v,3)+" м/с"],["Швидкість повного перерізу",fmt(full.v,3)+" м/с"],["Пропускна здатність повного перерізу",fmt(full.Q*1000,3)+" л/с"],["A",fmt(r.A,5)+" м²"],["χ",fmt(r.chi,5)+" м"],["R",fmt(r.R,5)+" м"]];
  if(method==="n1")rows.push(["C",fmt(r.C,4)],["y",fmt(r.y,5)]);
  if(method==="manning")rows.push(["Формула", "v=(1/nₘ)·R^(2/3)·√i"],["Примітка", "Метод Маннінга не є методом формул 8.2.1 ДБН"]);
  $("intermediate").innerHTML=`<table>${rows.map(x=>row(x[0],x[1])).join("")}${roots.length>1?row("Інші корені h/D",roots.slice(1).map(x=>fmt(x/D*100,2)+" %").join("; ")):""}</table>`;
  $("normative").innerHTML=`<p>${method==="manning"?"Метод Маннінга є довідковим альтернативним інженерним розрахунком і не замінює основний метод ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1.":"Нормативна основа: ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1, формули "+(method==="delta"?"(10), (14), (15) та таблиця 5":"(10)–(13)")+"."} Нормативні перевірки за пп. 8.3.1, 8.4.1, 8.4.3, 8.4.7, 8.5.1 та таблицями 5–6 залишаються окремими перевірками.</p><p>${methodLabel}. ${source}.</p><p>Це автоматизована частина перевірок; повний нормативний висновок здійснює проєктувальник.</p>`;
- lastResult={id:Date.now(),segment:$("segmentName").value.trim(),network:network==="domestic"?"Госп.-побутова":"Дощова",Q:fmt(actualQ*1000,3),ID:fmt(Dmm,1),OD:$("od").value||"",designation:$("designation").value,fill:fmt(fill*100,2)+" %",v:fmt(r.v,3),R:fmt(r.R,5),i:fmt(i,5),method:methodLabel,roughness:methodValue,source,Re:method==="delta"?fmt(r.Re,0):"—",lambda:method==="delta"?fmt(r.lambda,6):"—",material:md.name,notes:notes.join(" | ")||"Зауважень за перевіреними критеріями немає",checks};
+ lastResult={id:Date.now(),segment:$("segmentName").value.trim(),pipeUse:$("pipeUse").value,pipeUseNote:pipeUseResult?pipeUseResult.title+"; "+pipeUseResult.detail+"; "+pipeUseResult.source:"",network:network==="domestic"?"Госп.-побутова":"Дощова",Q:fmt(actualQ*1000,3),ID:fmt(Dmm,1),OD:$("od").value||"",designation:$("designation").value,fill:fmt(fill*100,2)+" %",v:fmt(r.v,3),R:fmt(r.R,5),i:fmt(i,5),method:methodLabel,roughness:methodValue,source,Re:method==="delta"?fmt(r.Re,0):"—",lambda:method==="delta"?fmt(r.lambda,6):"—",material:md.name,notes:notes.join(" | ")||"Зауважень за перевіреними критеріями немає",checks};
  $("addSegment").disabled=false;
 }
 function row(k,v){return `<tr><td>${k}</td><td>${v}</td></tr>`;}
@@ -485,6 +524,7 @@ $("deltaValue").addEventListener("input",()=>{});
 $("a2Value").addEventListener("input",()=>{});
 $("diameter").addEventListener("input",()=>{$("diameterSource").textContent="ID задано вручну; саме це значення використовується в розрахунку.";});
 $("calculate").addEventListener("click",run);
+$("pipeUse").addEventListener("change",()=>{$("customPipeVelocityField").hidden=$("pipeUse").value!=="custom";});
 $("addSegment").addEventListener("click",()=>{
  if(!lastResult)return;
  const items=getHistory();items.push(lastResult);saveHistory(items);$("addSegment").disabled=true;
@@ -492,7 +532,7 @@ $("addSegment").addEventListener("click",()=>{
 $("clearHistory").addEventListener("click",()=>{if(confirm("Очистити всю історію розрахунків на цьому пристрої?"))saveHistory([]);});
 $("goHistory").addEventListener("click",()=>document.querySelector(".history-panel").scrollIntoView({behavior:"smooth",block:"start"}));
 $("reset").addEventListener("click",()=>{ $("flow").value=25;$("slope").value=.005;$("diameter").value="";$("roughness").value="";$("deltaValue").value="";$("a2Value").value="";$("nuValue").value="0.00000149";$("designation").value="";$("od").value="";$("segmentName").value="";$("pipeSize").value="";$("pipeClass").value="SN4";$("calcMethod").value="delta";$("viscosityMode").value="domestic";renderPipeInfo();updateMethodControls();$("pipeDims").textContent="Оберіть типорозмір або власне значення.";$("fill").value=.7;setMode("solve");setNetwork("domestic");$("metrics").innerHTML="";$("checks").innerHTML="";$("intermediate").textContent="Поки немає розрахунку.";$("normative").textContent="";$("resultIntro").textContent="Введіть вихідні дані та натисніть «Розрахувати».";lastResult=null;$("addSegment").disabled=true;});
-renderPipeInfo();$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();$("manualDiameterField").hidden=true;$("manualODField").hidden=true;
+renderPipeInfo();$("customPipeVelocityField").hidden=true;$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();$("manualDiameterField").hidden=true;$("manualODField").hidden=true;
 })();
 </script>
 </body>
