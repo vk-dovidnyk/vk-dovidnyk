@@ -262,6 +262,32 @@ main.wrap{padding-top:9px}.layout{gap:11px}
     align-self: stretch !important;
   }
 }
+
+/* Compact cards: their content determines panel height; the workspace reserves
+   a full viewport only so the next wheel step can reveal the segment schedule. */
+@media (min-width: 1101px) {
+  .layout {
+    min-height: 100vh;
+    align-items: start !important;
+  }
+  .layout > section,
+  .layout > .input-panel,
+  .layout > .result-panel {
+    align-self: start !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .input-panel > .actions {
+    margin-top: 8px !important;
+    align-self: stretch !important;
+  }
+  .result-panel {
+    padding-bottom: 16px;
+  }
+}
+
 </style>
 </head>
 <body>
