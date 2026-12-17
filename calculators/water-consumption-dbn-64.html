@@ -256,42 +256,13 @@ function kminFor(kmax){
 }
 function streamEnabled(s){return s==='tot'||a5Mode.value==='all'||(s==='hot'&&a5Mode.value==='total-hot')||(s==='cold'&&a5Mode.value==='total-cold')}
 function peakForItem(it){const d=data.find(x=>x[0]===it.code),av=rowCalc(it).out;if(!['A1','A2','A3'].includes(it.special))return null;const get=(stream,count,kindLS,kindH)=>{if(!streamEnabled(stream))return {ls:null,h:null};if(!Number.isInteger(count)||count<1||!av[stream]||!(av[stream].qHour>0))return {ls:null,h:null};const q=av[stream].qHour*1000/count;return {ls:a5Lookup(q,count,kindLS),h:a5Lookup(q,count,kindH)}};if(it.special==='A1'&&residentialTable.value==='A6A9'){const vals=a6a9Lookup(getNorm(d,it.rangeNorm).total,it.qty);if(!vals)return null;return {method:'А.6–А.9',total:{ls:vals[0],h:vals[3]},hot:streamEnabled('hot')?{ls:vals[1],h:vals[4]}:{ls:null,h:null},cold:streamEnabled('cold')?{ls:vals[2],h:vals[5]}:{ls:null,h:null},av}}return {method:'А.5',total:get('tot',it.nTot,'total_ls','total_m3h'),hot:get('hot',it.nHot,'total_ls','total_m3h'),cold:get('cold',it.nCold,'cold_ls','cold_m3h'),av}}
-function minHour(peak,stream){
-  const key=stream==='tot'?'total':stream,average=peak.av[key==='total'?'tot':key].qHour,max=peak[key].h;
-  if(!(average>0)||!(max>0)||!Number.isFinite(max))return null;
-  const kmax=max/average,kmin=kminFor(kmax);
-  return kmin===null?null:average*kmin;
-}
-function renderMaxFlows(){
-  if(!wcdbn64)return;
-  const body=$('peakRows');body.innerHTML='';
-  const sums={total:{ls:0,h:0,min:0},hot:{ls:0,h:0,min:0},cold:{ls:0,h:0,min:0}};
-  const complete={total:true,hot:true,cold:true};
-  if(!items.length){body.innerHTML='<tr><td colspan="12">Додайте споживачів у вихідних даних.</td></tr>';Object.keys(sums).forEach(s=>{complete[s]=false});}
-  items.forEach(it=>{
-    const peak=peakForItem(it),tr=document.createElement('tr');
-    if(!peak){
-      const td=document.createElement('td');td.colSpan=12;td.textContent=it.name+': немає розрахунку за А.5–А.9 (для цієї категорії таблиці не застосовуються або вихідні дані поза межами таблиць).';tr.append(td);body.append(tr);
-      ['total','hot','cold'].forEach(s=>{if(it[s==='total'?'total':s==='hot'?'hot':'total']>0)complete[s]=false});
-      return;
-    }
-    const min={total:minHour(peak,'tot'),hot:minHour(peak,'hot'),cold:minHour(peak,'cold')};
-    const streams=[['total',peak.total],['hot',peak.hot],['cold',peak.cold]];
-    streams.forEach(([s,v])=>{
-      const active=peak.av[s==='total'?'tot':s].qDay>0;
-      if(active&&(!Number.isFinite(v.ls)||!Number.isFinite(v.h)||!Number.isFinite(min[s])))complete[s]=false;
-      if(Number.isFinite(v.ls))sums[s].ls+=v.ls;
-      if(Number.isFinite(v.h))sums[s].h+=v.h;
-      if(Number.isFinite(min[s]))sums[s].min+=min[s];
-    });
-    const coeff=(s,stream)=>{const avg=peak.av[stream].qHour,max=peak[s].h;if(!(avg>0)||!(max>0))return '—';const km=max/avg,kn=kminFor(km);return fmt(km,2)+' / '+fmt(kn,2)};const coeffText='Заг.: '+coeff('total','tot')+'; гар.: '+coeff('hot','hot')+'; хол.: '+coeff('cold','cold');const cells=[it.name,peak.method,coeffText,fmt(peak.total.ls,2),fmt(peak.total.h,2),fmt(peak.hot.ls,2),fmt(peak.hot.h,2),fmt(peak.cold.ls,2),fmt(peak.cold.h,2),fmt(min.total,3),fmt(min.hot,3),fmt(min.cold,3)];
-    cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});body.append(tr);
-  });
-  // Не підсумовуємо позиційні максимуми: для мережевої ділянки потрібне
-  // окреме групування споживачів/приладів згідно з п. 5.2 ДБН.
-  ['peakTotalLs','peakTotalM3h','peakHotLs','peakHotM3h','peakColdLs','peakColdM3h',
-   'minTotalM3h','minHotM3h','minColdM3h'].forEach(id=>$(id).textContent='—');
-}
+function minHour(peak,stream){const key=stream==='tot'?'total':stream,average=peak.av[key==='total'?'tot':key]?.qHour,max=peak[key]?.h;if(!(average>0)||!(max>0)||!Number.isFinite(max))return null;const kmin=kminFor(max/average);return kmin===null?null:average*kmin}
+function combinedPeak(){const all=allItems(),active=all.filter(it=>['A1','A2','A3'].includes(it.special));if(!active.length)return null;const av={tot:0,hot:0,cold:0},countsSum={tot:0,hot:0,cold:0};active.forEach(it=>{const o=rowCalc(it).out;for(const s of ['tot','hot','cold']){if(o[s].qHour!==null)av[s]+=o[s].qHour;const n=s==='tot'?it.nTot:s==='hot'?it.nHot:it.nCold;if(Number.isInteger(n)&&n>0)countsSum[s]+=n}});let vals=null,method='А.5 (спільний розрахунок)';const residential=active.every(it=>it.special==='A1'),norms=[...new Set(active.filter(it=>it.special==='A1').map(it=>getNorm(data.find(d=>d[0]===it.code),it.rangeNorm).total))];if(residential&&residentialTable.value==='A6A9'&&norms.length===1){const u=active.reduce((a,it)=>a+it.qty,0);vals=a6a9Lookup(norms[0],u);method='А.6–А.9 (спільний розрахунок)';if(vals){const total={ls:vals[0],h:vals[3]},hot=streamEnabled('hot')?{ls:vals[1],h:vals[4]}:{ls:null,h:null},cold=streamEnabled('cold')?{ls:vals[2],h:vals[5]}:{ls:null,h:null};return {method,total,hot,cold,av}}}
+const get=(s,kindLS,kindH)=>{if(!streamEnabled(s))return {ls:null,h:null};const n=countsSum[s],q=av[s];if(!(q>0)||!Number.isInteger(n)||n<1)return {ls:null,h:null};const specific=q*1000/n;return {ls:a5Lookup(specific,n,kindLS),h:a5Lookup(specific,n,kindH)}};return {method,total:get('tot','total_ls','total_m3h'),hot:get('hot','total_ls','total_m3h'),cold:get('cold','cold_ls','cold_m3h'),av}}
+function combinedDailyMax(){const src=items.filter(it=>it.special==='A1'||it.special==='A2'),out={tot:null,hot:null,cold:null};if(!src.length)return out;if(sumMethod.value==='ordinary'){for(const s of ['tot','hot','cold']){let sum=0,ok=true;src.forEach(it=>{const v=rowCalc(it).out[s].qMax;if(v===null||!Number.isFinite(v))ok=false;else sum+=v});out[s]=ok?sum:null}return out}for(const s of ['tot','hot','cold']){let day=0,hour=0,count=0,ok=true;src.forEach(it=>{const o=rowCalc(it).out[s],n=counts(it,s);if(o.qDay===null||o.qHour===null||!Number.isInteger(n)||n<1){if(o.qDay>0)ok=false;return}day+=o.qDay;hour+=o.qHour;count+=n});const specific=count>0?hour*1000/count:null,kd=specific?kdFor(specific,count):null;out[s]=ok&&kd!==null?day*kd:null}return out}
+function renderMaxFlows(){if(!wcdbn64)return;const body=$('peakRows');body.innerHTML='';const all=allItems();if(!all.length)body.innerHTML='<tr><td colspan="12">Додайте споживачів у вихідних даних.</td></tr>';all.forEach(it=>{const peak=peakForItem(it),tr=document.createElement('tr');if(!peak){const td=document.createElement('td');td.colSpan=12;td.textContent=it.name+': немає розрахунку за А.5–А.9 або дані поза межами таблиць.';tr.append(td);body.append(tr);return}const min={total:minHour(peak,'tot'),hot:minHour(peak,'hot'),cold:minHour(peak,'cold')},coeff=(s,stream)=>{const avg=peak.av[stream].qHour,max=peak[s].h;if(!(avg>0)||!(max>0))return '—';const km=max/avg,kn=kminFor(km);return fmt(km,2)+' / '+fmt(kn,2)},coeffText='Заг.: '+coeff('total','tot')+'; гар.: '+coeff('hot','hot')+'; хол.: '+coeff('cold','cold'),cells=[it.name,peak.method,coeffText,fmt(peak.total.ls,2),fmt(peak.total.h,2),fmt(peak.hot.ls,2),fmt(peak.hot.h,2),fmt(peak.cold.ls,2),fmt(peak.cold.h,2),fmt(min.total,3),fmt(min.hot,3),fmt(min.cold,3)];cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});body.append(tr)});
+let aggregate;if(sumMethod.value==='ordinary'){const sums={total:{ls:0,h:0},hot:{ls:0,h:0},cold:{ls:0,h:0}},valid={total:true,hot:true,cold:true};all.forEach(it=>{const p=peakForItem(it);if(!p){return}for(const [s,key] of [['total','tot'],['hot','hot'],['cold','cold']]){if(!streamEnabled(key))continue;const active=p.av[key].qHour>0;if(active&&(!Number.isFinite(p[s].ls)||!Number.isFinite(p[s].h)))valid[s]=false;if(Number.isFinite(p[s].ls))sums[s].ls+=p[s].ls;if(Number.isFinite(p[s].h))sums[s].h+=p[s].h}});aggregate={method:'Звичайне',total:{ls:valid.total?sums.total.ls:null,h:valid.total?sums.total.h:null},hot:{ls:valid.hot?sums.hot.ls:null,h:valid.hot?sums.hot.h:null},cold:{ls:valid.cold?sums.cold.ls:null,h:valid.cold?sums.cold.h:null},av:{tot:{qHour:all.reduce((a,it)=>a+(rowCalc(it).out.tot.qHour||0),0)},hot:{qHour:all.reduce((a,it)=>a+(rowCalc(it).out.hot.qHour||0),0)},cold:{qHour:all.reduce((a,it)=>a+(rowCalc(it).out.cold.qHour||0),0)}}}}else{aggregate=combinedPeak();if(aggregate)aggregate.method='За ДБН · '+aggregate.method}
+const mins=aggregate?{total:minHour(aggregate,'tot'),hot:minHour(aggregate,'hot'),cold:minHour(aggregate,'cold')}:{total:null,hot:null,cold:null},daily=combinedDailyMax();$('qmax').textContent=fmt(daily.tot,3);$('qhmax').textContent=fmt(daily.hot,3);$('qcmax').textContent=fmt(daily.cold,3);$('peakTotalLs').textContent=fmt(aggregate?.total.ls,2);$('peakTotalM3h').textContent=fmt(aggregate?.total.h,3);$('peakHotLs').textContent=fmt(aggregate?.hot.ls,2);$('peakHotM3h').textContent=fmt(aggregate?.hot.h,3);$('peakColdLs').textContent=fmt(aggregate?.cold.ls,2);$('peakColdM3h').textContent=fmt(aggregate?.cold.h,3);$('minTotalM3h').textContent=fmt(mins.total,3);$('minHotM3h').textContent=fmt(mins.hot,3);$('minColdM3h').textContent=fmt(mins.cold,3)}
 
 $('printReport').addEventListener('click',()=>window.print());
 loadWcdbn64();
