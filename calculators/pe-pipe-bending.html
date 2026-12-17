@@ -60,6 +60,49 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 @media(max-width:850px){.layout{grid-template-columns:1fr}.nav{height:62px}.hero{padding:21px 0 23px}}
 @media(max-width:540px){.wrap{padding:0 13px}.panel{padding:14px}.nav{padding:0 13px}.brand{font-size:16px}.logo{width:35px;height:35px;flex-basis:35px}.hero p{font-size:12px}}
 @media print{body{background:#fff}.top,.hero,footer,.actions{display:none!important}main{padding:0}.wrap{max-width:none;padding:0}.layout{display:block}.panel{box-shadow:none;margin-bottom:12px;break-inside:avoid}}
+
+/* Print-only explanatory note (A4). */
+.print-report{display:none;color:#182b39;background:#fff;font-family:Arial,"Segoe UI",sans-serif}
+.report-head{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid #173e58;padding-bottom:10px;margin-bottom:16px}
+.report-brand{display:flex;align-items:center;gap:10px}
+.report-brand img{width:42px;height:42px;object-fit:contain}
+.report-brand strong{display:block;color:#12334b;font-size:14px;letter-spacing:.45px}
+.report-brand span{display:block;color:#637584;font-size:9px;margin-top:3px}
+.report-date{text-align:right;font-size:9px;color:#687987}
+.report-date strong{display:block;color:#243f53;font-size:11px;margin-top:3px}
+.report-title{text-align:center;font-size:17px;line-height:1.25;letter-spacing:.2px;margin:0 0 3px;color:#12334b}
+.report-subtitle{text-align:center;font-size:10px;color:#687987;margin:0 0 13px}
+.report-meta{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
+.report-meta-item{border:1px solid #dce5eb;border-radius:5px;padding:6px 8px;font-size:9px;min-width:0}
+.report-meta-item span{display:block;color:#687987;font-size:8px;text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px}
+.report-meta-item strong{font-weight:700;overflow-wrap:anywhere}
+.report-section{margin:10px 0 0;break-inside:avoid}
+.report-section h2{font-size:10px;text-transform:uppercase;letter-spacing:.45px;color:#174d6d;border-bottom:1px solid #cbd9e1;padding-bottom:4px;margin:0 0 6px}
+.report-table{width:100%;border-collapse:collapse;font-size:9px;margin:0}
+.report-table th,.report-table td{border:1px solid #dce4e9;padding:5px 7px;text-align:left;vertical-align:top}
+.report-table th{background:#f1f5f7;color:#385568;font-weight:700}
+.report-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.report-formula{border:1px solid #dce5eb;background:#f6f9fa;border-radius:5px;padding:8px 10px;text-align:center;color:#12334b;font-family:"Times New Roman",serif;font-size:14px;line-height:1.5}
+.report-substitution{font-family:"Times New Roman",serif;font-size:12px;text-align:center;margin:6px 0 0;color:#2c4658}
+.report-result{border:1.5px solid #1b6c83;border-radius:6px;background:#f0f7f8;padding:9px 12px;text-align:center;margin-top:8px;break-inside:avoid}
+.report-result span{display:block;color:#5e7582;font-size:8px;letter-spacing:.55px;text-transform:uppercase}
+.report-result strong{display:block;color:#12334b;font-size:23px;line-height:1.25;margin:3px 0}
+.report-result small{font-size:10px;color:#496474}
+.report-check{border:1px solid #dce4e9;border-left:4px solid #18794e;padding:7px 9px;font-size:9px;line-height:1.45;margin-top:7px}
+.report-check.fail{border-left-color:#b42318}
+.report-notes{font-size:8.4px;line-height:1.42;color:#586c79;margin:0;padding-left:15px}
+.report-notes li{margin:2px 0}
+.report-footer{border-top:1px solid #dce4e9;margin-top:12px;padding-top:6px;display:flex;justify-content:space-between;gap:12px;color:#7a8993;font-size:8px}
+@page{size:A4 portrait;margin:11mm 12mm}
+@media print{
+ html,body{margin:0!important;padding:0!important;background:#fff!important;color:#182b39!important}
+ .top,.hero,footer,.layout,.notice{display:none!important}
+ main.wrap{display:block!important;max-width:none!important;width:auto!important;margin:0!important;padding:0!important}
+ .print-report{display:block!important;width:100%!important}
+ .report-section,.report-result,.report-meta{break-inside:avoid}
+ a{color:inherit;text-decoration:none}
+}
+
 </style>
 </head>
 <body>
@@ -76,6 +119,14 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 <div class="layout">
 <section class="panel">
 <h2>Вихідні дані</h2>
+<div class="field">
+<label for="objectName">Назва об’єкта (необов’язково)</label>
+<input id="objectName" type="text" maxlength="160" placeholder="Наприклад, житловий комплекс">
+</div>
+<div class="field">
+<label for="segmentName">Назва ділянки / трубопроводу (необов’язково)</label>
+<input id="segmentName" type="text" maxlength="160" placeholder="Наприклад, водопровід від ВК-1 до ВК-2">
+</div>
 <div class="field">
 <label for="materialPreset">Матеріал труби / джерело характеристик</label>
 <select id="materialPreset">
@@ -108,7 +159,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 <div class="actions">
 <button class="primary" id="calculate" type="button">Перерахувати</button>
 <button class="secondary" id="reset" type="button">Скинути поля</button>
-<button class="secondary" type="button" onclick="window.print()">Друк / PDF</button>
+<button class="secondary" id="printReportButton" type="button">Друк пояснювальної записки / PDF</button>
 </div>
 <div class="warning">Розрахунок за цією формулою не замінює перевірку мінімального радіуса, температури монтажу, SDR та інших обмежень, установлених виробником конкретної труби. Для проєкту слід приймати найсуворіше з застосовних обмежень.</div>
 </section>
@@ -149,6 +200,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 </details>
 </section>
 </div>
+<section id="printReport" class="print-report" aria-hidden="true"></section>
 <div class="notice">Важливо: результат характеризує лише мінімальний радіус за формулою (26). Він не є повною перевіркою міцності трубопроводу, деформацій, стійкості чи придатності способу укладання.</div>
 </main>
 <footer><div class="wrap">ВК / ЗВК Довідник · Інженерні розрахунки та довідкові матеріали</div></footer>
@@ -236,6 +288,100 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
   $("actualRadius").value="";
   applyPreset();
  });
+
+ function escapeHtml(value){
+  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ }
+ function reportDate(){
+  return new Intl.DateTimeFormat("uk-UA",{day:"2-digit",month:"long",year:"numeric"}).format(new Date());
+ }
+ function buildPrintReport(){
+  calculate();
+  const htmlResult=$("result").querySelector(".result-value");
+  const D=num("diameter"),E0=num("elasticity"),sigma=num("strength");
+  const actualRaw=$("actualRadius").value.trim();
+  const actual=actualRaw===""?NaN:Number(actualRaw);
+  if(!htmlResult||!Number.isFinite(D)||D<=0||!Number.isFinite(E0)||E0<=0||!Number.isFinite(sigma)||sigma<=0){
+   alert("Неможливо сформувати записку: перевірте вихідні дані та виконайте коректний розрахунок.");
+   return false;
+  }
+  if(actualRaw!==""&&(!Number.isFinite(actual)||actual<=0)){
+   alert("Перевірте фактичний радіус вигину: він має бути додатним числом або порожнім.");
+   return false;
+  }
+  const Rmin=E0*D/(2*sigma),ratio=Rmin/D;
+  const material=$("materialPreset").value;
+  const preset=presets[material];
+  const materialName=preset?preset.label:"Інший полімерний матеріал";
+  const presetUnchanged=Boolean(preset&&E0===preset.E0&&sigma===preset.sigma);
+  let characteristicSource;
+  if(presetUnchanged){
+   characteristicSource="Довідкові значення таблиці А.2 ДСТУ-Н Б В.2.5-40:2009";
+  }else if(preset){
+   characteristicSource="Шаблон "+preset.label+"; E₀ та/або σ змінені користувачем";
+  }else{
+   characteristicSource="Власні значення, введені користувачем за документацією матеріалу";
+  }
+  const objectName=$("objectName").value.trim();
+  const segmentName=$("segmentName").value.trim();
+  const meta=(objectName||segmentName)?
+   '<div class="report-meta">'+
+    (objectName?'<div class="report-meta-item"><span>Об’єкт</span><strong>'+escapeHtml(objectName)+'</strong></div>':'')+
+    (segmentName?'<div class="report-meta-item"><span>Ділянка / трубопровід</span><strong>'+escapeHtml(segmentName)+'</strong></div>':'')+
+   '</div>':'';
+  let check="";
+  if(actualRaw!==""){
+   const passed=actual>=Rmin;
+   check='<div class="report-section"><h2>5. Перевірка фактичного радіуса</h2>'+
+    '<table class="report-table"><tr><th>Фактичний радіус R</th><th>Мінімальний радіус Rmin</th><th>Результат перевірки</th></tr>'+
+    '<tr><td>'+fmt(actual,1)+' мм</td><td>'+fmt(Rmin,1)+' мм</td><td>'+(passed?'Відповідає критерію R ≥ Rmin':'Не відповідає критерію R ≥ Rmin')+'</td></tr></table>'+
+    '<div class="report-check '+(passed?'':'fail')+'">'+(passed?'Фактичний радіус не менший за розрахунковий мінімум.':'Фактичний радіус менший за розрахунковий мінімум. Необхідно збільшити радіус або переглянути рішення.')+'</div></div>';
+  }
+  const numbering=actualRaw!==""?"6.":"5.";
+  const noteItems=[
+   "За п. 7.2.3 ДСТУ-Н Б В.2.5-40:2009 вигин труби такого радіуса доцільно використовувати для повороту траси зовнішнього водопроводу.",
+   "Для ПЕ 100 у надрукованій таблиці А.2 зазначено «ПЕ 10»; у цій записці позначення редакційно прийнято як ПЕ 100 відповідно до переліку матеріалів у п. 1 стандарту. Числові показники колонки не змінювалися.",
+   "Довідкові характеристики таблиці А.2 не замінюють технічну документацію виробника. Перевірте допустимий радіус за температури монтажу, SDR та іншими вимогами виробника; застосовується суворіше обмеження.",
+   "Розрахунок перевіряє лише критерій формули (26) і не є повною перевіркою міцності, стійкості чи придатності способу укладання."
+  ];
+  if(material!=="pe100")noteItems.splice(1,1);
+  $("printReport").innerHTML=
+   '<div class="report-head"><div class="report-brand"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК ДОВІДНИК</strong><span>Проєктування зовнішніх мереж і споруд ВК</span></div></div>'+
+   '<div class="report-date">Дата формування<strong>'+reportDate()+'</strong></div></div>'+
+   '<h1 class="report-title">РОЗРАХУНОК МІНІМАЛЬНОГО РАДІУСА ВИГИНУ ПЕ-ТРУБ</h1>'+
+   '<p class="report-subtitle">Коротка пояснювальна записка</p>'+
+   meta+
+   '<div class="report-section"><h2>1. Вихідні дані</h2>'+
+   '<table class="report-table"><tr><th>Параметр</th><th>Значення</th></tr>'+
+   '<tr><td>Матеріал труби</td><td>'+escapeHtml(materialName)+'</td></tr>'+
+   '<tr><td>Зовнішній діаметр D</td><td>'+fmt(D,2)+' мм</td></tr>'+
+   '<tr><td>Короткочасний модуль пружності E₀</td><td>'+fmt(E0,2)+' МПа</td></tr>'+
+   '<tr><td>Розрахункова міцність σ (границя текучості при розтягу)</td><td>'+fmt(sigma,2)+' МПа</td></tr>'+
+   '<tr><td>Джерело характеристик</td><td>'+escapeHtml(characteristicSource)+'</td></tr></table></div>'+
+   '<div class="report-section"><h2>2. Нормативна основа</h2>'+
+   '<p style="font-size:9px;line-height:1.4;margin:0 0 6px">ДСТУ-Н Б В.2.5-40:2009, п. 7.2.3, формула (26) — визначення мінімального радіуса вигину труби для повороту траси зовнішнього водопроводу.</p>'+
+   '<div class="report-formula">R<sub>min</sub> = (E<sub>0</sub> · D) / (2 · σ)</div></div>'+
+   '<div class="report-section"><h2>3. Підстановка вихідних даних</h2>'+
+   '<div class="report-substitution">R<sub>min</sub> = ('+fmt(E0,2)+' · '+fmt(D,2)+') / (2 · '+fmt(sigma,2)+') = '+fmt(Rmin,1)+' мм</div></div>'+
+   '<div class="report-section"><h2>4. Результат розрахунку</h2>'+
+   '<div class="report-result"><span>Мінімальний радіус вигину</span><strong>'+fmt(Rmin,1)+' мм</strong><small>'+fmt(Rmin/1000,3)+' м · '+fmt(ratio,2)+' × D</small></div></div>'+
+   check+
+   '<div class="report-section"><h2>'+numbering+' Примітки</h2><ul class="report-notes">'+noteItems.map(item=>'<li>'+escapeHtml(item)+'</li>').join('')+'</ul></div>'+
+   '<div class="report-footer"><span>ВК / ЗВК Довідник · Розрахунок за формулою (26)</span><span>Сформовано автоматично</span></div>';
+  return true;
+ }
+ function printExplanatoryNote(){
+  if(!buildPrintReport())return;
+  const material=$("materialPreset").value==="pe80"?"PE80":$("materialPreset").value==="pe100"?"PE100":"CUSTOM";
+  const diameter=Number($("diameter").value);
+  const diameterLabel=Number.isFinite(diameter)&&diameter>0?"_DN"+String(diameter).replace(/\./g,"_"):"";
+  const originalTitle=document.title;
+  document.title="Rozrahunok_vyhin_"+material+diameterLabel;
+  window.addEventListener("afterprint",()=>{document.title=originalTitle;},{once:true});
+  window.print();
+ }
+ $("printReportButton").addEventListener("click",printExplanatoryNote);
+ window.addEventListener("beforeprint",()=>{buildPrintReport();});
  calculate();
 })();
 </script>
