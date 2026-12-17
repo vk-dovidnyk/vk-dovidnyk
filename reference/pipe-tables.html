@@ -99,8 +99,16 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 .ref-data-table th{background:#eaf2f6;color:#284d63;text-align:left;padding:8px;border-bottom:1px solid #d4e1e7}
 .ref-data-table td{padding:7px 8px;border-bottom:1px solid #e4ecef;font-variant-numeric:tabular-nums}
 .ref-data-table tr.selected{background:#eef8f7}
-.ref-classic-table{min-width:1050px;border-collapse:separate;border-spacing:0;font-size:11px;font-variant-numeric:tabular-nums}
-.ref-classic-table th,.ref-classic-table td{min-width:68px;text-align:center;white-space:nowrap;border-right:1px solid #d8e3e8;border-bottom:1px solid #d8e3e8;padding:6px 7px}
+.ref-classic-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:10px;font-variant-numeric:tabular-nums}
+.ref-classic-table th,.ref-classic-table td{min-width:0;text-align:center;white-space:nowrap;overflow:hidden;border-right:1px solid #d8e3e8;border-bottom:1px solid #d8e3e8;padding:5px 2px}
+#luki-classic-table th:first-child{width:62px}
+#luki-classic-table td .qv-pair{display:flex;flex-direction:column;gap:1px;line-height:1.15;font-size:9px}
+#luki-classic-table td .qv-pair span{display:block}
+#luki-classic-table td .qv-pair b{color:#345b72;font-size:8px;font-weight:650}
+#luki-classic-table tbody th{font-size:9px}
+#luki-classic-table thead th{font-size:9px;padding:5px 1px}
+#luki-classic-table{min-width:0}
+@media(max-width:720px){#luki-classic-table{min-width:760px}.source-panel:has(#luki-classic-table) .table-wrap{overflow-x:auto}}
 .ref-classic-table thead th{background:#eaf2f6;color:#244b61;font-weight:750;position:sticky;top:0;z-index:3}
 .ref-classic-table thead tr:nth-child(2) th{top:32px}
 .ref-classic-table thead th:first-child{left:0;z-index:5}
@@ -199,7 +207,7 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <div class="field"><label for="luki-kind">Тип перерізу</label><select id="luki-kind"><option value="circle">Кругла самопливна труба</option><option value="rect">Прямокутний канал / лоток</option><option value="dyker">Дюкер, повне заповнення</option></select></div>
 <div class="field"><label for="luki-size" id="luki-size-label">Внутрішній діаметр D, мм</label><select id="luki-size" aria-label="Діаметр труби або ширина каналу"></select></div>
 <div class="field" id="luki-fill-field"><label for="luki-fill" id="luki-fill-label">Наповнення h/D</label><input id="luki-fill" type="number" min="0.05" max="1" step="0.01" value="0.55"></div>
-<div class="field"><label for="luki-n">Коефіцієнт шорсткості Павловського n</label><input id="luki-n" type="number" min="0.005" max="0.03" step="0.001" value="0.014"></div>
+<div class="field"><label for="luki-n">Коефіцієнт шорсткості Павловського n</label><select id="luki-n"><option value="0.014" selected>0,014 — самопливні колектори / канали</option><option value="0.013">0,013 — напірні сталеві / чавунні труби</option></select><span class="hint" id="luki-n-hint">Значення за вступом до таблиць Лукиних, видання 1974 року.</span></div>
 <div class="field"><label for="luki-mode">Що задано</label><select id="luki-mode"><option value="slope">Ухил → знайти Q і v</option><option value="flow">Витрата → знайти ухил</option></select></div>
 <div class="field" id="luki-slope-field"><label for="luki-slope">Ухил i, ‰</label><input id="luki-slope" type="number" min="0.5" max="50" step="0.1" value="4"></div>
 <div class="field" id="luki-q-field" hidden><label for="luki-q">Витрата Q, л/с</label><input id="luki-q" type="number" min="0.001" step="any" value="20.7"></div>
@@ -228,7 +236,8 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <div class="field"><label for="shev-kind">Матеріал і стан труби</label><select id="shev-kind"><option value="steel-new">Сталь — нова (окрема формула)</option><option value="steel-old" selected>Сталь — ненова (табличний варіант)</option><option value="cast-la">Чавун — клас LA, новий</option><option value="cast-old-la">Чавун — клас LA, неновий</option><option value="cast-a">Чавун — клас A, новий</option><option value="cast-old-a">Чавун — клас A, неновий</option><option value="asbestos">Азбестоцемент</option><option value="plastic">Пластмаса (поліетилен / вініпласт)</option><option value="glass">Скляна труба</option></select></div>
 <div class="field"><label for="shev-d">Розрахунковий внутрішній діаметр dₚ, мм</label><select id="shev-d" aria-label="Розрахунковий внутрішній діаметр"></select></div>
 <div class="field"><label for="shev-q">Витрата Q, л/с</label><input id="shev-q" type="number" min="0.0001" step="any" value="10"></div>
-<div class="field"><label for="shev-nu">Кінематична в’язкість ν, м²/с</label><input id="shev-nu" type="number" min="0.0000001" step="any" value="0.0000013"></div>
+<div class="field"><label for="shev-temp">Температура води</label><select id="shev-temp"><option value="0">0 °C</option><option value="5">5 °C</option><option value="10" selected>10 °C</option><option value="15">15 °C</option><option value="20">20 °C</option><option value="25">25 °C</option><option value="30">30 °C</option><option value="manual">Ввести ν вручну</option></select></div>
+<div class="field"><label for="shev-nu">Кінематична в’язкість ν, м²/с</label><input id="shev-nu" type="number" min="0.0000001" step="any" value="0.000001308" disabled><span class="hint">Для стандартного вибору ν підставляється автоматично.</span></div>
 <div class="field"><label for="shev-length">Довжина L, м</label><input id="shev-length" type="number" min="0" step="any" value="100"></div>
 <div class="field"><label for="shev-interp">Спосіб отримання значення</label><select id="shev-interp"><option value="linear">Лінійна інтерполяція таблиці</option><option value="formula">Прямий розрахунок за формулою</option></select></div>
 </div>
@@ -249,8 +258,15 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <section class="panel source-panel">
 <div class="source-heading"><div><div class="eyebrow">Методика напірних полімерних труб · 2004</div><h2>Напірні полімерні трубопроводи</h2><p class="small">Розрахунок за Дарсі—Вейсбахом із залежністю для λ за СП 40-102-2000, формули (2)–(6). Для проміжних витрат доступна інтерполяція між сусідніми швидкісними рядами.</p></div><a class="download-link" href="downloads/dobromyslov-polymer-derived.csv" download>Завантажити CSV ↗</a></div>
 <div class="source-form-grid">
-<div class="field"><label for="dobro-type">Серія труби за джерелом</label><select id="dobro-type"><option value="C">Тип C — середній</option><option value="T">Тип T — важкий</option></select></div>
-<div class="field"><label for="dobro-pipe">Типорозмір OD × e, мм</label><select id="dobro-pipe"></select></div>
+<div class="field"><label for="dobro-type">Матеріал / серія труб</label><select id="dobro-type">
+<option value="C">Поліетилен ПВД (PE-LD), тип C · Добромислов, табл. 1</option>
+<option value="T">Поліетилен ПВД (PE-LD), тип T · Добромислов, табл. 2</option>
+<option value="PPR10">Поліпропілен PP-R, PN10 · Wavin Ekoplastik</option>
+<option value="PPR16">Поліпропілен PP-R, PN16 · Wavin Ekoplastik</option>
+<option value="PPR20">Поліпропілен PP-R, PN20 · Wavin Ekoplastik</option>
+<option value="REHAU">Зшитий поліетилен PE-Xa, REHAU RAUTITAN flex</option>
+</select></div>
+<div class="field"><label for="dobro-pipe">Типорозмір OD × e, мм</label><select id="dobro-pipe"></select><span class="hint" id="dobro-pipe-note">Внутрішній діаметр визначається як OD − 2e.</span></div>
 <div class="field"><label for="dobro-q">Витрата Q, л/с</label><input id="dobro-q" type="number" min="0.0001" step="any" value="1"></div>
 <div class="field"><label for="dobro-ke">Еквівалентна шорсткість kₑ, мм</label><input id="dobro-ke" type="number" min="0.01" max="1" step="any" value="0.02"></div>
 <div class="field"><label for="dobro-nu">Кінематична в’язкість ν, м²/с</label><input id="dobro-nu" type="number" min="0.0000001" step="any" value="0.00000131"></div>
@@ -271,6 +287,7 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <p class="small">Група діаметра показує розрахункові пари v та 1000i. Витрата Q є першим стовпцем; λ і Re наведені вище в результатах.</p>
 <div class="table-wrap"><table class="ref-data-table ref-classic-table"><thead id="dobro-table-head"><tr><th rowspan="2">Q, л/с</th><th colspan="2">Вибраний типорозмір</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr></thead><tbody id="dobro-table-body"><tr><td colspan="3">Натисніть «Розрахувати».</td></tr></tbody></table></div>
 <div class="source-note"><b>Джерело методики:</b> Добромыслов А. Я. «Таблицы для гидравлического расчета трубопроводов из полимерных материалов», том 1 «Напорные трубопроводы», 2004. Для λ застосовано залежність СП 40-102-2000, п. 3.5.2, формули (2)–(6), а не Кольбрука—Вайта. Мінімальне kₑ у цій залежності — 0,01 мм; початкове 0,02 мм у полі є прийнятим довідковим припущенням, його слід замінити паспортним/виміряним значенням. Для Re<2300 використовується окремий ламінарний розрахунок λ=64/Re; це інженерне доповнення, а не сама формула (3). СП — методичне джерело, не українська нормативна вимога.</div>
+<div class="source-note"><b>Дані типорозмірів:</b> ПВД типів C/T залишені за таблицями 1–2 Добромислова. PP-R PN10/16/20 наведені за сортаментом Wavin Ekoplastik (PN16 доданий із каталогу виробника, а не з таблиць 2004 року). REHAU — PE-Xa RAUTITAN flex за технічною інформацією REHAU 2023 року. Для цих нових позицій використовуються розміри виробників OD/e, а не вигадані відповідності PN/SDR.</div>
 </section></section></main>
 <footer><div class="wrap">ВК / ЗВК Довідник · Допоміжний інженерний інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта.</div></footer>
 <script>
