@@ -72,12 +72,6 @@ body:not(.steel-mode) #pipeSizeField{grid-column:span 2}
  .input-panel .fields,.advanced-grid{grid-template-columns:1fr}
  .input-panel .fields>.field,.input-panel .fields>details,#segmentField,#segmentUseField,body:not(.steel-mode) #pipeSizeField,#geometryField,#steelDataDetails,#waterPropsDetails,#localLossesDetails,#methodDetails,#idModeField:has(+ #manualIdField[hidden]),#steelDataDetails[open],#waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 1}
  .advanced-grid .field.full{grid-column:1/-1}}
-
-/* Контекстні підказки біля назв полів */
-.info-tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:3px;border:1px solid #6b8798;border-radius:50%;color:#315b72;font-size:10px;font-weight:800;line-height:1;cursor:help;position:relative;vertical-align:1px;outline:none;background:#f2f7f9}
-.info-tip::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);width:min(300px,75vw);padding:9px 11px;border-radius:7px;background:#17384e;color:#fff;font-size:11px;font-weight:500;line-height:1.4;text-align:left;white-space:normal;box-shadow:0 4px 14px #102b3e35;opacity:0;visibility:hidden;pointer-events:none;z-index:30;transition:opacity .12s ease,transform .12s ease}
-.info-tip:hover::after,.info-tip:focus::after,.info-tip:active::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.info-tip:focus-visible{outline:2px solid #55a9c1;outline-offset:2px}
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.2</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
@@ -85,13 +79,13 @@ body:not(.steel-mode) #pipeSizeField{grid-column:span 2}
 <section class="panel input-panel"><h2>Вихідні дані ділянки</h2>
 <div class="fields">
 <div class="field" id="segmentField"><label for="segment">Назва ділянки</label><input id="segment" placeholder="Наприклад, В1–В2"></div>
-<div class="field" id="segmentUseField"><label for="segmentUse">Призначення ділянки для перевірки швидкості <span class="info-tip" id="segmentUseTip" tabindex="0" role="button" aria-label="Пояснення щодо перевірки швидкості" data-tip="Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно.">i</span></label><select id="segmentUse">
+<div class="field" id="segmentUseField"><label for="segmentUse">Призначення ділянки для перевірки швидкості</label><select id="segmentUse">
 <option value="external">Зовнішній напірний водовід / розподільча мережа</option>
 <option value="pumpSuction">Насосна станція водопостачання — всмоктувальна лінія (табл. 36)</option>
 <option value="pumpDischarge">Насосна станція водопостачання — напірна лінія (табл. 36)</option>
-</select></div>
+</select><details class="field-hint"><summary>Про швидкісну перевірку</summary><div class="hint">Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Таблиця 36 стосується насосних станцій водопостачання, а не КНС.</div></details></div>
 <div class="field" id="flowField"><label for="flow">Розрахункова витрата Q</label><input id="flow" type="number" min="0.001" step="any" value="10"></div>
-<div class="field" id="flowUnitField"><label for="flowUnit">Одиниця витрати <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо одиниць витрати" data-tip="Витрата автоматично перераховується з вибраної одиниці в одиниці, потрібні для гідравлічного розрахунку.">i</span></label><select id="flowUnit"><option value="ls">л/с</option><option value="m3h">м³/год</option></select></div>
+<div class="field" id="flowUnitField"><label for="flowUnit">Одиниця витрати</label><select id="flowUnit"><option value="ls">л/с</option><option value="m3h">м³/год</option></select><details class="field-hint"><summary>Перерахунок одиниць</summary><div class="hint" id="flowUnitHint">Витрата автоматично переводиться у л/с та м³/с для гідравлічного розрахунку.</div></details></div>
 <div class="field" id="lengthField"><label for="length">Довжина трубопроводу L, м</label><input id="length" type="number" min="0.01" step="any" value="100"></div>
 <div class="field" id="materialField"><label for="material">Матеріал труб</label><select id="material"><option value="pe">Поліетилен PE</option><option value="steel">Сталь зварна</option></select></div>
 <div class="field" id="steelSeriesField" hidden><label for="steelSeries">Розмірний ряд сталевої труби</label><select id="steelSeries"><option value="electric">Електрозварна</option><option value="din">DIN / EN</option><option value="waterGas">Водогазопровідна</option></select></div>
@@ -227,7 +221,6 @@ function calcK12(v,d,nu,row,factor=1){
  return {v,d,nu,C,A1,Re,lambda,i};
 }
 function updateFlowUnitHint(){$("flowUnitHint").textContent=($("flowUnit").value==="m3h"?"Витрата м³/год автоматично переводиться у л/с та м³/с для обчислень. ":"Витрата л/с автоматично переводиться у м³/с для обчислень. ")+"Примітка: у формулі К.3 додатка К одиницю q зазначено як л/с; формула К.3 не використовується в цьому калькуляторі.";}
-function updateSegmentUseTip(){const v=$("segmentUse").value;const tips={external:"Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно.",pumpSuction:"Для всмоктувального трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від діаметра трубопроводу.",pumpDischarge:"Для напірного трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від діаметра трубопроводу."};$("segmentUseTip").dataset.tip=tips[v]||tips.external;}
 function setVelocityFields(){}
 function evaluateWaterVelocity(v){
  const t=$("segmentUse").value,dn=Number($("pipeSize").value),make=(cls,title,detail,source)=>({cls,title,detail,source});
@@ -304,7 +297,6 @@ $("pipeSize").addEventListener("change",()=>{setVelocityFields();updatePipe();})
 $("steelWall").addEventListener("change",updatePipe);
 $("steelWallManual").addEventListener("input",updatePipe);
 $("flowUnit").addEventListener("change",updateFlowUnitHint);
-$("segmentUse").addEventListener("change",updateSegmentUseTip);
 $("steelState").addEventListener("change",()=>{$("conditionFactorField").hidden=!["new_steel","used_metal"].includes($("steelState").value)});
 $("idMode").addEventListener("change",()=>{$("manualIdField").hidden=$("idMode").value!=="manual";document.body.classList.toggle("manual-id",$("idMode").value==="manual");updatePipe();});
 $("manualId").addEventListener("input",updatePipe);
@@ -315,7 +307,7 @@ $("clearHistory").addEventListener("click",()=>{if(confirm("Очистити в�
 $("goHistory").addEventListener("click",()=>document.querySelector(".history-panel").scrollIntoView({behavior:"smooth"}));
 $("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value=x==="flow"?10:100);$("flowUnit").value="ls";$("segment").value="";$("material").value="pe";$("steelSeries").value="electric";$("peGrade").value="PE100";$("peSdr").value="11";$("waterTemp").value="10";$("steelWallManual").value="";$("idMode").value="calc";$("manualIdField").hidden=true;document.body.classList.remove("manual-id");$("localMode").value="percent";$("localPercent").value="15";$("availableHead").value="";$("manualNuField").hidden=true;setNetworkFields();populateSizes();$("metrics").innerHTML="";$("warnings").innerHTML="";$("warningDetails").hidden=true;$("intermediate").textContent="Поки немає розрахунку.";$("resultIntro").className="status info";$("resultIntro").textContent="Введіть вихідні дані й натисніть «Розрахувати».";$("addRecord").disabled=true;lastResult=null;});
 (function init(){
- setVelocityFields();updateSegmentUseTip();
+ setVelocityFields();
  for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent="SDR "+v;$("peSdr").appendChild(o)}
  $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=false;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();
 })();
