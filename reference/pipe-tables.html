@@ -99,6 +99,16 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 .ref-data-table th{background:#eaf2f6;color:#284d63;text-align:left;padding:8px;border-bottom:1px solid #d4e1e7}
 .ref-data-table td{padding:7px 8px;border-bottom:1px solid #e4ecef;font-variant-numeric:tabular-nums}
 .ref-data-table tr.selected{background:#eef8f7}
+.ref-classic-table{min-width:1050px;border-collapse:separate;border-spacing:0;font-size:11px;font-variant-numeric:tabular-nums}
+.ref-classic-table th,.ref-classic-table td{min-width:68px;text-align:center;white-space:nowrap;border-right:1px solid #d8e3e8;border-bottom:1px solid #d8e3e8;padding:6px 7px}
+.ref-classic-table thead th{background:#eaf2f6;color:#244b61;font-weight:750;position:sticky;top:0;z-index:3}
+.ref-classic-table thead tr:nth-child(2) th{top:32px}
+.ref-classic-table thead th:first-child{left:0;z-index:5}
+.ref-classic-table tbody th{position:sticky;left:0;z-index:2;text-align:center;background:#f3f7f9;font-weight:750}
+.ref-classic-table tbody tr:nth-child(even) td,.ref-classic-table tbody tr:nth-child(even) th{background:#f8fafb}
+.ref-classic-table tbody tr.selected td,.ref-classic-table tbody tr.selected th{background:#e1f1f4!important}
+.ref-classic-table .group-head{background:#dceaf0;color:#123b53}
+
 @media(max-width:950px){.source-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.source-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.ref-tab{flex:1 1 calc(50% - 6px);text-align:center;padding:9px 7px;font-size:12px}.source-form-grid{grid-template-columns:1fr}.source-results{grid-template-columns:repeat(2,minmax(0,1fr))}.source-heading{display:block}.download-link{margin-top:10px}}
 
@@ -184,10 +194,10 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 </section>
 </section><section class="source-tab-panel" id="ref-tab-lukinykh" role="tabpanel" hidden>
 <section class="panel source-panel">
-<div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1974</div><h2>Розрахунок за формулою Павловського</h2><p class="small">Круглі самопливні труби, прямокутні канали та повнопрофільні дюкери. Значення розраховуються заново за формулами.</p></div><a class="download-link" href="downloads/lukinykh-pavlovsky-derived.csv" download>Завантажити CSV ↗</a></div>
+<div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1974</div><h2>Розрахунок за формулою Павловського</h2><p class="small">Круглі самопливні труби, прямокутні канали та повнопрофільні дюкери. Перелік діаметрів/ширин відповідає табличним типорозмірам джерела; табличний вигляд відтворює класичну структуру, значення обчислюються за формулами.</p></div><a class="download-link" href="downloads/lukinykh-pavlovsky-derived.csv" download>Завантажити CSV ↗</a></div>
 <div class="source-form-grid">
 <div class="field"><label for="luki-kind">Тип перерізу</label><select id="luki-kind"><option value="circle">Кругла самопливна труба</option><option value="rect">Прямокутний канал / лоток</option><option value="dyker">Дюкер, повне заповнення</option></select></div>
-<div class="field"><label for="luki-size" id="luki-size-label">Внутрішній діаметр D, мм</label><input id="luki-size" type="number" min="50" max="2500" step="1" value="250"></div>
+<div class="field"><label for="luki-size" id="luki-size-label">Внутрішній діаметр D, мм</label><select id="luki-size" aria-label="Діаметр труби або ширина каналу"></select></div>
 <div class="field" id="luki-fill-field"><label for="luki-fill" id="luki-fill-label">Наповнення h/D</label><input id="luki-fill" type="number" min="0.05" max="1" step="0.01" value="0.55"></div>
 <div class="field"><label for="luki-n">Коефіцієнт шорсткості Павловського n</label><input id="luki-n" type="number" min="0.005" max="0.03" step="0.001" value="0.014"></div>
 <div class="field"><label for="luki-mode">Що задано</label><select id="luki-mode"><option value="slope">Ухил → знайти Q і v</option><option value="flow">Витрата → знайти ухил</option></select></div>
@@ -207,16 +217,16 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <div class="source-metric"><span>Коефіцієнт Шезі C</span><strong id="luki-out-c">—</strong><small>м<sup>0,5</sup>/с</small></div>
 </div>
 <div class="notice small" id="luki-headloss" hidden></div>
-<h3 class="subhead">Табличний ряд для вибраного перерізу</h3>
-<p class="small">Для проміжних ухилів або витрат застосовується лінійна інтерполяція між сусідніми розрахунковими рядами. За межами діапазону 0,5–50‰ або доступного Q екстраполяція не виконується.</p>
-<div class="table-wrap"><table class="ref-data-table"><thead><tr><th>Ухил i, ‰</th><th>Витрата Q, л/с</th><th>Швидкість v, м/с</th><th>R, м</th></tr></thead><tbody id="luki-table-body"><tr><td colspan="4">Натисніть «Розрахувати».</td></tr></tbody></table></div>
+<h3 class="subhead" id="luki-table-title">Таблиця гідравлічних характеристик</h3>
+<p class="small" id="luki-table-note">Формат як у довідкових таблицях: рядки — наповнення, групи стовпців — ухили, у кожній групі наведені Q та v. Значення перераховуються за формулою Павловського; це не скан і не буквальне відтворення друкованих чисел.</p>
+<div class="table-wrap"><table class="ref-data-table ref-classic-table" id="luki-classic-table"><thead id="luki-table-head"><tr><th>Наповнення h/D</th><th colspan="2">Ухил i = 0,5‰</th></tr><tr><th>—</th><th>Q, л/с</th><th>v, м/с</th></tr></thead><tbody id="luki-table-body"><tr><td colspan="3">Натисніть «Розрахувати».</td></tr></tbody></table></div>
 <div class="source-note"><b>Джерело методики:</b> Лукиних А. А., Лукиных Н. А. «Таблицы для гидравлического расчета канализационных сетей и дюкеров по формуле акад. Н. Н. Павловского», 4-те вид., 1974, розділи I–III, таблиці 1–50. У джерелі для самопливних колекторів прийнято n=0,014; для сталевих/чавунних дюкерів — n=0,013. Це історична довідкова методика, не чинна нормативна вимога.</div>
 </section></section><section class="source-tab-panel" id="ref-tab-shevelev" role="tabpanel" hidden>
 <section class="panel source-panel">
-<div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1973</div><h2>Напірні водопровідні труби</h2><p class="small">Окремі формули Шевельова для сталі, чавуну, азбестоцементу, пластмас і скла. Розрахунковий внутрішній діаметр задається за сортаментом або паспортом.</p></div><a class="download-link" href="downloads/shevelev-water-derived.csv" download>Завантажити CSV ↗</a></div>
+<div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1973</div><h2>Напірні водопровідні труби</h2><p class="small">Окремі формули Шевельова для сталі, чавуну, азбестоцементу, пластмас і скла. Виберіть розрахунковий внутрішній діаметр dₚ зі списку відповідного матеріалу та стану труби.</p></div><a class="download-link" href="downloads/shevelev-water-derived.csv" download>Завантажити CSV ↗</a></div>
 <div class="source-form-grid">
-<div class="field"><label for="shev-kind">Матеріал і стан труби</label><select id="shev-kind"><option value="steel-new">Сталь — нова</option><option value="steel-old">Сталь — ненова / зношена</option><option value="cast-la">Чавун — клас LA, новий</option><option value="cast-old-la">Чавун — клас LA, неновий</option><option value="cast-a">Чавун — клас A, новий</option><option value="cast-old-a">Чавун — клас A, неновий</option><option value="asbestos">Азбестоцемент</option><option value="plastic">Пластмаса (поліетилен / вініпласт)</option><option value="glass">Скляна труба</option></select></div>
-<div class="field"><label for="shev-d">Розрахунковий внутрішній діаметр dₚ, мм</label><input id="shev-d" type="number" min="5" max="1600" step="0.1" value="104"></div>
+<div class="field"><label for="shev-kind">Матеріал і стан труби</label><select id="shev-kind"><option value="steel-new">Сталь — нова (окрема формула)</option><option value="steel-old" selected>Сталь — ненова (табличний варіант)</option><option value="cast-la">Чавун — клас LA, новий</option><option value="cast-old-la">Чавун — клас LA, неновий</option><option value="cast-a">Чавун — клас A, новий</option><option value="cast-old-a">Чавун — клас A, неновий</option><option value="asbestos">Азбестоцемент</option><option value="plastic">Пластмаса (поліетилен / вініпласт)</option><option value="glass">Скляна труба</option></select></div>
+<div class="field"><label for="shev-d">Розрахунковий внутрішній діаметр dₚ, мм</label><select id="shev-d" aria-label="Розрахунковий внутрішній діаметр"></select></div>
 <div class="field"><label for="shev-q">Витрата Q, л/с</label><input id="shev-q" type="number" min="0.0001" step="any" value="10"></div>
 <div class="field"><label for="shev-nu">Кінематична в’язкість ν, м²/с</label><input id="shev-nu" type="number" min="0.0000001" step="any" value="0.0000013"></div>
 <div class="field"><label for="shev-length">Довжина L, м</label><input id="shev-length" type="number" min="0" step="any" value="100"></div>
@@ -231,18 +241,18 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <div class="source-metric"><span>Число Рейнольдса Re</span><strong id="shev-out-re">—</strong><small>безрозмірне</small></div>
 <div class="source-metric"><span>Втрати напору h</span><strong id="shev-out-h">—</strong><small>м на довжині L</small></div>
 </div>
-<h3 class="subhead">Розрахункові значення для вибраного dₚ</h3>
-<p class="small">Таблиця формується за швидкістю. Проміжні Q обчислюються лінійною інтерполяцією між сусідніми швидкісними рядами; за межами ряду екстраполяція не виконується.</p>
-<div class="table-wrap"><table class="ref-data-table"><thead><tr><th>Q, л/с</th><th>v, м/с</th><th>1000i, мм/м</th><th>λ</th></tr></thead><tbody id="shev-table-body"><tr><td colspan="4">Натисніть «Розрахувати».</td></tr></tbody></table></div>
-<div class="source-note"><b>Джерело методики:</b> Шевелев Ф. А. «Таблицы для гидравлического расчета стальных, чугунных, асбестоцементных, пластмассовых и стеклянных водопроводных труб», 5-те доп. вид., 1973, розділ I, формули (2)–(28), таблиці 1–9. Це історична довідкова методика. Для реального проєкту dₚ беріть із відповідного сортаменту/паспорта; не змішуйте дані різних типів труб.</div>
+<h3 class="subhead">Таблиця для вибраного внутрішнього діаметра</h3>
+<p class="small">Класична пара характеристик для вибраного dₚ: швидкість v та гідравлічний ухил 1000i. Ряд Q сформований за швидкісними інтервалами джерела; проміжні значення в основному розрахунку інтерполюються.</p>
+<div class="table-wrap"><table class="ref-data-table ref-classic-table"><thead id="shev-table-head"><tr><th rowspan="2">Q, л/с</th><th colspan="2">dₚ — вибраний діаметр</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr></thead><tbody id="shev-table-body"><tr><td colspan="3">Натисніть «Розрахувати».</td></tr></tbody></table></div>
+<div class="source-note"><b>Джерело методики:</b> Шевелев Ф. А. «Таблицы для гидравлического расчета стальных, чугунных, асбестоцементных, пластмассовых и стеклянных водопроводных труб», 5-те доп. вид., 1973, розділ I, формули (2)–(28), таблиці 1–9. Стандартні таблиці для сталевих і чавунних труб відповідають неновому стану; для нових труб вибір «нова» використовує окрему формулу й може давати інші значення. Діаметри в списку — розрахункові внутрішні dₚ, не DN і не зовнішні OD. Історична довідкова методика, не чинна нормативна вимога.</div>
 </section></section><section class="source-tab-panel" id="ref-tab-dobromyslov" role="tabpanel" hidden>
 <section class="panel source-panel">
-<div class="source-heading"><div><div class="eyebrow">Методика напірних полімерних труб · 2004</div><h2>Напірні полімерні трубопроводи</h2><p class="small">Розрахунок за Дарсі—Вейсбахом і рівнянням Кольбрука—Вайта. Для проміжних витрат доступна інтерполяція між сусідніми швидкісними рядами.</p></div><a class="download-link" href="downloads/dobromyslov-polymer-derived.csv" download>Завантажити CSV ↗</a></div>
+<div class="source-heading"><div><div class="eyebrow">Методика напірних полімерних труб · 2004</div><h2>Напірні полімерні трубопроводи</h2><p class="small">Розрахунок за Дарсі—Вейсбахом із залежністю для λ за СП 40-102-2000, формули (2)–(6). Для проміжних витрат доступна інтерполяція між сусідніми швидкісними рядами.</p></div><a class="download-link" href="downloads/dobromyslov-polymer-derived.csv" download>Завантажити CSV ↗</a></div>
 <div class="source-form-grid">
 <div class="field"><label for="dobro-type">Серія труби за джерелом</label><select id="dobro-type"><option value="C">Тип C — середній</option><option value="T">Тип T — важкий</option></select></div>
 <div class="field"><label for="dobro-pipe">Типорозмір OD × e, мм</label><select id="dobro-pipe"></select></div>
 <div class="field"><label for="dobro-q">Витрата Q, л/с</label><input id="dobro-q" type="number" min="0.0001" step="any" value="1"></div>
-<div class="field"><label for="dobro-ke">Еквівалентна шорсткість kₑ, мм</label><input id="dobro-ke" type="number" min="0.00001" max="1" step="any" value="0.02"></div>
+<div class="field"><label for="dobro-ke">Еквівалентна шорсткість kₑ, мм</label><input id="dobro-ke" type="number" min="0.01" max="1" step="any" value="0.02"></div>
 <div class="field"><label for="dobro-nu">Кінематична в’язкість ν, м²/с</label><input id="dobro-nu" type="number" min="0.0000001" step="any" value="0.00000131"></div>
 <div class="field"><label for="dobro-length">Довжина L, м</label><input id="dobro-length" type="number" min="0" step="any" value="100"></div>
 <div class="field"><label for="dobro-interp">Спосіб отримання значення</label><select id="dobro-interp"><option value="linear">Лінійна інтерполяція таблиці</option><option value="formula">Прямий розрахунок за формулою</option></select></div>
@@ -257,10 +267,10 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <div class="source-metric"><span>Число Рейнольдса Re</span><strong id="dobro-out-re">—</strong><small>безрозмірне</small></div>
 <div class="source-metric"><span>Втрати напору h</span><strong id="dobro-out-h">—</strong><small>м на довжині L</small></div>
 </div>
-<h3 class="subhead">Розрахункові значення для вибраного типорозміру</h3>
-<p class="small">Таблиця формується за формулами з введеною шорсткістю. Проміжні витрати отримуються лінійною інтерполяцією; екстраполяція не виконується.</p>
-<div class="table-wrap"><table class="ref-data-table"><thead><tr><th>Q, л/с</th><th>v, м/с</th><th>Re</th><th>λ</th><th>1000i, мм/м</th></tr></thead><tbody id="dobro-table-body"><tr><td colspan="5">Натисніть «Розрахувати».</td></tr></tbody></table></div>
-<div class="source-note"><b>Джерело методики:</b> Добромыслов А. Я. «Таблицы для гидравлического расчета трубопроводов из полимерных материалов», том 1 «Напорные трубопроводы», 2004, формули Кольбрука—Вайта й визначення еквівалентної шорсткості. kₑ=0,02 мм — лише попереднє довідкове значення для полімерної труби; замініть його даними виробника/вимірюванням. Це не нормативне значення.</div>
+<h3 class="subhead">Таблиця для вибраного типорозміру</h3>
+<p class="small">Група діаметра показує розрахункові пари v та 1000i. Витрата Q є першим стовпцем; λ і Re наведені вище в результатах.</p>
+<div class="table-wrap"><table class="ref-data-table ref-classic-table"><thead id="dobro-table-head"><tr><th rowspan="2">Q, л/с</th><th colspan="2">Вибраний типорозмір</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr></thead><tbody id="dobro-table-body"><tr><td colspan="3">Натисніть «Розрахувати».</td></tr></tbody></table></div>
+<div class="source-note"><b>Джерело методики:</b> Добромыслов А. Я. «Таблицы для гидравлического расчета трубопроводов из полимерных материалов», том 1 «Напорные трубопроводы», 2004. Для λ застосовано залежність СП 40-102-2000, п. 3.5.2, формули (2)–(6), а не Кольбрука—Вайта. Мінімальне kₑ у цій залежності — 0,01 мм; початкове 0,02 мм у полі є прийнятим довідковим припущенням, його слід замінити паспортним/виміряним значенням. Для Re<2300 використовується окремий ламінарний розрахунок λ=64/Re; це інженерне доповнення, а не сама формула (3). СП — методичне джерело, не українська нормативна вимога.</div>
 </section></section></main>
 <footer><div class="wrap">ВК / ЗВК Довідник · Допоміжний інженерний інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта.</div></footer>
 <script>
