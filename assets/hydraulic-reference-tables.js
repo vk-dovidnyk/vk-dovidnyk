@@ -14,6 +14,26 @@ document.querySelectorAll("[data-ref-tab]").forEach(b=>b.addEventListener("click
 
 /* LUKINYKH / PAVLOVSKY */
 const LUKI_SLOPES=[0.5,1,2,3,4,5,7,10,15,20,30,50];
+const LUKI_CIRCLE_D=[50,75,100,125,150,200,250,300,350,400,450,500,550,600,700,800,900,1000,1100,1200,1250,1300,1400,1500,1750,2000,2500];
+const LUKI_RECT_B=[200,250,300,400,500,600,800,1000,1250,1600,2000,2500];
+function lukiPreset(){const k=$("luki-kind").value,list=k==="rect"?LUKI_RECT_B:LUKI_CIRCLE_D,sel=$("luki-size"),old=Number(sel.value);sel.innerHTML=list.map(x=>"<option value='"+x+"'>"+x+" мм</option>").join("");const preferred=k==="rect"?500:250;sel.value=String(list.includes(old)?old:preferred);}
+function renderLukiTable(k,size,n,fill,grid,selectedSlope){
+ const head=$("luki-table-head"),body=$("luki-table-body");
+ if(k==="dyker"){
+  $("luki-table-title").textContent="Таблиця для повнопрофільного дюкера";
+  $("luki-table-note").textContent="Повне заповнення: для кожного ухилу наведено витрату, швидкість і гідравлічний радіус.";
+  head.innerHTML="<tr><th>Ухил i, ‰</th><th>Q, л/с</th><th>v, м/с</th><th>R, м</th></tr>";
+  body.innerHTML=grid.map(x=>"<tr"+(Math.abs(x.slope-selectedSlope)<1e-8?' class=\"selected\"':"")+"><th scope=\"row\">"+fmt(x.slope,2)+"</th><td>"+fmt(x.Q,3)+"</td><td>"+fmt(x.v,3)+"</td><td>"+fmt(x.R,5)+"</td></tr>").join("");
+  return;
+ }
+ const rect=k==="rect",max=rect?2:1;
+ $("luki-table-title").textContent=rect?"Таблиця для прямокутного каналу":"Таблиця для круглої самопливної труби";
+ $("luki-table-note").textContent="Рядки — відносне наповнення "+(rect?"h/b":"h/D")+" з кроком 0,05; групи стовпців — табличні ухили. У кожній групі: Q, л/с та v, м/с. Табличний формат відтворює структуру довідника, а значення обчислено за формулою Павловського.";
+ head.innerHTML="<tr><th rowspan=\"2\">"+(rect?"Наповнення h/b":"Наповнення h/D")+"</th>"+LUKI_SLOPES.map(x=>"<th class=\"group-head\" colspan=\"2\">i = "+fmt(x,2)+"‰</th>").join("")+"</tr><tr>"+LUKI_SLOPES.map(()=>"<th>Q, л/с</th><th>v, м/с</th>").join("")+"</tr>";
+ const selected=Math.round(fill/0.05)*0.05,rows=[];
+ for(let j=1;j<=Math.round(max/0.05);j++){const h=Number((j*0.05).toFixed(2)),g=lukiGeo(k,size,h,n),cells=[];for(const slope of LUKI_SLOPES){const x=lukiFlow(g,slope/1000);cells.push("<td>"+fmt(x.Q,x.Q<100?2:1)+"</td><td>"+fmt(x.v,3)+"</td>");}rows.push("<tr"+(Math.abs(h-selected)<1e-8?' class=\"selected\"':"")+"><th scope=\"row\">"+fmt(h,2)+"</th>"+cells.join("")+"</tr>");}
+ body.innerHTML=rows.join("");
+}
 function lukiGeo(kind,size,fill,n){const s=size/1000;let A,P;if(kind==="rect"){A=s*s*fill;P=s+2*s*fill;}else{const p=Math.acos(1-2*(kind==="dyker"?1:fill));A=s*s/8*(2*p-Math.sin(2*p));P=s*p;}const R=A/P,y=2.5*Math.sqrt(n)-0.13-0.75*Math.sqrt(R)*(Math.sqrt(n)-0.1),C=Math.pow(R,y)/n;return{A,P,R,y,C};}
 function lukiFlow(g,ip){const v=g.C*Math.sqrt(g.R*ip);return{v:v,Q:g.A*v*1000,R:g.R,A:g.A,C:g.C,y:g.y,i:ip*1000};}
 function lukiRun(){const k=$("luki-kind").value,size=val("luki-size"),fill=k==="dyker"?1:val("luki-fill"),n=k==="dyker"?0.013:val("luki-n"),mode=$("luki-mode").value;
@@ -28,11 +48,11 @@ function lukiRun(){const k=$("luki-kind").value,size=val("luki-size"),fill=k==="
  let msg=(mode==="slope"?"Інтерполяція за ухилом між "+fmt(br[0],2)+" і "+fmt(br[1],2)+"‰.":"Інтерполяція за витратою між "+fmt(br[0],3)+" і "+fmt(br[1],3)+" л/с.")+" n="+fmt(n,3)+".";
  if(k==="dyker"){const L=Math.max(0,val("luki-length")),z=Math.max(0,val("luki-zeta")),hf=r.i/1000*L,hm=z*r.v*r.v/(2*9.80665);$("luki-headloss").hidden=false;$("luki-headloss").textContent="Втрати дюкера: по довжині "+fmt(hf,3)+" м; місцеві за введеною Σζ "+fmt(hm,3)+" м; разом "+fmt(hf+hm,3)+" м. Σζ приймається за схемою конкретного дюкера.";}else $("luki-headloss").hidden=true;
  status("luki-status",msg,"success");
- fillTable("luki-table-body",grid.map(x=>({s:x.slope,q:x.Q,v:x.v,r:x.R})),[{f:x=>fmt(x.s,2)},{f:x=>fmt(x.q,3)},{f:x=>fmt(x.v,3)},{f:x=>fmt(x.r,5)}],{key:"s",value:r.i});
+ renderLukiTable(k,size,n,fill,grid,r.i);
 }
 function lukiModeUI(){const m=$("luki-mode").value;$("luki-slope-field").hidden=m!=="slope";$("luki-q-field").hidden=m!=="flow";}
-function lukiKindUI(){const k=$("luki-kind").value;$("luki-size-label").textContent=k==="rect"?"Ширина каналу b, мм":"Внутрішній діаметр D, мм";$("luki-fill-field").hidden=k==="dyker";$("luki-length-field").hidden=k!=="dyker";$("luki-zeta-field").hidden=k!=="dyker";if(k==="dyker"){$("luki-fill").value=1;$("luki-n").value=0.013;$("luki-n").disabled=true;}else{$("luki-n").disabled=false;if($("luki-n").value==="0.013")$("luki-n").value=0.014;}if(k==="rect"){$("luki-fill-label").textContent="Наповнення h/b";$("luki-fill").max=2;}else{$("luki-fill-label").textContent="Наповнення h/D";$("luki-fill").max=1;}}
-$("luki-calc").addEventListener("click",lukiRun);$("luki-mode").addEventListener("change",lukiModeUI);$("luki-kind").addEventListener("change",lukiKindUI);
+function lukiKindUI(){const k=$("luki-kind").value;lukiPreset();$("luki-size-label").textContent=k==="rect"?"Ширина каналу b, мм":"Внутрішній діаметр D, мм";$("luki-fill-field").hidden=k==="dyker";$("luki-length-field").hidden=k!=="dyker";$("luki-zeta-field").hidden=k!=="dyker";if(k==="dyker"){$("luki-fill").value=1;$("luki-n").value=0.013;$("luki-n").disabled=true;}else{$("luki-n").disabled=false;if($("luki-n").value==="0.013")$("luki-n").value=0.014;}if(k==="rect"){$("luki-fill-label").textContent="Наповнення h/b";$("luki-fill").max=2;}else{$("luki-fill-label").textContent="Наповнення h/D";$("luki-fill").max=1;}if(k!=="dyker"&&Number($("luki-fill").value)>(k==="rect"?2:1))$("luki-fill").value=0.55;}
+$("luki-calc").addEventListener("click",lukiRun);$("luki-mode").addEventListener("change",lukiModeUI);$("luki-kind").addEventListener("change",function(){lukiKindUI();lukiRun();});
 $("luki-reset").addEventListener("click",function(){$("luki-kind").value="circle";$("luki-size").value=250;$("luki-fill").value=.55;$("luki-n").value=.014;$("luki-mode").value="slope";$("luki-slope").value=4;$("luki-q").value=20.7;$("luki-length").value=100;$("luki-zeta").value=0;lukiKindUI();lukiModeUI();lukiRun();});
 lukiKindUI();lukiModeUI();lukiRun();
 
