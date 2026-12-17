@@ -121,6 +121,20 @@ main.wrap{padding-top:9px}.layout{gap:11px}
     align-content: start;
   }
 }
+
+/* Результати не закріплюються і не прокручуються всередині панелі. */
+@media (min-width: 1101px) {
+  .layout > section:nth-child(2),
+  .result-panel {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
+
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.1</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
