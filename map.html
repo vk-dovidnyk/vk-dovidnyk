@@ -116,6 +116,7 @@ let nearestMatches=null;
 let nearestPlaceLabel='';
 const geocodeCache=new Map();
 let lastGeocodeRequestAt=0;
+let geocodeSearchToken=0;
 
 function distanceKm(lat1,lon1,lat2,lon2){
  const toRad=v=>v*Math.PI/180;
@@ -234,10 +235,12 @@ async function findNearest(){
   return;
  }
  nearestButton.disabled=true;
- nearestStatus.textContent='Шукаю населений пункт…';
+ const requestToken=++geocodeSearchToken;
  clearNearestSearch();
+ nearestStatus.textContent='Шукаю населений пункт…';
  try{
   const place=await geocodeSettlement(query);
+  if(requestToken!==geocodeSearchToken||search.value.trim()!==query)return;
   const nearest=markers.map(item=>{
    const d=item.group[0];
    return {...item,distance:distanceKm(place.lat,place.lon,d.lat,d.lon)};
@@ -259,6 +262,7 @@ async function findNearest(){
  }
 }
 document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{
+ geocodeSearchToken++;
  clearNearestSearch();
  document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));
  b.classList.add('active');
@@ -321,7 +325,7 @@ function render(){
   results.appendChild(e);
  });
 }
-search.addEventListener('input',()=>{clearNearestSearch();render();});
+search.addEventListener('input',()=>{geocodeSearchToken++;clearNearestSearch();render();});
 search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();findNearest();}});
 nearestButton.addEventListener('click',findNearest);
 render();
