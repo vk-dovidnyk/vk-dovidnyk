@@ -303,6 +303,195 @@ body.steel-mode #methodDetails{grid-row:9!important}
 }
 
 
+
+/* ===== Unified calculator presentation ===== */
+.top {
+  background: #12334b !important;
+  color: #fff !important;
+}
+.top .nav {
+  max-width: 1380px !important;
+  width: 100% !important;
+  height: 68px !important;
+  margin: 0 auto !important;
+  padding: 0 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+}
+.top .brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  color: #fff !important;
+  text-decoration: none !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: .2px !important;
+  line-height: 1.2 !important;
+}
+.top .logo {
+  display: block !important;
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px !important;
+  object-fit: contain !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+.top .back {
+  color: #d6e4ec !important;
+  text-decoration: none !important;
+  font-size: 13px !important;
+}
+.top .back:hover { color: #fff !important; text-decoration: underline !important; }
+
+.hero {
+  display: block !important;
+  padding: 28px 0 30px !important;
+  background: linear-gradient(115deg,#12334b 0%,#175d82 65%,#1b8587 100%) !important;
+  color: #fff !important;
+}
+.hero .wrap {
+  display: block !important;
+  max-width: 1380px !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  padding-left: 18px !important;
+  padding-right: 18px !important;
+}
+.hero .eyebrow {
+  display: block !important;
+  font-size: 10px !important;
+  line-height: 1.4 !important;
+  letter-spacing: 1.5px !important;
+  font-weight: 750 !important;
+  color: #c5e4eb !important;
+}
+.hero h1 {
+  display: block !important;
+  max-width: 100% !important;
+  margin: 7px 0 7px !important;
+  font-size: clamp(26px, 2.7vw, 36px) !important;
+  line-height: 1.16 !important;
+  font-weight: 800 !important;
+}
+.hero p {
+  display: block !important;
+  margin: 0 !important;
+  color: #e0edf2 !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+}
+
+/* Two aligned work panels: data on the left, result on the right. */
+main.wrap {
+  width: 100% !important;
+  max-width: 1380px !important;
+  margin: 0 auto !important;
+  padding: 16px 18px 42px !important;
+}
+.layout {
+  display: grid !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr) !important;
+  align-items: start !important;
+  gap: 14px !important;
+  min-height: 0 !important;
+}
+.layout > .input-panel,
+.layout > .result-panel,
+.layout > section:nth-child(2) {
+  position: static !important;
+  align-self: start !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  background: #fff !important;
+  color: var(--ink) !important;
+}
+.layout > .panel {
+  padding: 16px !important;
+  border-radius: 13px !important;
+  box-shadow: 0 3px 12px #16364b08 !important;
+}
+.layout h2 {
+  margin: 0 0 12px !important;
+  font-size: 16px !important;
+  line-height: 1.3 !important;
+}
+
+/* Action row and explanatory note stay together at the bottom of input data. */
+.input-panel > .actions {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+  position: static !important;
+  bottom: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.input-panel > .actions button {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 38px !important;
+  padding: 8px 10px !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+}
+.input-panel > .notice,
+.input-panel > .workspace-note {
+  display: block !important;
+  margin: 12px 0 0 !important;
+  padding: 9px 11px !important;
+  border-left: 3px solid var(--teal) !important;
+  border-radius: 0 7px 7px 0 !important;
+  background: #f0f7f7 !important;
+  color: #3e5967 !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+}
+.input-panel > .workspace-note { border-top: 0 !important; }
+
+/* Result panel remains a normal content-height card. */
+.result-panel > details { margin-top: 12px !important; }
+.result-panel .result-grid { margin-top: 10px !important; }
+.history-panel, .additional-output-panel { min-height: 0 !important; }
+
+/* Responsive: stack cards only when there is not enough room for both columns. */
+@media (max-width: 1000px) {
+  .top .nav { height: 62px !important; padding: 0 16px !important; }
+  .hero { padding: 22px 0 24px !important; }
+  main.wrap { max-width: 900px !important; padding: 14px 16px 36px !important; }
+  .layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .layout > .input-panel,
+  .layout > .result-panel,
+  .layout > section:nth-child(2) { width: 100% !important; }
+}
+@media (max-width: 640px) {
+  .top .brand { font-size: 16px !important; }
+  .top .logo { width: 36px !important; height: 36px !important; flex-basis: 36px !important; }
+  .hero h1 { font-size: 25px !important; }
+  .hero p { font-size: 12px !important; }
+  main.wrap { padding-left: 12px !important; padding-right: 12px !important; }
+  .layout > .panel { padding: 13px !important; }
+  .input-panel > .actions { grid-template-columns: 1fr !important; }
+  .input-panel > .actions button { min-height: 40px !important; }
+}
+
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.1</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
@@ -335,8 +524,9 @@ body.steel-mode #methodDetails{grid-row:9!important}
 <div class="field" id="zetaField" hidden><label for="zeta">Сума коефіцієнтів місцевого опору Σζ</label><input id="zeta" type="number" min="0" step="any" value="0"></div>
 <div class="field"><label for="availableHead">Доступний перепад напору для ділянки, м (необов’язково)</label><input id="availableHead" type="number" step="any" placeholder="Наприклад, 35,0"><div class="hint">Залишок = заданий перепад мінус втрати на тертя та місцеві опори. Геодезичну різницю відміток враховуйте у вихідному перепаді.</div></div>
 </div></details><details class="field-hint field full" id="methodDetails"><summary>Метод розрахунку</summary><div class="hint">Основний гідравлічний розрахунок виконується за ДБН В.2.5-74:2013, додаток К, формули К.1–К.2. Витрата може вводитися у л/с або м³/год; перерахунок виконується автоматично.</div></details></div>
-<details class="workspace-note"><summary>Пояснення щодо вибору та геометрії труби</summary><div class="notice">Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. DN автоматично зіставляється із зовнішнім діаметром за вибраним матеріалом: для PE — за колонкою «Пластикова ПЕ», для сталі — за колонкою «Електрозварна». Для PE товщина стінки береться з каталогу ELPLAST; для сталі — з доступного сортаменту або паспорта виробника. Фактичний ID за паспортом має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару.</div></details>
 <div class="actions"><button class="primary" id="calculate">Розрахувати</button><button class="secondary" id="addRecord" disabled>Додати ділянку до відомості</button><button class="secondary" id="reset">Скинути поля</button></div>
+<div class="notice workspace-note">Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. DN автоматично зіставляється із зовнішнім діаметром за вибраним матеріалом: для PE — за колонкою «Пластикова ПЕ», для сталі — за колонкою «Електрозварна». Для PE товщина стінки береться з каталогу ELPLAST; для сталі — з доступного сортаменту або паспорта виробника. Фактичний ID за паспортом має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару.</div>
+
 </section>
 <section class="panel result-panel"><h2>Результати розрахунку</h2><div id="resultIntro" class="status info">Введіть вихідні дані й натисніть «Розрахувати».</div><div id="velocityCheck"></div><div id="metrics" class="result-grid"></div><details class="warning-details" id="warningDetails" hidden><summary id="warningSummary">Додаткові застереження</summary><div id="warnings"></div></details>
 
