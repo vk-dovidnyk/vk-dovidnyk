@@ -11,10 +11,12 @@
   .hero p,.eyebrow{color:#333}
   main{padding:6mm 0}
   .notice,.info{break-inside:avoid}
-  .panel{box-shadow:none;border:1px solid #aaa;border-radius:0;padding:8px;break-inside:avoid}
-  .layout{grid-template-columns:1.1fr .9fr;gap:8px}
+  .panel{box-shadow:none;border:1px solid #aaa;border-radius:0;padding:8px;break-inside:auto}
+  .layout{grid-template-columns:1fr;gap:8px}
   .table-wrap{overflow:visible}
   table{font-size:8pt;width:100%}
+  thead{display:table-header-group}
+  tr{break-inside:avoid;page-break-inside:avoid}
   th,td{padding:4px;overflow-wrap:anywhere}
   .metric strong{font-size:14pt}
   details{break-inside:avoid}
