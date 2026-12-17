@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12334b">
+<meta name="theme-color" content="#12334b"><link rel="icon" type="image/svg+xml" href="../assets/brand-mark.svg">
 <title>Гідравлічний розрахунок самопливної каналізації v0.6.3 — ВК / ЗВК Довідник</title>
 <style>
 :root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--white:#fff;--ok:#18794e;--warn:#946200;--bad:#b42318}
@@ -41,10 +41,30 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 @media(max-width:480px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.result-grid{grid-template-columns:1fr 1fr}.metric .v{font-size:19px}.nav{height:62px}.brand{font-size:16px}}
  .dim-preview{background:#f2f6f8;border:1px solid #e1e9ed;border-radius:8px;padding:9px 11px;font-size:12px;color:#4b6271}.dim-values{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}.dim-chip{font-size:11px;color:#536b79;background:#e5edf1;border-radius:5px;padding:3px 7px}.history-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.side-history{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}.side-history-list{display:grid;gap:7px}.side-history-item{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#f7fafb;font-size:11px}.side-history-item strong{display:block;color:var(--navy);font-size:12px}.side-history-item span{color:var(--muted)}.history-table{min-width:1040px}.history-table td:nth-child(8){min-width:240px}.mini{padding:5px 8px;font-size:10px;background:#edf2f5;color:#405767}.mode-switch .tab{font-size:12px;line-height:1.35}.field[hidden]{display:none!important}
 @media print{body{background:#fff}.top,.hero,.actions,.tabs,.back,main>.layout,main>.panel:not(.history-panel),footer,.no-print{display:none!important}main{padding:0}.wrap{max-width:none;padding:0}.history-panel{display:block!important;box-shadow:none;border:0;margin:0!important;padding:0!important}.history-head .small{display:block}.history-table{min-width:0;width:100%;font-size:9px}.history-table th,.history-table td{padding:5px;border:1px solid #bbb}.history-table td:nth-child(8){min-width:180px}.status{border:1px solid #bbb}}
+
+.top .wrap{max-width:1160px}.nav{height:72px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:.2px;line-height:1.15}
+.logo{width:42px;height:42px;display:block;flex:0 0 42px;border-radius:12px;box-shadow:0 4px 12px #061e3038}
+.back{font-size:13px;color:#d6e4ec;text-decoration:none}.back:hover{color:#fff}
+@media(max-width:700px){.nav{height:64px}.brand{font-size:16px}.logo{width:38px;height:38px;flex-basis:38px}}
+
+
+.hero{padding:23px 0 25px}h1{font-size:clamp(25px,3.2vw,34px)}
+main{padding:14px 0 46px}.layout{grid-template-columns:minmax(0,1.18fr) minmax(360px,.82fr);gap:14px}
+.panel{padding:15px}h2{margin-bottom:10px}.fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
+.advanced-settings{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:8px 10px;margin:0}
+.advanced-settings summary{font-size:12px;color:var(--blue)}
+.advanced-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.advanced-grid .field.full{grid-column:1/-1}
+.layout>section:nth-child(2){min-height:0;max-height:calc(100vh - 20px);top:10px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.layout>section:nth-child(2){position:static;max-height:none;min-height:0;overflow:visible}}
+@media(max-width:580px){.fields,.advanced-grid{grid-template-columns:1fr}.field.full,.advanced-grid .field.full{grid-column:auto}.hero{padding:20px 0}.panel{padding:13px}}
+
 </style>
 </head>
 <body>
-<div class="top"><div class="wrap nav"><a class="brand" href="../index.html">ВК / ЗВК Довідник</a><a class="back" href="../index.html">← На головну</a></div></div>
+<div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.6.3</div><h1>Гідравлічний розрахунок самопливної каналізації</h1><p>Круглі трубопроводи · господарсько-побутові та дощові стоки</p></div></header>
 <main class="wrap">
 <div class="layout">
@@ -74,7 +94,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <div class="field full"><div class="dim-preview"><strong>Геометричні розміри вибраної труби</strong><div id="pipeDims" class="dim-values">Типорозмір не вибрано.</div><div id="diameterSource" class="hint">Можна ввести ID вручну.</div></div></div>
 <div class="field" id="manualDiameterField" hidden><label for="diameter">Власний внутрішній діаметр ID, мм</label><input id="diameter" type="number" min="1" step="any" value="300"><div class="hint">Власне значення ID для цієї ділянки.</div></div>
 <div class="field" id="manualODField" hidden><label for="od">Власний зовнішній діаметр OD, мм (необов’язково)</label><input id="od" type="number" min="1" step="any" placeholder="Для довідки"></div>
-<div class="field full"><label for="calcMethod">Метод гідравлічного розрахунку за ДБН</label><select id="calcMethod"><option value="delta">За Δ та a₂ — формули (10), (14), (15), таблиця 5 ДБН (основний)</option><option value="n1">За n₁ — формули (10)–(13) ДБН (альтернативний)</option><option value="manning">За nₘ — формула Маннінга (довідковий метод)</option></select><div class="hint">Це два окремі методи. Одночасно Δ/a₂ та n₁ не використовуються.</div></div>
+<details class="advanced-settings field full"><summary>Методика та додаткові параметри</summary><div class="advanced-grid"><div class="field full"><label for="calcMethod">Метод гідравлічного розрахунку за ДБН</label><select id="calcMethod"><option value="delta">За Δ та a₂ — формули (10), (14), (15), таблиця 5 ДБН (основний)</option><option value="n1">За n₁ — формули (10)–(13) ДБН (альтернативний)</option><option value="manning">За nₘ — формула Маннінга (довідковий метод)</option></select><div class="hint">Це два окремі методи. Одночасно Δ/a₂ та n₁ не використовуються.</div></div>
 <div class="field" id="manualN1Field" hidden><label for="roughness">Власне значення n₁ (Павловський)</label><input id="roughness" type="number" min="0.0001" step="any" value="0.014"></div>
 <div class="field" id="manualManningField" hidden><label for="manningN">Коефіцієнт Маннінга nₘ</label><input id="manningN" type="number" min="0.0001" step="any" placeholder="Наприклад, 0,010"></div>
 <div class="field" id="manualDeltaField" hidden><label for="deltaValue">Власна еквівалентна шорсткість Δ, см</label><input id="deltaValue" type="number" min="0.000001" step="any"></div>
@@ -82,7 +102,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <div class="field" id="viscosityField"><label for="viscosityMode">Властивості рідини для Re</label><select id="viscosityMode"><option value="domestic">Побутові стоки — ν = 1,49·10⁻⁶ м²/с (ДСТУ-Н Б В.2.5-40)</option><option value="water10">Вода при 10 °C — ν = 1,308·10⁻⁶ м²/с (IEC 63461:2024)</option><option value="manual">Власне значення ν</option></select></div>
 <div class="field" id="manualNuField" hidden><label for="nuValue">Кінематична в'язкість ν, м²/с</label><input id="nuValue" type="number" min="0.0000001" step="any" value="0.00000149"></div>
 <div class="field full"><div id="roughnessSource" class="hint"></div></div>
-<div class="field full"><label for="designation">Номінальне позначення (довідково)</label><input id="designation" type="text" placeholder="Наприклад, DN/OD 315 · SN 8"></div>
+<div class="field full"><label for="designation">Номінальне позначення (довідково)</label><input id="designation" type="text" placeholder="Наприклад, DN/OD 315 · SN 8"></div></div></details>
 <div class="field full" id="stormReturnField" hidden><label for="returnPeriod">Період одноразового перевищення розрахункової інтенсивності дощу P, роки</label><input id="returnPeriod" type="number" min="0.01" step="0.01" value="1"><div class="hint">P приймають за умовами об’єкта та таблицями А.2–А.3 ДБН. Спеціальна примітка таблиці 6: при P = 0,33 року vmin = 0,6 м/с.</div></div>
 <div class="field" id="fillField" hidden><label for="fill">Задане наповнення h/D</label><input id="fill" type="number" min="0.01" max="1" step="0.01" value="0.7"></div>
 
@@ -94,7 +114,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <div id="resultIntro" class="status info">Введіть вихідні дані та натисніть «Розрахувати».</div>
 <div id="metrics" class="result-grid" style="margin-top:12px"></div>
 <div id="checks"></div><div id="pipeUseCheck"></div>
-<details open><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
+<details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
 <details><summary>Нормативні перевірки та обмеження</summary><div id="normative" class="small" style="margin-top:9px"></div></details>
 <details><summary>Методика та формули</summary>
 <p class="small"><strong>Основний метод у калькуляторі:</strong> формули (10), (14), (15) та Δ/a₂ з таблиці 5 ДБН. Альтернативний метод: формули (10)–(13) через n₁. В одному розрахунку застосовується лише один метод.</p>
@@ -102,7 +122,7 @@ footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
 <p class="small">A — площа живого перерізу, м²; R — гідравлічний радіус; g=9,80665 м/с²; ν — кінематична в'язкість, м²/с. У формулах (14)–(15) ДБН R та Δ підставляються в сантиметрах у формулі (15), а R — у метрах у формулі (14). Для методу n₁ коефіцієнт n₁ приймається за довідковими даними. Для кругового сегмента: θ = 2·arccos(1−2h/D); A = D²/8·(θ−sinθ); χ = D·θ/2; R = A/χ.</p>
 <p class="small">Для повного перерізу A = πD²/4, змочений периметр χ = πD, R = D/4.</p>
 </details>
-<details open class="side-history">
+<details class="side-history">
 <summary>Попередні розрахунки</summary>
 <div class="small" id="sideHistory" style="margin-top:9px">Збережених ділянок поки немає.</div>
 <div class="actions no-print"><button class="secondary" id="goHistory" type="button">Перейти до повної відомості</button></div>

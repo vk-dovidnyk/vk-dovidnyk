@@ -1,10 +1,10 @@
-<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="assets/brand-mark.svg">
 <title>Карта дощових характеристик України — ДБН В.2.5-75:2013 | ВК / ЗВК Довідник</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--navy:#153a56;--blue:#176da8;--pale:#edf5fa;--ink:#1c2d3d;--muted:#68798a;--line:#e1e8ef}
 *{box-sizing:border-box}html,body{height:100%;margin:0;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--ink)}
-#app{height:100%;display:grid;grid-template-columns:380px 1fr}
+#app{height:calc(100% - 72px);display:grid;grid-template-columns:380px 1fr}
 aside{display:flex;flex-direction:column;min-height:0;background:#fff;border-right:1px solid var(--line);z-index:500}
 header{padding:19px 20px 17px;background:linear-gradient(130deg,#12344e,#1d6d9f);color:white}
 .kicker{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;opacity:.82;font-weight:700}
@@ -40,6 +40,14 @@ details p,.missing{font-size:10px;line-height:1.5;color:#776b51}
 .nblock b{display:block;font-size:12px;color:#193d5c;margin-top:3px;word-spacing:8px}
 .source{font-size:9px;color:#8190a0;margin-top:7px}.a9box{margin-top:8px;padding:8px 9px;background:#fff6e8;border:1px solid #f1dfbd;border-radius:7px;font-size:10px;color:#75531d}.a9box b{display:block;font-size:15px;color:#6c4810;margin-top:2px}
 @media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:42% 58%}aside{border:0;border-bottom:1px solid var(--line)}header{padding:11px 15px}h1{font-size:16px}.content{padding:9px 13px}.stats{margin-bottom:7px}.stat{padding:6px 9px}.stat b{font-size:18px}}
+
+.site-top{height:72px;flex:0 0 72px;background:var(--navy);color:#fff}
+.site-nav{height:72px;max-width:1160px;margin:auto;padding:0 22px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.site-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-size:19px;font-weight:800;letter-spacing:.2px}
+.site-logo{width:42px;height:42px;border-radius:12px;display:block;box-shadow:0 4px 12px #061e3038}
+.site-back{font-size:13px;color:#d6e4ec;text-decoration:none}.site-back:hover{color:#fff}
+@media(max-width:700px){.site-top,.site-nav{height:64px}.site-nav{padding:0 16px}.site-brand{font-size:16px}.site-logo{width:38px;height:38px}#app{height:calc(100% - 64px)}}
+
 </style><meta name="description" content="Інтерактивна карта параметрів дощового стоку в Україні за таблицями А.1 та А.9 ДБН В.2.5-75:2013. Пошук населених пунктів і довідкових характеристик.">
 <link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/map.html">
 <meta property="og:type" content="website">
@@ -51,7 +59,7 @@ details p,.missing{font-size:10px;line-height:1.5;color:#776b51}
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Карта дощових характеристик України — ДБН В.2.5-75:2013 | ВК / ЗВК Довідник">
 <meta name="twitter:description" content="Інтерактивна карта параметрів дощового стоку в Україні за таблицями А.1 та А.9 ДБН В.2.5-75:2013. Пошук населених пунктів і довідкових характеристик.">
-</head><body><a href="index.html" style="position:fixed;right:14px;top:12px;z-index:2000;background:#153a56;color:#fff;text-decoration:none;padding:9px 13px;border-radius:9px;font:600 12px Segoe UI,Arial,sans-serif;box-shadow:0 2px 10px #0002">← ВК Довідник</a>
+</head><body><div class="site-top"><div class="site-nav"><a class="site-brand" href="index.html"><img class="site-logo" src="assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="site-back" href="index.html">← На головну</a></div></div>
 <div id="app"><aside><header><div class="kicker">Інженерний довідник · Україна</div>
 <h1>Параметри дощового стоку</h1><p>Таблиці А.1 та А.9 · ДБН В.2.5-75:2013<br>Параметри стоку та максимальні добові опади</p></header>
 <div class="content"><div class="stats"><div class="stat"><b id="nmap">—</b><span>географічних точок</span></div><div class="stat"><b id="nmiss">—</b><span>записів без координат</span></div></div>
