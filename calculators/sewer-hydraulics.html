@@ -208,6 +208,20 @@ main.wrap{padding-top:9px}.layout{gap:11px}
     flex: 0 0 auto;
   }
 }
+
+/* Результати не закріплюються і не прокручуються всередині панелі. */
+@media (min-width: 1101px) {
+  .layout > section:nth-child(2),
+  .result-panel {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
+
 </style>
 </head>
 <body>
