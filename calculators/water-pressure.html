@@ -260,6 +260,15 @@ main.wrap{max-width:1320px!important;width:100%!important;margin:0 auto!importan
  .input-panel .fields>.field{grid-column:1!important;grid-row:auto!important}
  .layout{gap:12px!important}
 }
+.input-panel .fields{gap:8px 12px!important}
+.input-panel .fields>.field{gap:3px!important}
+.input-panel .fields>.field>label{min-height:2.0em!important;line-height:1.15!important}
+.input-panel .fields input,.input-panel .fields select{height:36px!important;min-height:36px!important}
+.input-panel .advanced-settings{padding:6px 9px!important}
+.input-panel .field-hint>summary{font-size:10.5px!important}
+.input-panel .mutedbox{padding:8px 10px!important}
+.input-panel .actions{gap:7px!important;margin-top:9px!important}
+
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.1</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
@@ -503,7 +512,7 @@ function renderHistory(){const a=getHistory();$("historyBody").innerHTML=a.lengt
  $("sideHistory").innerHTML=a.length?a.slice(-5).reverse().map(x=>`<div class="side-item"><strong>${esc(x.segment||"Ділянка")} · ${esc(x.pipe)}</strong><span>DN ${x.DN||"—"} · Q ${x.Q} л/с · v ${x.v} м/с · HΣ ${x.H} м</span><span>${esc(x.notes)}</span></div>`).join(""):'Історія порожня. Додайте розрахунок до відомості.';
 }
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function setNetworkFields(){const pe=$("material").value==="pe";$("peGradeField").hidden=!pe;$("peSdrField").hidden=!pe;$("steelStandardField").hidden=true;$("steelProcessField").hidden=true;$("steelStateField").hidden=pe;$("conditionFactorField").hidden=pe||!["new_steel","used_metal"].includes($("steelState").value);if(pe){$("steelWallField").hidden=true;}else updateSteelStandardUI();}
+function setNetworkFields(){const pe=$("material").value==="pe";$("peGradeField").hidden=!pe;$("peSdrField").hidden=!pe;$("steelDataDetails").hidden=pe;$("steelStandardField").hidden=true;$("steelProcessField").hidden=true;$("steelStateField").hidden=pe;$("conditionFactorField").hidden=pe||!["new_steel","used_metal"].includes($("steelState").value);if(pe){$("steelWallField").hidden=true;}else updateSteelStandardUI();}
 $("material").addEventListener("change",()=>{$("steelWallManual").value="";$("steelWallManual").dataset.dn="";setNetworkFields();populateSizes();});
 $("peGrade").addEventListener("change",updatePipe);
 $("peSdr").addEventListener("change",populateSizes);
