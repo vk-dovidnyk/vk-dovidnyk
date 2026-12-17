@@ -144,15 +144,9 @@ let wcdbn64=null;
 async function loadWcdbn64(){
   const status=$('dbnDataStatus');
   try{
-    // Payload розбитий на частини, щоб надійно зберігати його в GitHub.
-    const requests=Array.from({length:22},(_,i)=>{
-      const name='part'+String(i).padStart(2,'0')+'.b64';
-      return fetch('../data/wcdbn64-parts/'+name).then(r=>{
-        if(!r.ok)throw new Error('Не завантажено '+name+': HTTP '+r.status);
-        return r.text();
-      });
-    });
-    const encoded=(await Promise.all(requests)).join('').trim();
+    const response=await fetch('../data/wcdbn64-a5a9.gz.b64');
+    if(!response.ok)throw new Error('Не вдалося завантажити файл таблиць: HTTP '+response.status);
+    const encoded=(await response.text()).trim();
     if(encoded.length!==21540)throw new Error('Пошкоджений набір таблиць: довжина Base64 '+encoded.length+' замість 21540.');
     const binary=atob(encoded),bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
