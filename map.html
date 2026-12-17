@@ -114,8 +114,27 @@ const nearestStatus=document.getElementById('nearestStatus');
 const nearestLayer=L.layerGroup().addTo(map);
 let nearestMatches=null;
 let nearestPlaceLabel='';
-const geocodeCache=new Map();
+const geocodeCacheKey='vk-dovidnyk-map-geocode-cache-v1';
+const geocodeCache=(()=>{
+ const cache=new Map();
+ try{
+  const stored=JSON.parse(localStorage.getItem(geocodeCacheKey)||'{}');
+  Object.entries(stored).forEach(([key,value])=>{
+   if(value&&value.savedAt&&Date.now()-value.savedAt<30*24*60*60*1000&&Number.isFinite(value.lat)&&Number.isFinite(value.lon))cache.set(key,value);
+  });
+ }catch(error){console.warn('Geocode cache is unavailable:',error);}
+ return cache;
+})();
 let lastGeocodeRequestAt=0;
+function saveGeocodeCache(key,result){
+ geocodeCache.set(key,result);
+ try{
+  const stored=JSON.parse(localStorage.getItem(geocodeCacheKey)||'{}');
+  stored[key]={...result,savedAt:Date.now()};
+  const entries=Object.entries(stored).sort((a,b)=>(b[1].savedAt||0)-(a[1].savedAt||0)).slice(0,60);
+  localStorage.setItem(geocodeCacheKey,JSON.stringify(Object.fromEntries(entries)));
+ }catch(error){console.warn('Could not persist geocode cache:',error);}
+}
 let geocodeSearchToken=0;
 
 function distanceKm(lat1,lon1,lat2,lon2){
@@ -221,7 +240,7 @@ async function geocodeSettlement(query){
   const region=[address.state_district||address.county,address.state||address.region].filter(Boolean).join(', ');
   const label=[locality,region].filter(Boolean).join(', ');
   const result={lat,lon,label:label||picked.display_name||query,displayName:picked.display_name||label||query};
-  geocodeCache.set(key,result);
+  saveGeocodeCache(key,result);
   return result;
  }finally{
   clearTimeout(timeout);
