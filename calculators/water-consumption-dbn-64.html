@@ -277,7 +277,7 @@ function renderMaxFlows(){
   items.forEach(it=>{
     const peak=peakForItem(it),tr=document.createElement('tr');
     if(!peak){
-      const td=document.createElement('td');td.colSpan=11;td.textContent=it.name+': немає розрахунку за А.5–А.9 (для цієї категорії таблиці не застосовуються або вихідні дані поза межами таблиць).';tr.append(td);body.append(tr);
+      const td=document.createElement('td');td.colSpan=12;td.textContent=it.name+': немає розрахунку за А.5–А.9 (для цієї категорії таблиці не застосовуються або вихідні дані поза межами таблиць).';tr.append(td);body.append(tr);
       ['total','hot','cold'].forEach(s=>{if(it[s==='total'?'total':s==='hot'?'hot':'total']>0)complete[s]=false});
       return;
     }
