@@ -201,6 +201,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
   }
   const material=$("materialPreset").value;
   const isPreset=Boolean(presets[material]);
+  const presetUnchanged=isPreset&&E0===presets[material].E0&&sigma===presets[material].sigma;
   let check="";
   if(RactualRaw!==""){
    const pass=Ractual>=Rmin;
@@ -219,7 +220,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
    '<tr><td>Підстановка</td><td>'+fmt(E0,2)+' × '+fmt(D,2)+' / (2 × '+fmt(sigma,2)+')</td></tr>'+
    '<tr><td>R<sub>min</sub>/D</td><td>'+fmt(ratio,3)+'</td></tr>'+
    '</table>'+
-   '<div class="notice">'+(isPreset?presets[material].note:"Використано вручну введені характеристики матеріалу.")+
+   '<div class="notice">'+(presetUnchanged?presets[material].note:(isPreset?"Вибрано довідковий шаблон "+presets[material].label+", але E₀ та/або σ змінені вручну. У розрахунку використані саме введені значення.":"Використано вручну введені характеристики матеріалу."))+
    ' Результат перевіряє лише геометричний критерій формули (26); додаткові обмеження виробника мають пріоритет, якщо вони суворіші.</div>';
   setStatus("Розрахунок виконано. Перевірте застосовність вихідних характеристик до конкретної труби.","ok");
  }
