@@ -137,7 +137,7 @@ const DP_META={
  PPR10:{label:"PP-R PN10 · S5 / SDR11",defaultIndex:2,note:"Wavin Ekoplastik PP-R PN10, S5 / SDR11. OD та товщини стінок за каталогом Wavin 2024."},
  PPR16:{label:"PP-R PN16 · S3,2 / SDR7,4",defaultIndex:3,note:"Wavin Ekoplastik PP-R PN16, S3,2 / SDR7,4. OD та товщини стінок за каталогом Wavin 2024."},
  PPR20:{label:"PP-R PN20 · S2,5 / SDR6",defaultIndex:3,note:"Wavin Ekoplastik PP-R PN20, S2,5 / SDR6. OD та товщини стінок за каталогом Wavin 2024."},
- REHAU:{label:"REHAU RAUTITAN flex · PE-Xa",defaultIndex:1,note:"REHAU RAUTITAN flex — зшитий поліетилен PE-Xa. OD та товщини стінок за технічною інформацією REHAU (редакція 2023)."}
+ REHAU:{label:"REHAU RAUTITAN flex · PE-Xa",defaultIndex:4,note:"REHAU RAUTITAN flex — зшитий поліетилен PE-Xa. OD та товщини стінок за технічною інформацією REHAU (редакція 2023)."}
 };
 function dobroLambda(Re,d,ke){
  if(Re<2300)return 64/Re;
