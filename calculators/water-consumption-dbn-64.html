@@ -6,23 +6,104 @@
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · ДБН В.2.5-64:2012 зі Зміною № 1</div><h1>Розрахунок водоспоживання</h1><p>Зведення витрат різних споживачів за нормативними питомими показниками.</p></div></header>
 <main class="wrap"><div class="notice"><b>Проміжна версія 0.1.</b> Це перший етап розробки: каркас введення споживачів і підсумовування середньодобових витрат. Максимальні добові, годинні та секундні витрати поки не розраховуються. Не використовувати як завершений нормативний розрахунок.</div>
-<div class="layout"><section class="panel"><h2>Вихідні дані</h2><div class="fields"><div class="field"><label for="climate">Кліматичний район</label><select id="climate"><option value="1">I</option><option value="2" selected>II</option><option value="3">III</option><option value="4">IV</option></select></div><div class="field"><label for="consumer">Тип споживача (демонстраційний набір)</label><select id="consumer"></select></div><div class="field full"><label for="qty">Кількість розрахункових одиниць</label><input id="qty" type="number" min="0" step="any" value="100"></div></div><div class="info" id="basis">Виберіть споживача.</div><div class="actions"><button class="primary" id="add">Додати споживача</button><button class="secondary" id="clear">Очистити перелік</button></div><div class="table-wrap"><table><thead><tr><th>Споживач</th><th>К-сть</th><th>Загальна, л/доб</th><th>Гаряча, л/доб</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
-<aside class="panel"><h2>Проміжні підсумки</h2><div class="metrics"><div class="metric"><small>Середня добова, загальна</small><strong id="qtot">0</strong><small>м³/доб</small></div><div class="metric"><small>Середня добова, гаряча</small><strong id="qhot">0</strong><small>м³/доб</small></div><div class="metric"><small>Середня добова, холодна*</small><strong id="qcold">0</strong><small>м³/доб</small></div></div><p class="small">* Різниця загальної та гарячої витрат показана лише для позицій, де гаряча складова задана. Розрахунок середньогодинних і максимальних витрат буде доданий після повної звірки нормативних таблиць.</p><details><summary>Нормативна методика</summary><p>Пункт 5.1 ДБН передбачає середньорічні добові, максимальні добові, максимальні годинні, мінімальні годинні та максимальні секундні витрати. Питомі добові витрати для споживачів приймаються за А.1 та А.2. Максимальні добові визначаються за формулою (1) з Kd за А.4; максимальні секундні й годинні — за А.5–А.9 з урахуванням п. 5.2.</p></details></aside></div></main>
+<div class="layout"><section class="panel"><h2>Вихідні дані</h2><div class="fields"><div class="field"><label for="climate">Кліматичний район</label><select id="climate"><option value="1">I</option><option value="2" selected>II</option><option value="3">III</option><option value="4">IV</option></select></div><div class="field"><label for="consumer">Тип споживача (демонстраційний набір)</label><select id="consumer"></select></div><div class="field"><label for="qty">Кількість розрахункових одиниць U</label><input id="qty" type="number" min="0" step="any" value="100"></div><div class="field"><label for="devices">Кількість приладів N (необов’язково)</label><input id="devices" type="number" min="0" step="1" placeholder="Якщо невідомо — N = U"></div><div class="field"><label for="duration">Тривалість водорозбору T, год</label><input id="duration" type="number" min="0" max="24" step="0.1" placeholder="За таблицею А.2"></div><div class="field"><label for="normOverride">Норма для діапазону, л/доб·од.</label><input id="normOverride" type="number" min="3" max="6" step="0.1" value="3" disabled></div><div class="field full"><label for="kdBasis">Для А.4 визначати Kd за кількістю</label><select id="kdBasis"><option value="U">Споживачів U</option><option value="N">Приладів N (якщо не задано — N = U)</option></select></div></div><div class="info" id="basis">Виберіть споживача.</div><div class="actions"><button class="primary" id="add">Додати споживача</button><button class="secondary" id="clear">Очистити перелік</button></div><div class="table-wrap"><table><thead><tr><th>Споживач</th><th>К-сть</th><th>Загальна, л/доб</th><th>Гаряча, л/доб</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<aside class="panel"><h2>Проміжні підсумки</h2><div class="metrics"><div class="metric"><small>Середня добова, загальна Q̄T</small><strong id="qtot">0</strong><small>м³/доб</small></div><div class="metric"><small>Середня добова, гаряча Q̄hT</small><strong id="qhot">0</strong><small>м³/доб</small></div><div class="metric"><small>Середня добова, холодна Q̄cT</small><strong id="qcold">0</strong><small>м³/доб</small></div><div class="metric"><small>Середня за годину, загальна q̄T</small><strong id="qhr">0</strong><small>м³/год</small></div><div class="metric"><small>Максимальна добова, загальна Qmax</small><strong id="qmax">—</strong><small>м³/доб</small></div><div class="metric"><small>Максимальна добова, гаряча Qhmax</small><strong id="qhmax">—</strong><small>м³/доб</small></div><div class="metric"><small>Максимальна добова, холодна Qcmax</small><strong id="qcmax">—</strong><small>м³/доб</small></div></div><p class="small">Середньогодинні витрати підсумовуються за позиціями з установленою тривалістю T. Максимальні добові витрати за формулою (1) обчислюються лише для позицій, для яких визначається Kd за А.4. Позиції без T або без застосовного Kd позначаються окремо.</p><div id="warnings" class="small" style="margin-top:10px"></div><details><summary>Нормативна методика</summary><p>Пункт 5.1 ДБН передбачає середньорічні добові, максимальні добові, максимальні годинні, мінімальні годинні та максимальні секундні витрати. Питомі добові витрати для споживачів приймаються за А.1 та А.2. Максимальні добові визначаються за формулою (1) з Kd за А.4; максимальні секундні й годинні — за А.5–А.9 з урахуванням п. 5.2.</p></details></aside></div></main>
 <footer><div class="wrap">ВК / ЗВК Довідник · Версія розробки 0.1</div></footer>
 <script>
 const data=[
-[1,"Житлові будинки без ванн","мешканець",100,40,1,1,110,45],[2,"Житлові будинки без ванн, газопостачання","мешканець",120,48,1,1,135,55],[3,"Житлові будинки з ваннами, твердопаливний водонагрівач","мешканець",150,60,1,1,170,70],[4,"Житлові будинки з газовими водонагрівачами","мешканець",210,85,1,1,235,95],[5,"Житлові будинки з централізованим ГВП, сидячі ванни","мешканець",230,95,1,1,260,105],[6,"Житлові будинки з ваннами понад 1500 мм","мешканець",250,100,1,1,285,115],
-[7,"Гуртожитки із загальними душовими","мешканець",90,50,1.1,2],[8,"Гуртожитки з душовими при всіх кімнатах","мешканець",140,80,1.15,2],[9,"Готелі категорії * з пральнею","мешканець",120,70,1.1,2],[10,"Готелі категорії ** з пральнею","мешканець",150,90,1.15,2],[11,"Готелі категорії *** з пральнею","мешканець",190,100,1.15,2],[12,"Готелі категорії **** з пральнею","мешканець",230,140,1.15,2],[13,"Готелі категорії ***** з пральнею","мешканець",300,180,1.15,2],
-[14,"Лікувальні заклади із загальними ваннами","ліжко",120,75,1.1,2],[15,"Лікувальні заклади із санвузлами біля палат","ліжко",200,90,1.1,2],[16,"Інфекційні лікувальні заклади","ліжко",240,110,1.1,2],[17,"Санаторії із загальними душовими","ліжко",130,65,1.15,2],[18,"Санаторії з душовими при всіх кімнатах","ліжко",150,75,1.15,2],[19,"Санаторії з ваннами при всіх кімнатах","ліжко",200,100,1.15,2],
-[20,"Спортивні комплекси зі столовими на напівфабрикатах","місце",60,30,1.15,2],[21,"Спортивні комплекси зі столовими та пральнями","місце",200,100,1.1,2],[22,"Дошкільні заклади, денне перебування, напівфабрикати","дитина",40,20,1.1,2],[23,"Дошкільні заклади, денне перебування, власне приготування","дитина",80,30,1.1,2],[24,"Дошкільні заклади, цілодобове перебування, напівфабрикати","дитина",60,30,1.15,2],[25,"Дошкільні заклади, цілодобове перебування, пральні","дитина",120,40,1.15,2],[26,"Навчальні заклади з душовими та їдальнями","учень/студент",20,8,1.1,2],[27,"Наукові, проєктні установи, бібліотеки, музеї, вокзали","працівник",15,6,1.2,2],
-[28,"Підприємства харчування без приготування їжі","страва",2,1,1,2],[29,"Підприємства харчування з приготуванням у залі","страва",12,4,1,2],[30,"Підприємства харчування з реалізацією їжі додому","страва",10,3,1,2],[31,"Продовольчі магазини без холодильних установок","одиниця за нормою таблиці",250,65,1.1,2],[32,"Промтоварні магазини","працівник/зміну",20,8,1.1,2],[33,"Поліклініки — хворі","хворий",10,4,1.1,2],[34,"Поліклініки — працівники","працівник/зміну",30,12,1,2],[35,"Аптеки — торговельний зал","працівник",30,12,1,2],[36,"Аптеки — лабораторія","працівник",310,55,1,2],[37,"Перукарні","робоче місце/зміну",56,33,1.1,2],[38,"Театри та кінотеатри — глядачі","людина",8,3,1,2],[39,"Театри та кінотеатри — артисти","людина",40,25,1,2],[40,"Стадіони — глядачі","місце",3,1,1,2],[41,"Спортзали — фізкультурники з душем","людина",50,30,1.15,2],[42,"Спортзали — спортсмени з душем","людина",100,60,1.15,2],[43,"Басейни — глядачі","місце",3,1,1,2],[44,"Басейни — спортсмени з душем","людина",100,60,1,2],[46,"Бані — миття з душовим ополіскуванням","відвідувач",180,120,1,2],[47,"Бані — оздоровчі процедури","відвідувач",290,190,1,2],[48,"Бані — душевая кабіна","відвідувач",360,240,1,2],[49,"Бані — ванна кабіна","відвідувач",540,360,1,2],[50,"Пральні немеханізовані","кг сухої білизни",40,15,1,2],[51,"Пральні механізовані","кг сухої білизни",75,25,1,2],[52,"Виробничі цехи звичайні","працівник/зміну",25,11,1.15,2],[53,"Цехи з тепловиділенням понад 85 кДж/(м³·год)","працівник/зміну",45,24,1,2],[54,"Душові побутових приміщень підприємств","душова сітка/зміну",500,270,1.1,2],
-[55,"Заливання поверхні ковзанки","м²",0.5,null,1,2],[56,"Поливання трав'яного покриття","м²",3,null,1.2,2],[57,"Поливання футбольного поля","м²",0.5,null,1.2,2],[58,"Поливання спортивних споруд","м²",1.5,null,1.2,2],[59,"Поливання удосконалених покриттів і тротуарів","м²",0.5,null,1.2,2],[60,"Поливання зелених насаджень і газонів","м²",3,null,1.2,2]];
-const $=id=>document.getElementById(id),cl=$('climate'),sel=$('consumer'),qty=$('qty'),tb=$('rows');let items=[],seq=1;
-data.forEach(d=>{let o=document.createElement('option');o.value=d[0];o.textContent=d[1];sel.append(o)});
-function factor(d){return d[6]===1?1:(+cl.value>=3?d[5]:1)}
-function fmt(v){return Number(v||0).toLocaleString('uk-UA',{maximumFractionDigits:3})}
-function updateBasis(){let d=data.find(x=>x[0]===+sel.value),zone=cl.value,tt=(d[6]===1&&zone!=='1')?d[7]:d[3],hh=(d[6]===1&&zone!=='1')?d[8]:d[4];$('basis').textContent='Питома норма: '+tt+' л/доб на '+d[2]+'. Гаряча складова: '+(hh===null?'не задана':hh+' л/доб')+'. Коефіцієнт для III–IV районів (А.2): '+d[5]+'.'}
-function render(){tb.innerHTML='';let t=0,h=0;items.forEach(x=>{t+=x.total;h+=x.hot;let tr=document.createElement('tr');let a=document.createElement('td');a.textContent=x.name+' ('+x.unit+')';let b=document.createElement('td');b.textContent=fmt(x.qty);let c=document.createElement('td');c.textContent=fmt(x.total);let e=document.createElement('td');e.textContent=x.hasHot?fmt(x.hot):'—';let f=document.createElement('td');let del=document.createElement('button');del.className='secondary';del.textContent='Видалити';del.onclick=()=>{items=items.filter(y=>y.id!==x.id);render()};f.append(del);[a,b,c,e,f].forEach(z=>tr.append(z));tb.append(tr)});$('qtot').textContent=fmt(t/1000);$('qhot').textContent=fmt(h/1000);$('qcold').textContent=fmt((t-h)/1000)}
-$('add').onclick=()=>{let d=data.find(x=>x[0]===+sel.value),n=Number(qty.value);if(!Number.isFinite(n)||n<=0){alert('Введіть кількість більше нуля.');return}let k=factor(d),zone=cl.value,baseT=(d[6]===1&&zone!=='1')?d[7]:d[3],baseH=(d[6]===1&&zone!=='1')?d[8]:d[4];items.push({id:seq++,name:d[1],unit:d[2],qty:n,total:baseT*n*k,hot:(baseH||0)*n*k,hasHot:baseH!==null});render()};
-$('clear').onclick=()=>{items=[];render()};sel.onchange=updateBasis;cl.onchange=()=>{items=[];render();updateBasis();};updateBasis();render();
+[1,"Житлові будинки без ванн","мешканець",100,40,110,45,1,24,"A1"],
+[2,"Житлові будинки без ванн, з газопостачанням","мешканець",120,48,135,55,1,24,"A1"],
+[3,"Житлові будинки з ваннами, водопідігрівач на твердому паливі","мешканець",150,60,170,70,1,24,"A1"],
+[4,"Житлові будинки з газовими водонагрівачами","мешканець",210,85,235,95,1,24,"A1"],
+[5,"Житлові будинки з централізованим ГВП, сидячі ванни","мешканець",230,95,260,105,1,24,"A1"],
+[6,"Житлові будинки з ваннами понад 1500 мм","мешканець",250,100,285,115,1,24,"A1"],
+[7,"Гуртожитки із загальними душовими","мешканець",90,50,90,50,1.1,24,"A2"],
+[8,"Гуртожитки з душовими при всіх житлових кімнатах","мешканець",140,80,140,80,1.15,24,"A2"],
+[9,"Готелі категорії * з пральнею","мешканець",120,70,120,70,1.1,24,"A2"],
+[10,"Готелі категорії ** з пральнею","мешканець",150,90,150,90,1.15,24,"A2"],
+[11,"Готелі категорії *** з пральнею","мешканець",190,100,190,100,1.15,24,"A2"],
+[12,"Готелі категорії **** з пральнею","мешканець",230,140,230,140,1.15,24,"A2"],
+[13,"Готелі категорії ***** з пральнею","мешканець",300,180,300,180,1.15,24,"A2"],
+[14,"Лікувальні заклади із загальними ваннами та душами","ліжко",120,75,120,75,1.1,24,"A2"],
+[15,"Лікувальні заклади із санвузлами біля палат","ліжко",200,90,200,90,1.1,24,"A2"],
+[16,"Інфекційні лікувальні заклади","ліжко",240,110,240,110,1.1,24,"A2"],
+[17,"Санаторії із загальними душовими","ліжко",130,65,130,65,1.15,24,"A2"],
+[18,"Санаторії з душовими при всіх житлових кімнатах","ліжко",150,75,150,75,1.15,24,"A2"],
+[19,"Санаторії з ваннами при всіх житлових кімнатах","ліжко",200,100,200,100,1.15,24,"A2"],
+[20,"Спортивні комплекси зі столовими на напівфабрикатах без пральні","місце",60,30,60,30,1.15,24,"A2"],
+[21,"Спортивні комплекси зі столовими на сировині та пральнями","місце",200,100,200,100,1.1,24,"A2"],
+[22,"Дошкільні заклади, денне перебування, їдальня на напівфабрикатах","дитина",40,20,40,20,1.1,10,"A2"],
+[23,"Дошкільні заклади, денне перебування, їдальня на сировині та пральня","дитина",80,30,80,30,1.1,10,"A2"],
+[24,"Дошкільні заклади, цілодобове перебування, їдальня на напівфабрикатах","дитина",60,30,60,30,1.15,24,"A2"],
+[25,"Дошкільні заклади, цілодобове перебування, їдальня на сировині та пральня","дитина",120,40,120,40,1.15,24,"A2"],
+[26,"Навчальні заклади з душовими при спортзалах та їдальнями","учень/студент і викладач",20,8,20,8,1.1,8,"A2"],
+[27,"НДІ, проєктні організації, бібліотеки, музеї, вокзали","працівник",15,6,15,6,1.2,8,"A2"],
+[28,"Підприємства харчування без приготування їжі","страва",2,1,2,1,1,null,"A2"],
+[29,"Підприємства харчування з приготуванням їжі в обідньому залі","страва",12,4,12,4,1,null,"A2"],
+[30,"Підприємства харчування з приготуванням їжі на реалізацію додому","страва",10,3,10,3,1,null,"A2"],
+[31,"Продовольчі магазини без холодильних установок","працівник/зміну або 20 м² торговельної зали",250,65,250,65,1.1,8,"A2"],
+[32,"Промтоварні магазини","працівник/зміну",20,8,20,8,1.1,8,"A2"],
+[33,"Поліклініки та амбулаторії — хворі","хворий",10,4,10,4,1.1,10,"A2"],
+[34,"Поліклініки та амбулаторії — працівники","працівник/зміну",30,12,30,12,1,10,"A2"],
+[35,"Аптеки — торговельний зал і допоміжні приміщення","працівник",30,12,30,12,1,12,"A2"],
+[36,"Аптеки — лабораторія приготування ліків","працівник",310,55,310,55,1,12,"A2"],
+[37,"Перукарні","робоче місце/зміну",56,33,56,33,1.1,12,"A2"],
+[38,"Кінотеатри, театри, клуби — глядачі","людина",8,3,8,3,1,4,"A2"],
+[39,"Кінотеатри, театри, клуби — артисти","людина",40,25,40,25,1,8,"A2"],
+[40,"Стадіони та спортзали — глядачі","місце",3,1,3,1,1,4,"A2"],
+[41,"Стадіони та спортзали — фізкультурники з душем","людина",50,30,50,30,1.15,11,"A2"],
+[42,"Стадіони та спортзали — спортсмени з душем","людина",100,60,100,60,1.15,11,"A2"],
+[43,"Плавальні басейни — глядачі","місце",3,1,3,1,1,6,"A2"],
+[44,"Плавальні басейни — спортсмени з душем","людина",100,60,100,60,1,8,"A2"],
+[45,"Плавальні басейни — поповнення басейну (10 % місткості)","м³ місткості басейну",100,0,100,0,1,8,"POOL"],
+[46,"Бані — миття в мильній з ополіскуванням у душі","відвідувач",180,120,180,120,1,3,"A2"],
+[47,"Бані — миття з оздоровчими процедурами","відвідувач",290,190,290,190,1,3,"A2"],
+[48,"Бані — душевая кабіна","відвідувач",360,240,360,240,1,3,"A2"],
+[49,"Бані — ванна кабіна","відвідувач",540,360,540,360,1,3,"A2"],
+[50,"Пральні немеханізовані","кг сухої білизни",40,15,40,15,1,null,"A2"],
+[51,"Пральні механізовані","кг сухої білизни",75,25,75,25,1,null,"A2"],
+[52,"Виробничі цехи звичайні","працівник/зміну",25,11,25,11,1.15,8,"A2"],
+[53,"Виробничі цехи з тепловиділенням понад 85 кДж/(м³·год)","працівник/зміну",45,24,45,24,1,6,"A2"],
+[54,"Душові в побутових приміщеннях промислових підприємств","душова сітка/зміну",500,270,500,270,1.1,null,"A2"],
+[55,"Заливання поверхні ковзанки","м²",0.5,0,0.5,0,1,null,"DAILY"],
+[56,"Поливання трав'яного покриття","м²",3,0,3,0,1.2,null,"DAILY"],
+[57,"Поливання футбольного поля","м²",0.5,0,0.5,0,1.2,null,"DAILY"],
+[58,"Поливання інших спортивних споруд","м²",1.5,0,1.5,0,1.2,null,"DAILY"],
+[59,"Поливання удосконалених покриттів, тротуарів, майданів і проїздів","м²",0.5,0,0.5,0,1.2,null,"DAILY"],
+[60,"Поливання зелених насаджень, газонів і квітників","м²",3,0,3,0,1.2,null,"RANGE"]
+];
+const $=id=>document.getElementById(id),cl=$('climate'),sel=$('consumer'),qty=$('qty'),devices=$('devices'),duration=$('duration'),normOverride=$('normOverride'),basis=$('kdBasis'),tb=$('rows');
+let items=[],seq=1;
+data.forEach(d=>{const o=document.createElement('option');o.value=d[0];o.textContent=d[0]+'. '+d[1];sel.append(o)});
+const kdRows=[
+[49,1.77,1.61,1.53,1.41,1.17,1.10],
+[200,1.53,1.44,1.36,1.28,1.13,1.10],
+[500,1.53,1.38,1.31,1.24,1.13,1.10],
+[1000,1.51,1.36,1.27,1.22,1.12,null],
+[5000,1.47,1.32,1.26,1.20,1.12,null],
+[10000,1.45,1.31,1.25,1.19,null,null],
+[50000,1.40,1.28,1.23,1.18,null,null]
+];
+function fmt(v,n=3){return v===null||!Number.isFinite(v)?'—':Number(v).toLocaleString('uk-UA',{minimumFractionDigits:0,maximumFractionDigits:n})}
+function chosen(d){const zone=+cl.value;let total=zone===1?d[3]:d[5],hot=zone===1?d[4]:d[6];if(d[9]==='A2'&&zone>=3){total=Math.round(total*d[7]*10)/10;hot=Math.round(hot*d[7]*10)/10}return {total,hot}}
+function getNorm(d){let n=chosen(d);if(d[9]==='POOL')return {total:100,hot:0,unit:'м³ місткості басейну',note:'10 % місткості = 100 л на 1 м³ місткості за добу'};if(d[9]==='RANGE'){const v=Number(normOverride.value);return {total:Number.isFinite(v)&&v>=3&&v<=6?v:3,hot:0,unit:d[2],note:'Нормативний діапазон 3–6 л/(добу·м²); значення має бути обґрунтоване проєктом'}}return {total:n.total,hot:n.hot,unit:d[2],note:''}}
+function kdIndex(q){if(q<10)return 0;if(q<15)return 1;if(q<20)return 2;if(q<30)return 3;if(q<=80)return 4;return 5}
+function kdFor(q,count){if(!(q>0)||!(count>0))return null;const i=kdIndex(q);let row=kdRows.find(r=>count<=r[0]);if(!row)return null;return row[i+1]}
+function counts(it,stream){if(basis.value==='U')return it.qty;const v=stream==='tot'?it.nTot:stream==='hot'?it.nHot:it.nCold;return v>0?v:it.qty}
+function rowCalc(it){const T=it.T, hasT=Number.isFinite(T)&&T>0, streams={tot:it.total,hot:it.hot,cold:it.total-it.hot},out={};for(const [key,litres] of Object.entries(streams)){const qDay=litres/1000;const qHour=hasT?qDay/T:null;const count=counts(it,key);const specific=hasT&&count>0?qHour*1000/count:null;const kd=(it.special==='A2'&&hasT&&specific!==null)?kdFor(specific,count):null;out[key]={qDay,qHour,specific,kd,qMax:kd===null?null:qDay*kd}}return {hasT,out}}
+function updateBasis(){const d=data.find(x=>x[0]===+sel.value),n=getNorm(d);const t=d[8]===null?'не задана':d[8]+' год';$('basis').textContent='Норма для вибраної зони: '+fmt(n.total,2)+' л/доб на '+n.unit+'; гаряча складова: '+fmt(n.hot,2)+' л/доб; T за А.2: '+t+'. Підвищувальний коефіцієнт А.2 для III–IV районів: '+d[7]+'. '+n.note;duration.value='';duration.placeholder=d[8]===null?'Не задано в А.2':String(d[8]);normOverride.disabled=d[9]!=='RANGE';}
+function render(){tb.innerHTML='';let sums={tot:0,hot:0,cold:0},hours={tot:0,hot:0,cold:0},max={tot:0,hot:0,cold:0},hourIncomplete=[],maxIncomplete=[];items.forEach(it=>{const c=rowCalc(it);for(const k of ['tot','hot','cold']){sums[k]+=c.out[k].qDay;if(c.out[k].qHour!==null)hours[k]+=c.out[k].qHour;if(c.out[k].qMax!==null)max[k]+=c.out[k].qMax}if(!c.hasT&&it.special==='A2')hourIncomplete.push(it.name);if(it.special!=='A2'||!c.hasT||c.out.tot.kd===null)maxIncomplete.push(it.name);
+const tr=document.createElement('tr');const cells=[it.name+' ('+it.unit+')',fmt(it.qty),fmt(it.total),it.hot===0?'—':fmt(it.hot),it.T?fmt(it.T,2):'—'];cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});const deltd=document.createElement('td'),del=document.createElement('button');del.className='secondary';del.textContent='Видалити';del.onclick=()=>{items=items.filter(x=>x.id!==it.id);render()};deltd.append(del);tr.append(deltd);tb.append(tr)});
+$('qtot').textContent=fmt(sums.tot);$('qhot').textContent=fmt(sums.hot);$('qcold').textContent=fmt(sums.cold);$('qhr').textContent=fmt(hours.tot);
+const complete=items.length>0&&maxIncomplete.length===0;
+$('qmax').textContent=complete?fmt(max.tot):'—';$('qhmax').textContent=complete?fmt(max.hot):'—';$('qcmax').textContent=complete?fmt(max.cold):'—';
+$('warnings').textContent=items.length===0?'Додайте позиції для розрахунку.':(hourIncomplete.length?'Для середньогодинних витрат не задано T: '+hourIncomplete.join('; ')+'. ':'')+(maxIncomplete.length?'Максимальні добові витрати неповні: для '+maxIncomplete.join('; ')+' не визначено Kd за таблицею А.4 або не застосовується ця таблиця.':'Усі додані позиції мають застосовний Kd за таблицею А.4.');
+}
+function addItem(){const d=data.find(x=>x[0]===+sel.value),n=Number(qty.value);if(!Number.isFinite(n)||n<=0){alert('Кількість розрахункових одиниць U має бути більшою за нуль.');return}
+const norm=getNorm(d),Tval=duration.value.trim()===''?d[8]:Number(duration.value);if(Tval!==null&&(!Number.isFinite(Tval)||Tval<=0||Tval>24)){alert('Тривалість T має бути більше 0 та не більше 24 год.');return}
+const nd=devices.value.trim()===''?n:Number(devices.value);if(!Number.isFinite(nd)||nd<=0){alert('Кількість приладів N має бути більшою за нуль або залиште поле порожнім.');return}
+items.push({id:seq++,name:d[1],unit:norm.unit,qty:n,total:norm.total*n,hot:norm.hot*n,T:Tval,nTot:nd,nHot:nd,nCold:nd,special:d[9],note:norm.note});render()}
+$('add').onclick=addItem;$('clear').onclick=()=>{items=[];render()};
+sel.onchange=()=>{updateBasis();};cl.onchange=()=>{items=[];render();updateBasis();};
+normOverride.onchange=updateBasis;basis.onchange=render;updateBasis();render();
 </script></body></html>
