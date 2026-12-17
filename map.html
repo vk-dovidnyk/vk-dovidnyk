@@ -41,6 +41,24 @@ details p,.missing{font-size:10px;line-height:1.5;color:#776b51}
 .source{font-size:9px;color:#8190a0;margin-top:7px}.a9box{margin-top:8px;padding:8px 9px;background:#fff6e8;border:1px solid #f1dfbd;border-radius:7px;font-size:10px;color:#75531d}.a9box b{display:block;font-size:15px;color:#6c4810;margin-top:2px}
 @media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:42% 58%}aside{border:0;border-bottom:1px solid var(--line)}header{padding:11px 15px}h1{font-size:16px}.content{padding:9px 13px}.stats{margin-bottom:7px}.stat{padding:6px 9px}.stat b{font-size:18px}}
 
+
+.nearby-tools{margin:-3px 0 11px}
+#nearestSearch{width:100%;min-height:35px;border:1px solid #b9d8d6;border-radius:8px;background:#edf7f6;color:#155e61;font:700 11px Inter,"Segoe UI",Arial,sans-serif;cursor:pointer;padding:8px 10px}
+#nearestSearch:hover{background:#dff0ee}
+#nearestSearch:disabled{opacity:.6;cursor:wait}
+#nearestStatus{font-size:10px;line-height:1.45;color:#526a78;margin-top:6px;overflow-wrap:anywhere}
+#nearestStatus:empty{display:none}
+.geocode-credit{font-size:9px;color:#8a97a6;margin-top:4px}
+.geocode-credit a{color:#647f91}
+.nearest-heading{font-size:11px;font-weight:750;color:#244a61;line-height:1.4;padding:8px 3px 4px}
+.nearest-item{border:1px solid #dce9eb;border-radius:8px;padding:9px 10px;margin:5px 0;background:#f5faf9}
+.nearest-item:hover{background:#edf6f5}
+.nearest-item .nm{color:#174c65}
+.nearest-item .sub{line-height:1.4}
+.nearest-distance{font-size:10px;color:#145f60;background:#e1f0ee;border-radius:12px;padding:4px 7px;white-space:nowrap}
+.nearby-note{font-size:9px;line-height:1.45;color:#778796;padding:6px 3px}
+.target-dot{width:19px;height:19px;border:3px solid #fff;border-radius:50%;background:#159b91;box-shadow:0 0 0 3px #159b9166,0 2px 8px #16364b66}
+
 </style><meta name="description" content="Інтерактивна карта параметрів дощового стоку в Україні за таблицями А.1 та А.9 ДБН В.2.5-75:2013. Пошук населених пунктів і довідкових характеристик.">
 <link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/map.html">
 <meta property="og:type" content="website">
@@ -57,6 +75,11 @@ details p,.missing{font-size:10px;line-height:1.5;color:#776b51}
 <h1>Параметри дощового стоку</h1><p>Таблиці А.1 та А.9 · ДБН В.2.5-75:2013<br>Параметри стоку та максимальні добові опади</p></header>
 <div class="content"><div class="stats"><div class="stat"><b id="nmap">—</b><span>географічних точок</span></div><div class="stat"><b id="nmiss">—</b><span>записів без координат</span></div></div>
 <div class="searchwrap"><span class="searchicon">⌕</span><input id="search" placeholder="Пошук населеного пункту або об’єкта…"></div>
+<div class="nearby-tools">
+<button id="nearestSearch" type="button">Знайти 2 найближчі точки</button>
+<div id="nearestStatus" role="status" aria-live="polite"></div>
+<div class="geocode-credit">Геопошук: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · Nominatim</div>
+</div>
 <div class="filters"><button class="filter active" data-filter="all">Усі записи</button><button class="filter" data-filter="a1">Лише А.1</button><button class="filter" data-filter="a9">Лише А.9</button><button class="filter" data-filter="both">А.1 + А.9</button><button class="filter" data-filter="review">З приміткою</button></div>
 <div id="results"></div>
 <details><summary>Записи, які залишилися без точки на карті</summary><p>Немає достатньо надійної прив’язки, щоб виставити маркер без припущень:</p><div id="missing" class="missing"></div></details>
@@ -82,9 +105,224 @@ if(markers.length)map.fitBounds(markers.map(x=>[x.group[0].lat,x.group[0].lon]),
 document.getElementById('nmap').textContent=markers.length;
 document.getElementById('nmiss').textContent=DB.unresolved.length;
 document.getElementById('missing').innerHTML=DB.unresolved.map(x=>x.name+(x.a9!==undefined?' — А.9: '+(x.a9===null?'—':x.a9+' мм/добу'):'')).join(' · ');
-let filter='all';const results=document.getElementById('results'),search=document.getElementById('search');
-document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');filter=b.dataset.filter;render()}));
-function render(){results.innerHTML='';markers.forEach(x=>{const g=x.group;const show=filter==='all'||(filter==='a1'?g.some(d=>d.gamma!==undefined):filter==='a9'?g.some(d=>d.a9!==undefined):filter==='both'?g.some(d=>d.gamma!==undefined&&d.a9!==undefined):filter==='review'?x.review:!x.review);if(show){if(!map.hasLayer(x.marker))x.marker.addTo(map)}else if(map.hasLayer(x.marker))map.removeLayer(x.marker)});let q=search.value.trim().toLowerCase();let list=records.filter(d=>(filter==='all'||(filter==='a1'?d.gamma!==undefined:filter==='a9'?d.a9!==undefined&&d.gamma===undefined:filter==='both'?d.a9!==undefined&&d.gamma!==undefined:filter==='review'?d.review:!d.review))&&(d.name.toLowerCase().includes(q)||(d.current||'').toLowerCase().includes(q)||(d.region||'').toLowerCase().includes(q)));
-list.slice(0,180).forEach(d=>{let e=document.createElement('div');e.className='item';let left=document.createElement('div');left.innerHTML='<div class="nm"></div><div class="sub"></div>';left.querySelector('.nm').textContent=d.name;left.querySelector('.sub').textContent=d.region||'';let pill=document.createElement('span');pill.className='pill';pill.textContent=d.review?'є примітка':'зіставлено';e.append(left,pill);e.onclick=()=>{map.setView([d.lat,d.lon],11);let g=groups.get(d.lat.toFixed(5)+','+d.lon.toFixed(5));let m=markers.find(x=>x.group===g);if(m)m.marker.openPopup()};results.appendChild(e)})}
-search.addEventListener('input',render);render();
+
+let filter='all';
+const results=document.getElementById('results');
+const search=document.getElementById('search');
+const nearestButton=document.getElementById('nearestSearch');
+const nearestStatus=document.getElementById('nearestStatus');
+const nearestLayer=L.layerGroup().addTo(map);
+let nearestMatches=null;
+let nearestPlaceLabel='';
+const geocodeCache=new Map();
+let lastGeocodeRequestAt=0;
+
+function distanceKm(lat1,lon1,lat2,lon2){
+ const toRad=v=>v*Math.PI/180;
+ const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);
+ const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+ return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function escapeHtml(value){
+ return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function clearNearestSearch(){
+ nearestMatches=null;
+ nearestPlaceLabel='';
+ nearestLayer.clearLayers();
+ nearestStatus.textContent='';
+}
+function focusMarker(item){
+ const d=item.group[0];
+ map.setView([d.lat,d.lon],11);
+ item.marker.openPopup();
+}
+function showNearestResults(place,nearest){
+ clearNearestSearch();
+ nearestMatches=nearest;
+ nearestPlaceLabel=place.label;
+ const target=L.marker([place.lat,place.lon],{
+  icon:L.divIcon({className:'',html:'<div class="target-dot"></div>',iconSize:[25,25],iconAnchor:[12,12]}),
+  title:place.label
+ }).addTo(nearestLayer);
+ target.bindPopup('<strong>'+escapeHtml(place.label)+'</strong><br><span style="font-size:11px">Місце, від якого визначено відстані</span>');
+ nearest.forEach(item=>{
+  const d=item.group[0];
+  L.polyline([[place.lat,place.lon],[d.lat,d.lon]],{color:'#159b91',weight:2,dashArray:'6 6',opacity:.8}).addTo(nearestLayer);
+  L.circleMarker([d.lat,d.lon],{radius:12,color:'#dd792d',weight:2,fillColor:'#fff',fillOpacity:.15}).addTo(nearestLayer);
+ });
+ const bounds=[[place.lat,place.lon],...nearest.map(x=>[x.group[0].lat,x.group[0].lon])];
+ map.fitBounds(bounds,{padding:[35,35],maxZoom:10});
+ results.innerHTML='';
+ const heading=document.createElement('div');
+ heading.className='nearest-heading';
+ heading.textContent='Дві найближчі точки до: '+place.label;
+ results.appendChild(heading);
+ nearest.forEach((item,index)=>{
+  const d=item.group[0];
+  const row=document.createElement('div');
+  row.className='item nearest-item';
+  const left=document.createElement('div');
+  left.innerHTML='<div class="nm"></div><div class="sub"></div>';
+  left.querySelector('.nm').textContent=(index+1)+'. '+d.name;
+  left.querySelector('.sub').textContent=(d.region||'Регіон не зазначено')+(item.review?' · запис має примітку':'');
+  const distance=document.createElement('span');
+  distance.className='nearest-distance';
+  distance.textContent=item.distance.toFixed(1).replace('.',',')+' км';
+  row.append(left,distance);
+  row.addEventListener('click',()=>focusMarker(item));
+  results.appendChild(row);
+ });
+ const note=document.createElement('div');
+ note.className='nearby-note';
+ note.textContent='Відстань по прямій від географічного центру населеного пункту до координат точки на карті. Це не відстань автомобільним маршрутом.';
+ results.appendChild(note);
+}
+async function geocodeSettlement(query){
+ const key=query.trim().toLocaleLowerCase('uk-UA');
+ if(geocodeCache.has(key))return geocodeCache.get(key);
+ const wait=1100-(Date.now()-lastGeocodeRequestAt);
+ if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
+ lastGeocodeRequestAt=Date.now();
+ const params=new URLSearchParams({
+  format:'jsonv2',
+  q:query+', Україна',
+  countrycodes:'ua',
+  featureType:'settlement',
+  addressdetails:'1',
+  limit:'5',
+  'accept-language':'uk'
+ });
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch('https://nominatim.openstreetmap.org/search?'+params.toString(),{
+   method:'GET',
+   headers:{'Accept':'application/json'},
+   referrerPolicy:'origin',
+   signal:controller.signal,
+   cache:'default'
+  });
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const matches=await response.json();
+  if(!Array.isArray(matches)||!matches.length)throw new Error('Місце не знайдено');
+  const normalized=query.toLocaleLowerCase('uk-UA').replace(/[’']/g,"").trim();
+  const exact=matches.find(item=>{
+   const a=item.address||{};
+   const names=[item.name,a.city,a.town,a.village,a.hamlet,a.municipality,a.suburb].filter(Boolean);
+   return names.some(name=>String(name).toLocaleLowerCase('uk-UA').replace(/[’']/g,"").trim()===normalized);
+  });
+  const picked=exact||matches[0];
+  const lat=Number(picked.lat),lon=Number(picked.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error('Геокодер не повернув координати');
+  const address=picked.address||{};
+  const locality=picked.name||address.city||address.town||address.village||address.hamlet||query;
+  const region=[address.state_district||address.county,address.state||address.region].filter(Boolean).join(', ');
+  const label=[locality,region].filter(Boolean).join(', ');
+  const result={lat,lon,label:label||picked.display_name||query,displayName:picked.display_name||label||query};
+  geocodeCache.set(key,result);
+  return result;
+ }finally{
+  clearTimeout(timeout);
+ }
+}
+async function findNearest(){
+ const query=search.value.trim();
+ if(!query){
+  nearestStatus.textContent='Спочатку введіть назву населеного пункту в поле пошуку.';
+  search.focus();
+  return;
+ }
+ nearestButton.disabled=true;
+ nearestStatus.textContent='Шукаю населений пункт…';
+ clearNearestSearch();
+ try{
+  const place=await geocodeSettlement(query);
+  const nearest=markers.map(item=>{
+   const d=item.group[0];
+   return {...item,distance:distanceKm(place.lat,place.lon,d.lat,d.lon)};
+  }).sort((a,b)=>a.distance-b.distance).slice(0,2);
+  if(!nearest.length)throw new Error('У довіднику немає точок із координатами.');
+  filter='all';
+  document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
+  render();
+  showNearestResults(place,nearest);
+  nearestStatus.textContent='Знайдено: '+place.displayName+'. Нижче — дві найближчі точки довідника.';
+ }catch(error){
+  const timedOut=error&&error.name==='AbortError';
+  nearestStatus.textContent=timedOut
+   ?'Сервіс пошуку не відповів вчасно. Спробуйте ще раз або уточніть назву й область.'
+   :'Не вдалося знайти населений пункт. Спробуйте додати область, наприклад: «Східниця, Львівська область».';
+  console.warn('Settlement geocoding failed:',error);
+ }finally{
+  nearestButton.disabled=false;
+ }
+}
+document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{
+ clearNearestSearch();
+ document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));
+ b.classList.add('active');
+ filter=b.dataset.filter;
+ render();
+}));
+function render(){
+ results.innerHTML='';
+ markers.forEach(x=>{
+  const g=x.group;
+  const show=filter==='all'||(filter==='a1'?g.some(d=>d.gamma!==undefined):filter==='a9'?g.some(d=>d.a9!==undefined):filter==='both'?g.some(d=>d.gamma!==undefined&&d.a9!==undefined):filter==='review'?x.review:!x.review);
+  if(show){if(!map.hasLayer(x.marker))x.marker.addTo(map);}
+  else if(map.hasLayer(x.marker))map.removeLayer(x.marker);
+ });
+ if(nearestMatches){
+  const heading=document.createElement('div');
+  heading.className='nearest-heading';
+  heading.textContent='Дві найближчі точки до: '+nearestPlaceLabel;
+  results.appendChild(heading);
+  nearestMatches.forEach((item,index)=>{
+   const d=item.group[0];
+   const row=document.createElement('div');
+   row.className='item nearest-item';
+   const left=document.createElement('div');
+   left.innerHTML='<div class="nm"></div><div class="sub"></div>';
+   left.querySelector('.nm').textContent=(index+1)+'. '+d.name;
+   left.querySelector('.sub').textContent=(d.region||'Регіон не зазначено')+(item.review?' · запис має примітку':'');
+   const distance=document.createElement('span');
+   distance.className='nearest-distance';
+   distance.textContent=item.distance.toFixed(1).replace('.',',')+' км';
+   row.append(left,distance);
+   row.addEventListener('click',()=>focusMarker(item));
+   results.appendChild(row);
+  });
+  const note=document.createElement('div');
+  note.className='nearby-note';
+  note.textContent='Відстань по прямій від географічного центру населеного пункту до координат точки на карті. Це не відстань автомобільним маршрутом.';
+  results.appendChild(note);
+  return;
+ }
+ const q=search.value.trim().toLowerCase();
+ const list=records.filter(d=>(filter==='all'||(filter==='a1'?d.gamma!==undefined:filter==='a9'?d.a9!==undefined&&d.gamma===undefined:filter==='both'?d.a9!==undefined&&d.gamma!==undefined:filter==='review'?d.review:!d.review))&&(d.name.toLowerCase().includes(q)||(d.current||'').toLowerCase().includes(q)||(d.region||'').toLowerCase().includes(q)));
+ list.slice(0,180).forEach(d=>{
+  const e=document.createElement('div');
+  e.className='item';
+  const left=document.createElement('div');
+  left.innerHTML='<div class="nm"></div><div class="sub"></div>';
+  left.querySelector('.nm').textContent=d.name;
+  left.querySelector('.sub').textContent=d.region||'';
+  const pill=document.createElement('span');
+  pill.className='pill';
+  pill.textContent=d.review?'є примітка':'зіставлено';
+  e.append(left,pill);
+  e.onclick=()=>{
+   map.setView([d.lat,d.lon],11);
+   const g=groups.get(d.lat.toFixed(5)+','+d.lon.toFixed(5));
+   const m=markers.find(x=>x.group===g);
+   if(m)m.marker.openPopup();
+  };
+  results.appendChild(e);
+ });
+}
+search.addEventListener('input',()=>{clearNearestSearch();render();});
+search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();findNearest();}});
+nearestButton.addEventListener('click',findNearest);
+render();
 </script></body></html>
