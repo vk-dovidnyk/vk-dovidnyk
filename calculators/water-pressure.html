@@ -7,557 +7,71 @@
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.result-panel{position:static;max-height:none;min-height:0;overflow:visible}}@media(max-width:520px){.wrap{padding:0 14px}.panel{padding:15px}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.result-grid{grid-template-columns:1fr 1fr}.metric .v{font-size:18px}.nav{height:60px}.brand{font-size:16px}}
 @page{size:A4 landscape;margin:10mm}@media print{body{background:#fff}.top,.hero,.input-panel,.result-panel,.sources-panel,footer,.no-print{display:none!important}main{padding:0}.wrap{max-width:none;padding:0}.history-panel{display:block!important;box-shadow:none;border:0;padding:0;margin:0!important}.history-table{min-width:0;width:100%;font-size:9px}.history-table th,.history-table td{border:1px solid #bbb;padding:4px}}
 
-.top .wrap{max-width:1160px}.nav{height:72px}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:.2px;line-height:1.15}
-.logo{width:42px;height:42px;display:block;flex:0 0 42px;border-radius:12px;box-shadow:0 4px 12px #061e3038}
-.back{font-size:13px;color:#d6e4ec;text-decoration:none}.back:hover{color:#fff}
-@media(max-width:700px){.nav{height:64px}.brand{font-size:16px}.logo{width:38px;height:38px;flex-basis:38px}}
 
-
-.hero{padding:23px 0 25px}h1{font-size:clamp(25px,3.2vw,34px)}
-main{padding:14px 0 46px}.layout{grid-template-columns:minmax(0,1.18fr) minmax(360px,.82fr);gap:14px}
-.panel{padding:15px}h2{margin-bottom:10px}.fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
-.advanced-settings{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:8px 10px;margin:0}
-.advanced-settings summary{font-size:12px;color:var(--blue)}
-.advanced-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
-.advanced-grid .field.full{grid-column:1/-1}
-.result-panel{min-height:0;max-height:calc(100vh - 20px);top:10px}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.result-panel{position:static;max-height:none;min-height:0;overflow:visible}}
-@media(max-width:580px){.fields,.advanced-grid{grid-template-columns:1fr}.field.full,.advanced-grid .field.full{grid-column:auto}.hero{padding:20px 0}.panel{padding:13px}}
-
-
-/* Робоча область: шапка не фіксується та зникає після прокручування вгору сторінки. */
-main.wrap{max-width:none;width:100%;margin:0;padding:12px clamp(12px,1.25vw,22px) 48px}
-.layout{grid-template-columns:minmax(0,1.7fr) minmax(410px,.8fr);gap:14px;align-items:stretch}
-.input-panel{min-width:0}
-.input-panel .fields{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:7px 10px;align-content:start}
-.input-panel .fields>.field{min-width:0;margin:0!important}
-.input-panel .fields>.field.full{grid-column:span 2}
-.input-panel .fields>#segmentUse,.input-panel .fields>.advanced-settings,.input-panel .fields>.field:has(.mutedbox),.input-panel .fields>.field:last-child{grid-column:1/-1}
-.input-panel .fields>.field:has(>label[for="flow"]),.input-panel .fields>.field:has(>label[for="flowUnit"]),.input-panel .fields>.field:has(>label[for="length"]),.input-panel .fields>.field:has(>label[for="material"]),.input-panel .fields>.field:has(>label[for="peGrade"]),.input-panel .fields>.field:has(>label[for="peSdr"]),.input-panel .fields>.field:has(>label[for="pipeSize"]),.input-panel .fields>.field:has(>label[for="steelWall"]),.input-panel .fields>.field:has(>label[for="idMode"]),.input-panel .fields>.field:has(>label[for="manualId"]){grid-column:span 1}
-.input-panel .fields .field input,.input-panel .fields .field select{min-width:0;padding:8px 9px;font-size:13px}
-.input-panel .fields .field label{line-height:1.25}
-.input-panel .hint{line-height:1.35}
-.advanced-settings{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:8px 10px;margin:0}
-.advanced-settings summary{font-size:12px;color:var(--blue)}
-.advanced-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}
-.advanced-grid .field{min-width:0}
-.advanced-grid .field input,.advanced-grid .field select{min-width:0;padding:8px 9px;font-size:13px}
-.workspace-note{border:1px solid var(--line);border-radius:9px;padding:7px 10px;margin:0;background:#fbfdfe}
-.workspace-note summary{font-size:11px;color:var(--blue)}
-.workspace-note .notice{margin:8px 0 2px}
-.panel{padding:14px}
-.layout>.result-panel{position:static!important;top:auto!important;max-height:none!important;min-height:0!important;height:auto!important;overflow:visible!important;align-self:stretch}
+/* ===== calc-compact v1 (водопостачання): компактна верстка, лише зовнішній вигляд ===== */
+.wrap{max-width:1360px;padding:0 20px}
+.top .nav{height:46px}
+.brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:800;font-size:16px;letter-spacing:.2px;line-height:1.15}
+.logo{display:block;width:30px;height:30px;flex:0 0 30px;object-fit:contain}
+.back{font-size:13px;color:#d6e4ec;text-decoration:none}.back:hover{color:#fff;text-decoration:underline}
+.hero{padding:9px 0 11px}
+.hero .wrap{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 18px}
+.eyebrow{flex:0 0 100%;font-size:9px}
+h1{font-size:clamp(19px,1.9vw,24px);margin:1px 0 0}
+.hero p{font-size:12px}
+main.wrap{max-width:1360px;padding:14px 20px 40px}
+.layout{grid-template-columns:minmax(0,1.3fr) minmax(360px,1fr);gap:14px;align-items:start}
+.layout>.panel{padding:14px 16px;border-radius:12px;min-width:0}
+.layout h2{font-size:16px;margin:0 0 10px}
+.result-panel{position:sticky;top:10px;max-height:calc(100vh - 20px);min-height:0;overflow:auto}
 .result-panel details{margin-top:9px;padding-top:8px}
-.result-grid{gap:8px}
-.metric{padding:9px}
-.metric .v{font-size:20px}
-@media(min-width:1500px){.layout{grid-template-columns:minmax(0,1.7fr) minmax(450px,.8fr)}}
-@media(max-width:1100px){main.wrap{padding:12px 16px 42px}.layout{grid-template-columns:1fr;gap:12px}.input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.layout>.result-panel{position:static!important;max-height:none!important;overflow:visible!important}}
-@media(max-width:700px){.input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.input-panel .fields>.field.full,.input-panel .fields>#segmentUse,.input-panel .fields>.advanced-settings,.input-panel .fields>.field:has(.mutedbox),.input-panel .fields>.field:last-child{grid-column:1/-1}.input-panel .fields>.field:has(>label[for="flow"]),.input-panel .fields>.field:has(>label[for="flowUnit"]),.input-panel .fields>.field:has(>label[for="length"]),.input-panel .fields>.field:has(>label[for="material"]),.input-panel .fields>.field:has(>label[for="peGrade"]),.input-panel .fields>.field:has(>label[for="peSdr"]),.input-panel .fields>.field:has(>label[for="pipeSize"]),.input-panel .fields>.field:has(>label[for="steelWall"]),.input-panel .fields>.field:has(>label[for="idMode"]),.input-panel .fields>.field:has(>label[for="manualId"]){grid-column:span 1}}
-@media(max-width:480px){.input-panel .fields{grid-template-columns:1fr}.input-panel .fields>.field,.input-panel .fields>.field.full,.input-panel .fields>#segmentUse,.input-panel .fields>.advanced-settings,.input-panel .fields>.field:has(.mutedbox),.input-panel .fields>.field:last-child{grid-column:1/-1}.advanced-grid{grid-template-columns:1fr}.advanced-grid .field.full{grid-column:1/-1}.panel{padding:12px}}
-
-
-.field-hint{margin-top:2px;min-width:0}
-.field-hint summary{font-size:10px;line-height:1.25;color:#61798a;cursor:pointer;list-style:disclosure-closed}
-.field-hint[open] summary{margin-bottom:3px}
-.field-hint .hint{font-size:10px;line-height:1.3}
-.advanced-settings{align-self:start}
-.input-panel .fields>.field:has(.mutedbox){grid-column:1/-1}
-.input-panel .fields>.field:has(.field-hint){align-self:start}
-
-
-@media(min-width:1101px) and (max-height:800px){
-.hero{padding:17px 0 19px}h1{font-size:clamp(24px,3vw,31px);margin:7px 0 5px}
-main.wrap{padding-top:9px}.layout{gap:11px}
-.panel{padding:11px}.input-panel .fields{gap:5px 8px}
-.input-panel .fields .field{gap:3px}.input-panel .fields .field label{font-size:11px}
-.input-panel .fields .field input,.input-panel .fields .field select{padding:6px 8px;font-size:12px}
-.input-panel .hint,.field-hint .hint{font-size:9px;line-height:1.2}
-.advanced-settings{padding:6px 8px}.advanced-settings summary{font-size:11px}
-.field-hint summary{font-size:9px}
-.mutedbox{padding:7px 8px;font-size:11px}
-.workspace-note{padding:6px 8px}
-.input-panel .actions{gap:7px;margin-top:0}.input-panel .actions button{padding:8px 10px;font-size:11px}
-.result-panel h2{font-size:17px;margin-bottom:8px}
-.result-grid{gap:6px}.metric{padding:7px}.metric .v{font-size:18px}
-.status,.velocity-check,.warnbox{padding:8px 9px;margin-top:7px;font-size:11px}
-.result-panel details{margin-top:7px;padding-top:6px}
-}
-
-
+.result-grid{gap:8px}.metric{padding:8px 10px}.metric .v{font-size:19px}
 .warning-details{margin-top:8px;border:1px solid #f1dfbd;border-radius:9px;background:#fffaf0;padding:7px 10px}
 .warning-details summary{font-size:11px;font-weight:750;color:#805b14;cursor:pointer}
 .warning-details .status{margin-top:6px;padding:8px 9px;font-size:11px}
 .warning-details[hidden]{display:none!important}
-@media(min-width:1101px){.warning-details{max-height:none}}
-
-
-.additional-output-panel{margin-top:16px}
-.additional-output-panel>details{margin-top:10px}
-.additional-output-panel>h2{margin-bottom:10px}
-
-
-/* Повноекранні робочі блоки: панелі займають увесь екран після прокручування шапки */
-@media (min-width: 1101px) {
-  .layout {
-    min-height: 100vh;
-    align-items: stretch;
-  }
-  .layout > section {
-    min-height: 0;
-    height: auto;
-  }
-  .input-panel {
-    display: flex;
-    flex-direction: column;
-  }
-  .input-panel > .actions {
-    margin-top: auto;
-  }
-  .history-panel {
-    min-height: calc(100vh - 18px);
-    align-content: start;
-  }
-}
-
-/* Результати не закріплюються і не прокручуються всередині панелі. */
-@media (min-width: 1101px) {
-  .layout > section:nth-child(2),
-  .result-panel {
-    position: static !important;
-    top: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    height: auto !important;
-    overflow: visible !important;
-  }
-}
-
-
-/* Wheel paging: intro → compact calculator workspace → segment schedule.
-   The top bar and hero are normal-flow content and scroll away completely. */
-@media (min-width: 1101px) {
-  html { scroll-behavior: smooth; }
-  .layout,
-  .history-panel { scroll-margin-top: 0; }
-  .layout {
-    min-height: 100vh;
-    align-items: stretch;
-  }
-  .layout > section {
-    min-height: 0;
-  }
-}
-@media (max-width: 1100px) {
-  html { scroll-behavior: auto; }
-}
-
-
-/* Keep the working cards compact; the workspace itself remains a full-screen step. */
-@media (min-width: 1101px) {
-  .layout {
-    min-height: 100vh;
-    align-items: start !important;
-  }
-  .layout > section,
-  .layout > .input-panel,
-  .layout > .result-panel {
-    align-self: start !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-  .input-panel > .actions {
-    margin-top: 8px !important;
-    align-self: stretch !important;
-  }
-}
-
-/* Compact cards: their content determines panel height; the workspace reserves
-   a full viewport only so the next wheel step can reveal the segment schedule. */
-@media (min-width: 1101px) {
-  .layout {
-    min-height: 100vh;
-    align-items: start !important;
-  }
-  .layout > section,
-  .layout > .input-panel,
-  .layout > .result-panel {
-    align-self: start !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-  .input-panel > .actions {
-    margin-top: 8px !important;
-    align-self: stretch !important;
-  }
-  .result-panel {
-    padding-bottom: 16px;
-  }
-}
-
-
-/* Desktop: compact calculator width, natural-height panels, consistent logo. */
-@media (min-width: 1101px) {
-  html, body { scroll-behavior: auto !important; }
-  main.wrap { max-width:1180px !important; width:100% !important; margin:0 auto !important; padding-left:20px !important; padding-right:20px !important; }
-  .layout { width:100% !important; max-width:1120px !important; margin:0 auto !important; grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr) !important; gap:14px !important; min-height:calc(100vh - 18px) !important; align-items:start !important; }
-  .layout > section, .layout > .input-panel, .layout > .result-panel { align-self:start !important; height:auto !important; min-height:0 !important; max-height:none !important; overflow:visible !important; }
-  .input-panel > .actions { margin-top:9px !important; align-self:stretch !important; }
-  .brand { gap:9px !important; }
-  .logo { width:38px !important; height:38px !important; flex:0 0 38px !important; border-radius:9px !important; border:1px solid #d7e9ec !important; background:#eaf4f7 !important; padding:3px !important; box-shadow:none !important; object-fit:contain; }
-}
-@media (max-width:1100px) {
-  .brand { gap:9px; }
-  .logo { width:38px; height:38px; flex:0 0 38px; border-radius:9px; border:1px solid #d7e9ec; background:#eaf4f7; padding:3px; box-shadow:none; object-fit:contain; }
-}
-
-/* Clean 3-column input layout and natural browser scrolling. */
-html,body{scroll-behavior:auto!important}
-main.wrap{max-width:1320px!important;width:100%!important;margin:0 auto!important;padding-left:20px!important;padding-right:20px!important}
-.layout{width:100%!important;max-width:1280px!important;margin:0 auto!important;grid-template-columns:minmax(0,1.28fr) minmax(370px,.82fr)!important;align-items:start!important;gap:16px!important;min-height:0!important}
-.layout>.input-panel,.layout>.result-panel{min-width:0!important;align-self:start!important;position:static!important;top:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
-.input-panel .fields{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start!important;gap:12px!important}
-.input-panel .fields>.field{min-width:0!important;margin:0!important;align-self:start!important}
-.input-panel .fields>.field>label{display:flex!important;align-items:flex-end!important;min-height:2.45em!important;line-height:1.2!important;margin:0!important}
-.input-panel .fields input,.input-panel .fields select{width:100%!important;min-width:0!important;min-height:40px!important;height:40px!important;box-sizing:border-box!important}
-#segmentField{grid-column:1;grid-row:1}
-#segmentUseField{grid-column:2;grid-row:1}
-#flowField{grid-column:3;grid-row:1}
-#flowUnitField{grid-column:1;grid-row:2}
-#lengthField{grid-column:2;grid-row:2}
-#materialField{grid-column:3;grid-row:2}
-#peGradeField{grid-column:1;grid-row:3}
-#peSdrField{grid-column:2;grid-row:3}
-#pipeSizeField{grid-column:3;grid-row:3}
-#idModeField{grid-column:1;grid-row:4}
-#manualIdField{grid-column:2;grid-row:4}
-#steelWallField{grid-column:3;grid-row:4}
-#steelDataDetails{grid-column:1/-1;grid-row:5}
-#waterPropsDetails{grid-column:1/-1;grid-row:6}
-#geometryField{grid-column:1/-1;grid-row:7}
-#localLossesDetails{grid-column:1/-1;grid-row:8}
-#methodDetails{grid-column:1/-1;grid-row:9}
-.input-panel .field-hint{margin-top:2px!important}
-.input-panel .field-hint>summary{line-height:1.25!important}
-.input-panel .actions{margin-top:12px!important}
-.result-panel{min-width:0!important}
-.history-panel{min-height:0!important;height:auto!important}
-@media(max-width:1100px){
- main.wrap{max-width:900px!important;padding-left:16px!important;padding-right:16px!important}
- .layout{grid-template-columns:minmax(0,1fr)!important}
- .input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
- #segmentField,#segmentUseField,#flowField,#flowUnitField,#lengthField,#materialField,#peGradeField,#peSdrField,#pipeSizeField,#steelWallField,#idModeField,#manualIdField{grid-column:auto;grid-row:auto}
- #steelDataDetails,#waterPropsDetails,#geometryField,#localLossesDetails,#methodDetails{grid-column:1/-1;grid-row:auto}
-}
-@media(max-width:640px){
- .input-panel .fields{grid-template-columns:minmax(0,1fr)!important}
- .input-panel .fields>.field{grid-column:1!important;grid-row:auto!important}
- .layout{gap:12px!important}
-}
-.input-panel .fields{gap:8px 12px!important}
-.input-panel .fields>.field{gap:3px!important}
-.input-panel .fields>.field>label{min-height:2.0em!important;line-height:1.15!important}
-.input-panel .fields input,.input-panel .fields select{height:36px!important;min-height:36px!important}
-.input-panel .advanced-settings{padding:6px 9px!important}
-.input-panel .field-hint>summary{font-size:10.5px!important}
-.input-panel .mutedbox{padding:8px 10px!important}
-.input-panel .actions{gap:7px!important;margin-top:9px!important}
-
-
-/* Tighten the common PE workflow by placing water properties beside ID.
-   The manual-ID and steel workflows move these details back to a full row. */
-#waterPropsDetails{grid-column:2/-1!important;grid-row:4!important}
-#geometryField{grid-row:5!important}
-#localLossesDetails{grid-row:6!important}
-#methodDetails{grid-row:7!important}
-body.manual-id:not(.steel-mode) #waterPropsDetails{grid-column:1/-1!important;grid-row:5!important}
-body.manual-id:not(.steel-mode) #geometryField{grid-row:6!important}
-body.manual-id:not(.steel-mode) #localLossesDetails{grid-row:7!important}
-body.manual-id:not(.steel-mode) #methodDetails{grid-row:8!important}
-body.steel-mode #waterPropsDetails{grid-column:1/-1!important;grid-row:6!important}
-body.steel-mode #geometryField{grid-row:7!important}
-body.steel-mode #localLossesDetails{grid-row:8!important}
-body.steel-mode #methodDetails{grid-row:9!important}
-
-/* At tablet/mobile widths restore normal vertical order; desktop grid-row
-   placement must never create implicit side columns on a narrow screen. */
-@media(max-width:1100px){
-  #idModeField,#manualIdField,#steelWallField,#steelDataDetails,
-  #waterPropsDetails,#geometryField,#localLossesDetails,#methodDetails{
-    grid-column:1/-1!important;
-    grid-row:auto!important;
-  }
-}
-@media(max-width:640px){
-  #idModeField,#manualIdField,#steelWallField,#steelDataDetails,
-  #waterPropsDetails,#geometryField,#localLossesDetails,#methodDetails{
-    grid-column:1!important;
-    grid-row:auto!important;
-  }
-}
-
-
-
-/* ===== Unified calculator presentation ===== */
-.top {
-  background: #12334b !important;
-  color: #fff !important;
-}
-.top .nav {
-  max-width: 1380px !important;
-  width: 100% !important;
-  height: 68px !important;
-  margin: 0 auto !important;
-  padding: 0 18px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 16px !important;
-}
-.top .brand {
-  display: flex !important;
-  align-items: center !important;
-  gap: 10px !important;
-  color: #fff !important;
-  text-decoration: none !important;
-  font-size: 18px !important;
-  font-weight: 800 !important;
-  letter-spacing: .2px !important;
-  line-height: 1.2 !important;
-}
-.top .logo {
-  display: block !important;
-  width: 40px !important;
-  height: 40px !important;
-  flex: 0 0 40px !important;
-  object-fit: contain !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  padding: 0 !important;
-  box-shadow: none !important;
-}
-.top .back {
-  color: #d6e4ec !important;
-  text-decoration: none !important;
-  font-size: 13px !important;
-}
-.top .back:hover { color: #fff !important; text-decoration: underline !important; }
-
-.hero {
-  display: block !important;
-  padding: 28px 0 30px !important;
-  background: linear-gradient(115deg,#12334b 0%,#175d82 65%,#1b8587 100%) !important;
-  color: #fff !important;
-}
-.hero .wrap {
-  display: block !important;
-  max-width: 1380px !important;
-  width: 100% !important;
-  margin: 0 auto !important;
-  padding-left: 18px !important;
-  padding-right: 18px !important;
-}
-.hero .eyebrow {
-  display: block !important;
-  font-size: 10px !important;
-  line-height: 1.4 !important;
-  letter-spacing: 1.5px !important;
-  font-weight: 750 !important;
-  color: #c5e4eb !important;
-}
-.hero h1 {
-  display: block !important;
-  max-width: 100% !important;
-  margin: 7px 0 7px !important;
-  font-size: clamp(26px, 2.7vw, 36px) !important;
-  line-height: 1.16 !important;
-  font-weight: 800 !important;
-}
-.hero p {
-  display: block !important;
-  margin: 0 !important;
-  color: #e0edf2 !important;
-  font-size: 14px !important;
-  line-height: 1.45 !important;
-}
-
-/* Two aligned work panels: data on the left, result on the right. */
-main.wrap {
-  width: 100% !important;
-  max-width: 1380px !important;
-  margin: 0 auto !important;
-  padding: 16px 18px 42px !important;
-}
-.layout {
-  display: grid !important;
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-  grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr) !important;
-  align-items: start !important;
-  gap: 14px !important;
-  min-height: 0 !important;
-}
-.layout > .input-panel,
-.layout > .result-panel,
-.layout > section:nth-child(2) {
-  position: static !important;
-  align-self: start !important;
-  width: auto !important;
-  min-width: 0 !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: visible !important;
-  margin: 0 !important;
-  background: #fff !important;
-  color: var(--ink) !important;
-}
-.layout > .panel {
-  padding: 16px !important;
-  border-radius: 13px !important;
-  box-shadow: 0 3px 12px #16364b08 !important;
-}
-.layout h2 {
-  margin: 0 0 12px !important;
-  font-size: 16px !important;
-  line-height: 1.3 !important;
-}
-
-/* Action row and explanatory note stay together at the bottom of input data. */
-.input-panel > .actions {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 9px !important;
-  margin: 12px 0 0 !important;
-  padding: 0 !important;
-  position: static !important;
-  bottom: auto !important;
-  z-index: auto !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-.input-panel > .actions button {
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 38px !important;
-  padding: 8px 10px !important;
-  line-height: 1.25 !important;
-  white-space: normal !important;
-}
-.input-panel > .notice,
-.input-panel > .workspace-note {
-  display: block !important;
-  margin: 12px 0 0 !important;
-  padding: 9px 11px !important;
-  border-left: 3px solid var(--teal) !important;
-  border-radius: 0 7px 7px 0 !important;
-  background: #f0f7f7 !important;
-  color: #3e5967 !important;
-  font-size: 11px !important;
-  line-height: 1.4 !important;
-}
-.input-panel > .workspace-note { border-top: 0 !important; }
-
-/* Result panel remains a normal content-height card. */
-.result-panel > details { margin-top: 12px !important; }
-.result-panel .result-grid { margin-top: 10px !important; }
-.history-panel, .additional-output-panel { min-height: 0 !important; }
-
-/* Responsive: stack cards only when there is not enough room for both columns. */
-@media (max-width: 1000px) {
-  .top .nav { height: 62px !important; padding: 0 16px !important; }
-  .hero { padding: 22px 0 24px !important; }
-  main.wrap { max-width: 900px !important; padding: 14px 16px 36px !important; }
-  .layout { grid-template-columns: minmax(0, 1fr) !important; }
-  .layout > .input-panel,
-  .layout > .result-panel,
-  .layout > section:nth-child(2) { width: 100% !important; }
-}
-@media (max-width: 640px) {
-  .top .brand { font-size: 16px !important; }
-  .top .logo { width: 36px !important; height: 36px !important; flex-basis: 36px !important; }
-  .hero h1 { font-size: 25px !important; }
-  .hero p { font-size: 12px !important; }
-  main.wrap { padding-left: 12px !important; padding-right: 12px !important; }
-  .layout > .panel { padding: 13px !important; }
-  .input-panel > .actions { grid-template-columns: 1fr !important; }
-  .input-panel > .actions button { min-height: 40px !important; }
-}
-
-
-/* Узгоджене робоче вікно з калькулятором водовідведення */
-main.wrap {
-  width: 100% !important;
-  max-width: 1380px !important;
-  margin: 0 auto !important;
-  padding: 16px 18px 42px !important;
-}
-.layout {
-  display: grid !important;
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-  grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr) !important;
-  align-items: start !important;
-  gap: 14px !important;
-}
-.layout > .input-panel,
-.layout > .result-panel {
-  position: static !important;
-  align-self: start !important;
-  width: auto !important;
-  min-width: 0 !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: visible !important;
-  margin: 0 !important;
-}
-.layout > .panel {
-  padding: 16px !important;
-  border-radius: 13px !important;
-  box-shadow: 0 3px 12px #16364b08 !important;
-}
-.layout h2 {
-  margin: 0 0 12px !important;
-  font-size: 16px !important;
-  line-height: 1.3 !important;
-}
-.input-panel .fields {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 8px 10px !important;
-  align-content: start !important;
-}
-.input-panel .fields > .field > label {
-  min-height: 2em !important;
-  line-height: 1.2 !important;
-}
-.input-panel .fields input,
-.input-panel .fields select {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  padding: 8px 9px !important;
-  font-size: 13px !important;
-}
-@media (max-width: 1000px) {
-  main.wrap { max-width: 900px !important; padding: 14px 16px 36px !important; }
-  .layout { grid-template-columns: minmax(0, 1fr) !important; }
-}
-@media (max-width: 640px) {
-  main.wrap { padding-left: 12px !important; padding-right: 12px !important; }
-  .layout > .panel { padding: 13px !important; }
-}
-
+.additional-output-panel{margin-top:16px}.additional-output-panel>details{margin-top:10px}.additional-output-panel>h2{margin-bottom:10px}
+/* --- вихідні дані: сітка з 4 рівних колонок --- */
+.input-panel .fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;align-items:start}
+.input-panel .fields>.field,.input-panel .fields>details{min-width:0;margin:0;gap:3px;grid-column:span 1}
+.input-panel .fields label{font-size:11px;line-height:1.25;min-height:14px;display:block}
+.input-panel .fields input,.input-panel .fields select{height:34px;min-height:34px;padding:0 9px;font-size:13px;min-width:0}
+.input-panel .hint{font-size:10.5px;line-height:1.3}
+#segmentField,#segmentUseField{grid-column:span 2}
+body:not(.steel-mode) #pipeSizeField{grid-column:span 2}
+#geometryField{grid-column:span 4}
+#steelDataDetails,#waterPropsDetails,#localLossesDetails,#methodDetails{grid-column:span 2}
+#steelDataDetails[open],#waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 4}
+#idModeField:has(+ #manualIdField[hidden]){grid-column:span 2}
+#waterPropsDetails{align-self:end}
+#steelDataDetails{margin-top:17px}
+.advanced-settings{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:6px 10px}
+.advanced-settings summary{font-size:12px;color:var(--blue)}
+.advanced-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin-top:9px}
+.advanced-grid .field{min-width:0;gap:3px}.advanced-grid .field.full{grid-column:1/-1}
+.advanced-grid input,.advanced-grid select{height:34px;padding:0 9px;font-size:13px}
+.advanced-grid label{font-size:11px;line-height:1.25}
+.field-hint{margin:2px 0 0;padding:0;border:0;min-width:0}
+.field-hint summary{font-size:10.5px;line-height:1.25;color:#61798a;cursor:pointer}
+.field-hint[open] summary{margin-bottom:3px}.field-hint .hint{font-size:10.5px;line-height:1.3}
+#methodDetails{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:6px 10px;margin:0}
+#methodDetails summary{font-size:12px;color:var(--blue)}
+.mutedbox{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:7px 10px;font-size:12px}
+.mutedbox .chips{margin:0;flex:1 1 auto}.mutedbox .field-hint{flex:0 0 100%;margin:0}
+.input-panel .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:6px;position:sticky;bottom:0;z-index:5;background:#fff;padding:8px 0;box-shadow:0 -8px 8px -8px #16364b33}
+.input-panel .actions button{min-height:38px;padding:8px 10px;line-height:1.25}
+.input-panel>.notice{font-size:11px;line-height:1.4;padding:7px 10px;margin:8px 0 0}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.result-panel{position:static;max-height:none;overflow:visible}}
+@media(max-width:760px){
+ .input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #segmentField,#segmentUseField,body:not(.steel-mode) #pipeSizeField,#geometryField,#steelDataDetails,#waterPropsDetails,#localLossesDetails,#methodDetails,#idModeField:has(+ #manualIdField[hidden]){grid-column:span 2}
+ #steelDataDetails[open],#waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 2}
+ .input-panel .actions{grid-template-columns:1fr;position:static;box-shadow:none;padding:0;margin-top:12px}}
+@media(max-width:480px){
+ .wrap,main.wrap{padding-left:12px;padding-right:12px}
+ .input-panel .fields,.advanced-grid{grid-template-columns:1fr}
+ .input-panel .fields>.field,.input-panel .fields>details,#segmentField,#segmentUseField,body:not(.steel-mode) #pipeSizeField,#geometryField,#steelDataDetails,#waterPropsDetails,#localLossesDetails,#methodDetails,#idModeField:has(+ #manualIdField[hidden]),#steelDataDetails[open],#waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 1}
+ .advanced-grid .field.full{grid-column:1/-1}}
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.1</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
@@ -569,27 +83,32 @@ main.wrap {
 <option value="external">Зовнішній напірний водовід / розподільча мережа</option>
 <option value="pumpSuction">Насосна станція водопостачання — всмоктувальна лінія (табл. 36)</option>
 <option value="pumpDischarge">Насосна станція водопостачання — напірна лінія (табл. 36)</option>
-</select><details class="field-hint"><summary>Про швидкісну перевірку</summary><div class="hint">Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Таблиця 36 стосується насосних станцій водопостачання, а не КНС.</div></details></div><div class="field" id="flowField"><label for="flow">Розрахункова витрата Q</label><input id="flow" type="number" min="0.001" step="any" value="10"></div>
+</select><details class="field-hint"><summary>Про швидкісну перевірку</summary><div class="hint">Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Таблиця 36 стосується насосних станцій водопостачання, а не КНС.</div></details></div>
+<div class="field" id="flowField"><label for="flow">Розрахункова витрата Q</label><input id="flow" type="number" min="0.001" step="any" value="10"></div>
 <div class="field" id="flowUnitField"><label for="flowUnit">Одиниця витрати</label><select id="flowUnit"><option value="ls">л/с</option><option value="m3h">м³/год</option></select><details class="field-hint"><summary>Перерахунок одиниць</summary><div class="hint" id="flowUnitHint">Витрата автоматично переводиться у л/с та м³/с для гідравлічного розрахунку.</div></details></div>
 <div class="field" id="lengthField"><label for="length">Довжина трубопроводу L, м</label><input id="length" type="number" min="0.01" step="any" value="100"></div>
 <div class="field" id="materialField"><label for="material">Матеріал труб</label><select id="material"><option value="pe">Поліетилен PE</option><option value="steel">Сталь зварна</option></select></div>
 <div class="field" id="peGradeField"><label for="peGrade">Матеріал PE</label><select id="peGrade"><option value="PE100">PE 100</option><option value="PE80">PE 80</option></select></div>
 <div class="field" id="peSdrField"><label for="peSdr">Серія труб SDR</label><select id="peSdr"></select></div>
+<div class="field" id="pipeSizeField"><label for="pipeSize">Умовний прохід DN, мм</label><select id="pipeSize"></select><details class="field-hint"><summary>Принцип вибору OD</summary><div class="hint">Зовнішній діаметр автоматично підбирається за таблицею відповідності DN–OD для вибраного матеріалу. Для PE показуються лише DN, де каталог ELPLAST містить вибраний SDR; відсутні типорозміри не підставляються.</div></details></div>
+<div class="field" id="steelWallField" hidden><label for="steelWall">Товщина стінки e, мм</label><select id="steelWall"></select><input id="steelWallManual" type="number" min="0.1" step="0.1" placeholder="За паспортом виробника" hidden><div class="hint" id="steelWallHint">Для частини розмірів доступні підтверджені товщини; для решти товщину потрібно вказати за паспортом або повним сортаментом.</div></div>
 <details class="advanced-settings field full" id="steelDataDetails"><summary>Дані сталевої труби</summary><div class="advanced-grid"><div class="field full" id="steelStandardField" hidden><label for="steelStandard">Стандарт / джерело типорозмірів сталевої труби</label><select id="steelStandard"><option value="catalog">Каталог Metinvest 2026 / ДСТУ EN 10217-1:2022</option><option value="dstu8943">ДСТУ 8943:2019 — електрозварні прямошовні, таблиця 1</option><option value="dstu9218">ДСТУ 9218:2023 — прямошовні великого діаметра, Ø426–1420 мм</option><option value="en10224">ДСТУ EN 10224:2019 + Зміна №1 — сталеві труби для води</option><option value="en10217">ДСТУ EN 10217-1:2022 — зварні труби для роботи під тиском</option></select><div class="hint" id="steelStandardHint">Каталожний ряд Metinvest; фактичну комбінацію OD/e перевіряйте в паспорті.</div></div>
 <div class="field" id="steelProcessField" hidden><label for="steelProcess">Тип зварювання / шва за паспортом</label><select id="steelProcess"><option value="EW/HFW">EW / HFW — електрозварна прямошовна</option><option value="straight">Прямошовна зварна — спосіб за паспортом</option><option value="SAWL">SAWL — прямошовна під флюсом</option><option value="SAWH">SAWH — спіральношовна під флюсом</option><option value="unspecified">Не зазначено у паспорті</option></select><div class="hint">ДСТУ 8943:2019 поширюється на електрозварні прямошовні труби з високочастотним зварюванням. ДСТУ 9218:2023 — на прямошовні зварні труби Ø426–1420 мм. Технологію конкретного виробу підтверджуйте паспортом. Тип шва сам по собі не змінює гідравлічні коефіцієнти ДБН.</div></div>
-</div></details><div class="field" id="pipeSizeField"><label for="pipeSize">Умовний прохід DN, мм</label><select id="pipeSize"></select><details class="field-hint"><summary>Принцип вибору OD</summary><div class="hint">Зовнішній діаметр автоматично підбирається за таблицею відповідності DN–OD для вибраного матеріалу. Для PE показуються лише DN, де каталог ELPLAST містить вибраний SDR; відсутні типорозміри не підставляються.</div></details></div>
-<div class="field" id="steelWallField" hidden><label for="steelWall">Товщина стінки e, мм</label><select id="steelWall"></select><input id="steelWallManual" type="number" min="0.1" step="0.1" placeholder="За паспортом виробника" hidden><div class="hint" id="steelWallHint">Для частини розмірів доступні підтверджені товщини; для решти товщину потрібно вказати за паспортом або повним сортаментом.</div></div><div class="field" id="idModeField"><label for="idMode">Внутрішній діаметр</label><select id="idMode"><option value="calc">За OD та товщиною стінки</option><option value="manual">Ввести фактичний ID вручну</option></select></div>
+</div></details>
+<div class="field full" id="geometryField"><div class="mutedbox"><strong>Геометрія вибраної труби</strong><div class="chips" id="pipeDims">Оберіть типорозмір.</div><details class="field-hint"><summary>Джерело та примітка</summary><div class="hint" id="pipeSource"></div></details></div></div>
+<div class="field" id="idModeField"><label for="idMode">Внутрішній діаметр</label><select id="idMode"><option value="calc">За OD та товщиною стінки</option><option value="manual">Ввести фактичний ID вручну</option></select></div>
 <div class="field" id="manualIdField" hidden><label for="manualId">Фактичний внутрішній діаметр ID, мм</label><input id="manualId" type="number" min="1" step="0.1" placeholder="За паспортом труби"></div>
 <details class="advanced-settings field full" id="waterPropsDetails"><summary>Властивості води</summary><div class="advanced-grid"><div class="field"><label for="waterTemp">Температура води</label><select id="waterTemp"><option value="0">0 °C</option><option value="5">5 °C</option><option value="10" selected>10 °C</option><option value="15">15 °C</option><option value="20">20 °C</option><option value="25">25 °C</option><option value="manual">Власне ν</option></select></div>
 <div class="field" id="manualNuField" hidden><label for="nu">Кінематична в'язкість ν, м²/с</label><input id="nu" type="number" min="0.0000001" step="any" value="0.0000013"></div>
-</div></details><div class="field full" id="geometryField"><div class="mutedbox"><strong>Геометрія вибраної труби</strong><div class="chips" id="pipeDims">Оберіть типорозмір.</div><details class="field-hint"><summary>Джерело та примітка</summary><div class="hint" id="pipeSource"></div></details></div></div>
+</div></details>
 <details class="advanced-settings field full" id="localLossesDetails"><summary>Місцеві опори та додаткові перевірки</summary><div class="advanced-grid"><div class="field full" id="steelStateField" hidden><label for="steelState">Стан внутрішньої поверхні / покриття</label><select id="steelState"><option value="new_steel">Нова сталева труба без покриття / бітумне покриття</option><option value="polycoat">Пластикове або полімерцементне покриття, центрифугування</option><option value="cement_spray">Цементно-піщане покриття, набризкування та загладжування</option><option value="cement_centrif">Цементно-піщане покриття, центрифугування</option><option value="used_metal">Не нова сталева труба без внутрішнього захисного покриття</option></select></div>
 <div class="field" id="conditionFactorField" hidden><label for="conditionFactor">Коефіцієнт збільшення опору за К.3</label><input id="conditionFactor" type="number" min="1" max="2" step="0.05" value="1"><div class="hint">Для труб без захисного покриття та без стабілізації води ДБН допускає коефіцієнт до 2; приймається за даними аналогів/експлуатації.</div></div>
 <div class="field full"><label for="localMode">Урахування місцевих опорів</label><select id="localMode"><option value="percent">Додатково до втрат у трубі — відсоток за К.4</option><option value="zeta">За сумою коефіцієнтів місцевого опору Σζ</option></select></div>
 <div class="field" id="localPercentField"><label for="localPercent">Додаткові втрати, %</label><select id="localPercent"><option value="10">10 %</option><option value="15" selected>15 %</option><option value="20">20 %</option></select><div class="hint">ДБН К.4: якщо даних про фасонні частини/арматуру немає, допускається 10–20 %.</div></div>
 <div class="field" id="zetaField" hidden><label for="zeta">Сума коефіцієнтів місцевого опору Σζ</label><input id="zeta" type="number" min="0" step="any" value="0"></div>
 <div class="field"><label for="availableHead">Доступний перепад напору для ділянки, м (необов’язково)</label><input id="availableHead" type="number" step="any" placeholder="Наприклад, 35,0"><div class="hint">Залишок = заданий перепад мінус втрати на тертя та місцеві опори. Геодезичну різницю відміток враховуйте у вихідному перепаді.</div></div>
-</div></details><details class="field-hint field full" id="methodDetails"><summary>Метод розрахунку</summary><div class="hint">Основний гідравлічний розрахунок виконується за ДБН В.2.5-74:2013, додаток К, формули К.1–К.2. Витрата може вводитися у л/с або м³/год; перерахунок виконується автоматично.</div></details></div>
+</div></details>
+<details class="field-hint field full" id="methodDetails"><summary>Метод розрахунку</summary><div class="hint">Основний гідравлічний розрахунок виконується за ДБН В.2.5-74:2013, додаток К, формули К.1–К.2. Витрата може вводитися у л/с або м³/год; перерахунок виконується автоматично.</div></details></div>
 <div class="actions"><button class="primary" id="calculate">Розрахувати</button><button class="secondary" id="addRecord" disabled>Додати ділянку до відомості</button><button class="secondary" id="reset">Скинути поля</button></div>
 <div class="notice workspace-note">Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. DN автоматично зіставляється із зовнішнім діаметром за вибраним матеріалом: для PE — за колонкою «Пластикова ПЕ», для сталі — за колонкою «Електрозварна». Для PE товщина стінки береться з каталогу ELPLAST; для сталі — з доступного сортаменту або паспорта виробника. Фактичний ID за паспортом має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару.</div>
 
