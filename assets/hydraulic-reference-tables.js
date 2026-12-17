@@ -93,7 +93,16 @@ function shevLam(k,d,v,nu){
  throw new Error("Unknown Shevelev method");
 }
 function shevAt(k,d,v,nu){const A=Math.PI*d*d/4,q=A*v*1000,re=v*d/nu,lam=shevLam(k,d,v,nu),g=lam*v*v/(2*9.80665*d);return{v:v,q:q,re:re,lambda:lam,grad:g,unit:g*1000};}
-function shevRun(){const k=$("shev-kind").value,dmm=val("shev-d"),q=val("shev-q"),nu=val("shev-nu"),L=val("shev-length");if(!(dmm>=5&&dmm<=1600&&q>0&&nu>0&&L>=0)){status("shev-status","Перевірте dₚ (5–1600 мм), Q>0, ν>0 і L≥0.","bad");return;}const d=dmm/1000,grid=SHEV_V.map(v=>shevAt(k,d,v,nu)).sort((a,b)=>a.q-b.q);let r,br; if($("shev-interp").value==="linear"){r=interpolateRows(grid,q,"q",["v","re","lambda","grad","unit"]);if(!r){status("shev-status","Q поза швидкісним табличним рядом. Екстраполяція не виконується; оберіть прямий розрахунок за формулою.","bad");return;}br=r.bracket;}else{const v=q/1000/(Math.PI*d*d/4);r=shevAt(k,d,v,nu);}put("shev-out-v",r.v,3);put("shev-out-i",r.unit,3);put("shev-out-lambda",r.lambda,5);put("shev-out-re",r.re,0);put("shev-out-h",r.grad*L,3);let m=$("shev-interp").value==="linear"?"Лінійна інтерполяція між Q="+fmt(br[0],3)+" і "+fmt(br[1],3)+" л/с.":"Прямий розрахунок за формулою відповідного матеріалу.";if(r.re<4000)m+=" Re<4000: перевірте режим течії та застосовність історичної формули.";$("shev-table-head").innerHTML="<tr><th rowspan='2'>Q, л/с</th><th colspan='2' class='group-head'>dₚ = "+fmt(dmm,1)+" мм</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr>";
+const SHEV_WATER_NU={0:1.791e-6,5:1.520e-6,10:1.308e-6,15:1.140e-6,20:1.004e-6,25:0.892e-6,30:0.800e-6};
+function updateShevNuUI(){
+ const t=$("shev-temp").value,manual=t==="manual",field=$("shev-nu");
+ field.disabled=!manual;
+ if(!manual)field.value=String(SHEV_WATER_NU[t]);
+}
+function shevRun(){const k=$("shev-kind").value,dmm=val("shev-d"),q=val("shev-q"),nu=val("shev-nu"),L=val("shev-length");if(!(dmm>=5&&dmm<=1600&&q>0&&nu>0&&L>=0)){status("shev-status","Перевірте dₚ (5–1600 мм), Q>0, ν>0 і L≥0.","bad");return;}const d=dmm/1000,grid=SHEV_V.map(v=>shevAt(k,d,v,nu)).sort((a,b)=>a.q-b.q);let r,br; if($("shev-interp").value==="linear"){r=interpolateRows(grid,q,"q",["v","re","lambda","grad","unit"]);if(!r){status("shev-status","Q поза швидкісним табличним рядом. Екстраполяція не виконується; оберіть прямий розрахунок за формулою.","bad");return;}br=r.bracket;}else{const v=q/1000/(Math.PI*d*d/4);r=shevAt(k,d,v,nu);}put("shev-out-v",r.v,3);put("shev-out-i",r.unit,3);put("shev-out-lambda",r.lambda,5);put("shev-out-re",r.re,0);put("shev-out-h",r.grad*L,3);let m=$("shev-interp").value==="linear"?"Лінійна інтерполяція між Q="+fmt(br[0],3)+" і "+fmt(br[1],3)+" л/с.":"Прямий розрахунок за формулою відповідного матеріалу.";
+if($("shev-temp").value==="manual")m+=" ν введено вручну.";
+else m+=" ν для води при "+$("shev-temp").value+" °C за таблицею властивостей води (IEC 63461:2024, табл. B.3; pабс = 10⁵ Па).";
+if(r.re<4000)m+=" Re<4000: перевірте режим течії та застосовність історичної формули.";$("shev-table-head").innerHTML="<tr><th rowspan='2'>Q, л/с</th><th colspan='2' class='group-head'>dₚ = "+fmt(dmm,1)+" мм</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr>";
 status("shev-status",m,"success");
 fillTable("shev-table-body",grid.map(x=>({q:x.q,v:x.v,i:x.unit})),[{f:x=>fmt(x.q,3)},{f:x=>fmt(x.v,3)},{f:x=>fmt(x.i,3)}]);}
 const CAST_LA_DP=[51.6,82.6,102.0,127.2,152.4,202.6];
@@ -106,7 +115,12 @@ function shevPreset(){
  sel.innerHTML=list.map(x=>"<option value='"+x+"'>"+fmt(x,1)+" мм</option>").join("");
  sel.value=String(list.includes(old)?old:preferred);
 }
-$("shev-kind").addEventListener("change",function(){shevPreset();shevRun();});$("shev-calc").addEventListener("click",shevRun);$("shev-reset").addEventListener("click",function(){$("shev-kind").value="steel-old";shevPreset();$("shev-q").value=10;$("shev-nu").value=.0000013;$("shev-length").value=100;$("shev-interp").value="linear";shevRun();});["shev-d","shev-q","shev-nu","shev-length","shev-interp"].forEach(id=>$(id).addEventListener("change",shevRun));shevPreset();shevRun();
+$("shev-kind").addEventListener("change",function(){shevPreset();shevRun();});
+$("shev-temp").addEventListener("change",function(){updateShevNuUI();shevRun();});
+$("shev-calc").addEventListener("click",shevRun);
+$("shev-reset").addEventListener("click",function(){$("shev-kind").value="steel-old";shevPreset();$("shev-q").value=10;$("shev-temp").value="10";updateShevNuUI();$("shev-length").value=100;$("shev-interp").value="linear";shevRun();});
+["shev-d","shev-q","shev-nu","shev-length","shev-interp"].forEach(id=>$(id).addEventListener("change",shevRun));
+updateShevNuUI();shevPreset();shevRun();
 
 /* DOBROMYSLOV / COLEBROOK-WHITE */
 const DP={C:[[16,2],[20,2.2],[25,2.7],[32,3.5],[40,4.3],[50,5.4],[63,6.8],[110,11.8],[125,13.4]],T:[[12,2],[16,2.7],[20,3.4],[25,4.2],[32,5.4],[40,6.7]]};
