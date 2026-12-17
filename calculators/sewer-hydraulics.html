@@ -303,6 +303,17 @@ main.wrap{padding-top:9px}.layout{gap:11px}
   .brand { gap:9px; }
   .logo { width:38px; height:38px; flex:0 0 38px; border-radius:9px; border:1px solid #d7e9ec; background:#eaf4f7; padding:3px; box-shadow:none; object-fit:contain; }
 }
+
+/* Content-sized calculator workspace; keep table and detailed output in normal flow. */
+html,body{scroll-behavior:auto!important}
+main.wrap{max-width:1320px!important;width:100%!important;margin:0 auto!important;padding-left:20px!important;padding-right:20px!important}
+.layout{width:100%!important;max-width:1280px!important;margin:0 auto!important;grid-template-columns:minmax(0,1.28fr) minmax(370px,.82fr)!important;align-items:start!important;gap:16px!important;min-height:0!important}
+.layout>.input-panel,.layout>.result-panel{min-width:0!important;align-self:start!important;position:static!important;top:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+.history-panel,.additional-output-panel{min-height:0!important;height:auto!important;scroll-margin-top:12px!important}
+@media(max-width:1100px){
+ main.wrap{max-width:900px!important;padding-left:16px!important;padding-right:16px!important}
+ .layout{grid-template-columns:minmax(0,1fr)!important}
+}
 </style>
 </head>
 <body>
@@ -361,10 +372,6 @@ main.wrap{padding-top:9px}.layout{gap:11px}
 
 </section>
 </div>
-<section class="panel history-panel" style="margin-top:18px">
-<div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="small">Додані ділянки зберігаються локально в цьому браузері на цьому пристрої.</p></div><div class="actions no-print"><button class="secondary" id="clearHistory" type="button">Очистити історію</button><button class="print" type="button" onclick="window.print()">Друк відомості / PDF</button></div></div>
-<div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>Метод / шорсткість</th><th>Q, л/с</th><th>h/D</th><th>v, м/с</th><th>Примітки та невідповідності</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="10">Історія поки порожня.</td></tr></tbody></table></div>
-</section>
 <section class="panel additional-output-panel section"><h2>Детальні результати та пояснення</h2><details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
 <details><summary>Нормативні перевірки та обмеження</summary><div id="normative" class="small" style="margin-top:9px"></div></details>
 <details><summary>Методика та формули</summary>
@@ -378,6 +385,10 @@ main.wrap{padding-top:9px}.layout{gap:11px}
 <div class="small" id="sideHistory" style="margin-top:9px">Збережених ділянок поки немає.</div>
 <div class="actions no-print"><button class="secondary" id="goHistory" type="button">Перейти до повної відомості</button></div>
 </details></section>
+<section class="panel history-panel" style="margin-top:18px">
+<div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="small">Додані ділянки зберігаються локально в цьому браузері на цьому пристрої.</p></div><div class="actions no-print"><button class="secondary" id="clearHistory" type="button">Очистити історію</button><button class="print" type="button" onclick="window.print()">Друк відомості / PDF</button></div></div>
+<div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>Метод / шорсткість</th><th>Q, л/с</th><th>h/D</th><th>v, м/с</th><th>Примітки та невідповідності</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="10">Історія поки порожня.</td></tr></tbody></table></div>
+</section>
 
 <section class="panel" style="margin-top:18px">
 <h2>Параметри шорсткості труб</h2>
@@ -792,38 +803,6 @@ renderPipeInfo();$("customPipeVelocityField").hidden=true;$("roughness").value=m
 })();
 </script>
 
-<script id="workspace-wheel-navigation">
-(() => {
-  const layout = document.querySelector(".layout");
-  const schedule = document.querySelector(".history-panel");
-  if (!layout || !schedule) return;
-  const desktop = window.matchMedia("(min-width: 1101px)");
-  const topOf = (element) => element.getBoundingClientRect().top + window.scrollY;
-  let lastSnapAt = 0;
-  const jump = (top) => window.scrollTo(0, Math.max(0, Math.round(top)));
-  window.addEventListener("wheel", (event) => {
-    if (!desktop.matches || event.ctrlKey || Math.abs(event.deltaY) < 8) return;
-    const target = event.target;
-    if (target instanceof Element && target.closest('input, select, textarea, [contenteditable="true"]')) return;
-    const y = window.scrollY;
-    const layoutTop = topOf(layout);
-    const scheduleTop = topOf(schedule);
-    const now = Date.now();
-    let destination = null;
-    if (event.deltaY > 0) {
-      if (y < layoutTop - 48) destination = layoutTop;
-      else if (y < scheduleTop - 48) destination = scheduleTop;
-    } else {
-      if (y >= scheduleTop - 48 && y <= scheduleTop + 96) destination = layoutTop;
-      else if (y >= layoutTop - 48 && y <= layoutTop + 96) destination = 0;
-    }
-    if (destination === null) return;
-    event.preventDefault();
-    if (now - lastSnapAt < 180) return;
-    lastSnapAt = now;
-    jump(destination);
-  }, { passive: false });
-})();
-</script>
+<!-- Native browser scrolling: expansion of detail blocks must not trigger forced jumps. -->
 </body>
 </html>
