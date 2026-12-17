@@ -29,7 +29,7 @@
 </div>
 <div class="notice">У таблиці А.8 PDF ДБН для першого рядка та першої годинної колонки загальної витрати наведено 9,35 м³/год, тоді як книга Excel 2.17 містить 0,35 м³/год. У цьому калькуляторі використовується значення з Excel (0,35); це розходження джерел потребує окремого нормативного уточнення. Виявлені аномальні значення А.5 не згладжуються та не коригуються.</div>
 <div class="info">Гаряча витрата тут є витратою на водорозбір. Залишкова циркуляційна витрата до першої точки водорозбору за п. 5.2 та циркуляційний режим за розділом 12 ДБН потребують схеми трубопроводів, довжин, діаметрів і тепловтрат; вони не додаються автоматично до результату.</div>
-<p class="small">Мінімальні годинні витрати обчислюються як qmin = q̄ × kmin, де kmin визначається за таблицею 1 через kmax = qmax / q̄. Якщо kmax менше 1, відсутні табличні дані або позиція не охоплена А.5–А.9, результат не формується. Значення kmax понад 3,00 обробляється відповідно до останнього стовпця таблиці 1 (kmin = 0,02).</p>
+<p class="small">Для А.5 кількість приладів N, Nh та Nc повинна бути цілою; допустимий табличний діапазон N — від 1 до 18 000. Для А.6–А.9 кількість U повинна бути в межах 1–40 000. За межами таблиць екстраполяція не виконується. Мінімальні годинні витрати обчислюються як qmin = q̄ × kmin, де kmin визначається за таблицею 1 через kmax = qmax / q̄. Якщо kmax менше 1, відсутні табличні дані або позиція не охоплена А.5–А.9, результат не формується. Значення kmax понад 3,00 обробляється відповідно до останнього стовпця таблиці 1 (kmin = 0,02).</p>
 </section>
 </main>
 <footer><div class="wrap">ВК / ЗВК Довідник · Робоча версія калькулятора</div></footer>
@@ -133,7 +133,7 @@ renderMaxFlows();
 }
 function addItem(){const d=data.find(x=>x[0]===+sel.value),n=Number(qty.value);if(!Number.isFinite(n)||n<=0){alert('Кількість розрахункових одиниць U має бути більшою за нуль.');return}
 const norm=getNorm(d),Tval=duration.value.trim()===''?d[8]:Number(duration.value);if(Tval!==null&&(!Number.isFinite(Tval)||Tval<=0||Tval>24)){alert('Тривалість T має бути більше 0 та не більше 24 год.');return}
-const nd=devices.value.trim()===''?n:Number(devices.value),nh=devicesHot.value.trim()===''?n:Number(devicesHot.value),nc=devicesCold.value.trim()===''?n:Number(devicesCold.value);if(!(Number.isFinite(nd)&&nd>0)||![nh,nc].every(v=>Number.isFinite(v)&&v>=0)){alert('N має бути більшою за нуль; Nh та Nc можуть дорівнювати нулю. Порожні поля приймаються як U.');return}
+const nd=devices.value.trim()===''?n:Number(devices.value),nh=devicesHot.value.trim()===''?n:Number(devicesHot.value),nc=devicesCold.value.trim()===''?n:Number(devicesCold.value);if(!(Number.isFinite(nd)&&nd>0)||![nh,nc].every(v=>Number.isFinite(v)&&v>=0)){alert('N має бути більшою за нуль; Nh та Nc можуть дорівнювати нулю. Порожні поля приймаються як U.');return}if(d[9]==='A2'&&![nd,nh,nc].every(Number.isInteger)){alert('Для розрахунку за таблицею А.5 кількість приладів N, Nh та Nc має бути цілим числом.');return}
 items.push({id:seq++,code:d[0],name:d[1],unit:norm.unit,qty:n,total:norm.total*n,hot:norm.hot*n,T:Tval,nTot:nd,nHot:nh,nCold:nc,special:d[9],rangeNorm:d[9]==='RANGE'?Number(normOverride.value):null,note:norm.note});render()}
 $('add').onclick=addItem;$('clear').onclick=()=>{items=[];render()};
 sel.onchange=()=>{updateBasis();};cl.onchange=()=>{items=items.map(it=>{const d=data.find(x=>x[0]===it.code),n=getNorm(d,it.rangeNorm);return {...it,unit:n.unit,total:n.total*it.qty,hot:n.hot*it.qty,note:n.note}});render();updateBasis();};
