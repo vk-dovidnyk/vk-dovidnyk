@@ -40,10 +40,9 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 #segmentField,#segmentUseField{grid-column:span 2}
 #pipeSizeField{grid-column:span 1}
 #geometryField{grid-column:span 4}
-#waterPropsDetails,#localLossesDetails{grid-column:span 2}
-#waterPropsDetails[open],#localLossesDetails[open]{grid-column:span 4}
+#waterPropsDetails{grid-column:span 1;width:max-content;max-width:100%;align-self:end}#localLossesDetails{grid-column:span 2}
+#waterPropsDetails[open]{grid-column:span 4;width:100%}#localLossesDetails[open]{grid-column:span 4}
 #idModeField:has(+ #manualIdField[hidden]){grid-column:span 1}
-#waterPropsDetails{align-self:end}
 .advanced-settings{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:6px 10px}
 .advanced-settings summary{font-size:12px;color:var(--blue)}
 .advanced-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin-top:9px}
@@ -63,9 +62,10 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.result-panel{position:static;max-height:none;overflow:visible}}
 @media(max-width:760px){
  .input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
- #segmentField,#segmentUseField,#geometryField,#waterPropsDetails,#localLossesDetails{grid-column:span 2}
+ #segmentField,#segmentUseField,#geometryField,#localLossesDetails{grid-column:span 2}
+ #waterPropsDetails{grid-column:span 1}
  #pipeSizeField,#idModeField:has(+ #manualIdField[hidden]){grid-column:span 1}
- #waterPropsDetails[open],#localLossesDetails[open]{grid-column:span 2}
+ #waterPropsDetails[open],#localLossesDetails[open]{grid-column:span 2;width:100%}
  .input-panel .actions{grid-template-columns:1fr;position:static;box-shadow:none;padding:0;margin-top:12px}}
 @media(max-width:480px){
  .wrap,main.wrap{padding-left:12px;padding-right:12px}
@@ -108,7 +108,7 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 </div></details>
 <details class="advanced-settings field full" id="localLossesDetails"><summary>Місцеві опори та додаткові перевірки</summary><div class="advanced-grid"><div class="field full" id="steelStateField" hidden><label for="steelState">Стан внутрішньої поверхні / покриття</label><select id="steelState"><option value="new_steel">Нова сталева труба без покриття / бітумне покриття</option><option value="polycoat">Пластикове або полімерцементне покриття, центрифугування</option><option value="cement_spray">Цементно-піщане покриття, набризкування та загладжування</option><option value="cement_centrif">Цементно-піщане покриття, центрифугування</option><option value="used_metal">Не нова сталева труба без внутрішнього захисного покриття</option></select></div>
 <div class="field" id="conditionFactorField" hidden><label for="conditionFactor">Коефіцієнт збільшення опору за К.3</label><input id="conditionFactor" type="number" min="1" max="2" step="0.05" value="1"><div class="hint">Для труб без захисного покриття та без стабілізації води ДБН допускає коефіцієнт до 2; приймається за даними аналогів/експлуатації.</div></div>
-<div class="field full"><label for="localMode">Урахування місцевих опорів</label><select id="localMode"><option value="percent">Додатково до втрат у трубі — відсоток за К.4</option><option value="zeta">За сумою коефіцієнтів місцевого опору Σζ</option></select></div>
+<div class="field full"><label for="localMode">Урахування місцевих опорів</label><select id="localMode"><option value="none" selected>Не враховувати місцеві опори</option><option value="percent">Додатково до втрат у трубі — відсоток за К.4</option><option value="zeta">За сумою коефіцієнтів місцевого опору Σζ</option></select></div>
 <div class="field" id="localPercentField"><label for="localPercent">Додаткові втрати, %</label><select id="localPercent"><option value="10">10 %</option><option value="15" selected>15 %</option><option value="20">20 %</option></select><div class="hint">ДБН К.4: якщо даних про фасонні частини/арматуру немає, допускається 10–20 %.</div></div>
 <div class="field" id="zetaField" hidden><label for="zeta">Сума коефіцієнтів місцевого опору Σζ</label><input id="zeta" type="number" min="0" step="any" value="0"></div>
 <div class="field"><label for="availableHead">Доступний перепад напору для ділянки, м (необов’язково)</label><input id="availableHead" type="number" step="any" placeholder="Наприклад, 35,0"><div class="hint">Залишок = заданий перепад мінус втрати на тертя та місцеві опори. Геодезичну різницю відміток враховуйте у вихідному перепаді.</div></div>
@@ -274,10 +274,10 @@ function run(){
  const row=getDbnRow(v),r=calcK12(v,d,nu,row,factor);
  const outputI=r.i; // Основний результат за К.1–К.2
  const outputHf=outputI*L;
- let hl=0,localText="";
+ let hl=0,localText="Місцеві опори не враховуються";
  if($("localMode").value==="zeta"){
   const zeta=Math.max(0,n("zeta")||0);hl=zeta*v*v/(2*g);localText=`Σζ=${fmt(zeta,3)}`;
- }else{
+ }else if($("localMode").value==="percent"){
   const pct=n("localPercent");hl=outputHf*pct/100;localText=`${fmt(pct,0)} % від втрат на тертя (К.4)`;
  }
  const outputHsum=outputHf+hl;
@@ -330,11 +330,11 @@ $("waterTemp").addEventListener("change",()=>{$("manualNuField").hidden=$("water
 $("addRecord").addEventListener("click",()=>{if(!lastResult)return;saveHistory([...getHistory(),lastResult]);$("addRecord").disabled=true;});
 $("clearHistory").addEventListener("click",()=>{if(confirm("Очистити відомість у цьому браузері?"))saveHistory([])});
 $("goHistory").addEventListener("click",()=>document.querySelector(".history-panel").scrollIntoView({behavior:"smooth"}));
-$("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value=x==="flow"?10:100);$("flowUnit").value="ls";$("segment").value="";$("material").value="pe";$("steelSeries").value="electric";$("peGrade").value="PE100";$("peSdr").value="11";$("waterTemp").value="10";$("steelWallManual").value="";$("idMode").value="calc";$("manualIdField").hidden=true;document.body.classList.remove("manual-id");$("localMode").value="percent";$("localPercent").value="15";$("availableHead").value="";$("manualNuField").hidden=true;setNetworkFields();populateSizes();$("metrics").innerHTML="";$("warnings").innerHTML="";$("warningDetails").hidden=true;$("intermediate").textContent="Поки немає розрахунку.";$("resultIntro").className="status info";$("resultIntro").textContent="Введіть вихідні дані й натисніть «Розрахувати».";$("addRecord").disabled=true;lastResult=null;});
+$("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value=x==="flow"?10:100);$("flowUnit").value="ls";$("segment").value="";$("material").value="pe";$("steelSeries").value="electric";$("peGrade").value="PE100";$("peSdr").value="11";$("waterTemp").value="10";$("steelWallManual").value="";$("idMode").value="calc";$("manualIdField").hidden=true;document.body.classList.remove("manual-id");$("localMode").value="none";$("localPercent").value="15";$("availableHead").value="";$("manualNuField").hidden=true;setNetworkFields();populateSizes();$("metrics").innerHTML="";$("warnings").innerHTML="";$("warningDetails").hidden=true;$("intermediate").textContent="Поки немає розрахунку.";$("resultIntro").className="status info";$("resultIntro").textContent="Введіть вихідні дані й натисніть «Розрахувати».";$("addRecord").disabled=true;lastResult=null;});
 (function init(){
  setVelocityFields();updateSegmentUseTip();
  for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent="SDR "+v;$("peSdr").appendChild(o)}
- $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=false;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();
+ $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=true;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();
 })();
 </script>
 <!-- Native browser scrolling: expansion of detail blocks must not trigger forced jumps. -->
