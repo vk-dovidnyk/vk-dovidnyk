@@ -61,6 +61,153 @@ input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.layout>section:nth-child(2){position:static;max-height:none;min-height:0;overflow:visible}}
 @media(max-width:580px){.fields,.advanced-grid{grid-template-columns:1fr}.field.full,.advanced-grid .field.full{grid-column:auto}.hero{padding:20px 0}.panel{padding:13px}}
 
+
+/* Робоча область: після прокручування шапка та hero залишаються вище екрана. */
+main.wrap{max-width:none;width:100%;margin:0;padding:12px clamp(12px,1.25vw,22px) 48px}
+.layout{grid-template-columns:minmax(0,1.2fr) minmax(390px,.8fr);gap:14px;align-items:stretch}
+.layout>section:nth-child(2){position:static!important;top:auto!important;max-height:none!important;min-height:0!important;height:auto!important;overflow:visible!important;align-self:stretch}
+.input-panel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:8px 12px}
+.input-panel>h2,.input-panel>.tabs,.input-panel>.actions,.input-panel>.workspace-note{grid-column:1/-1}
+.input-panel>.field{min-width:0;margin:0!important}
+.input-panel>.field.full{grid-column:span 2}
+.input-panel>.field:has(.mode-switch),.input-panel>.field:has(.dim-preview),.input-panel>.advanced-settings{grid-column:1/-1}
+.input-panel>.field:has(>label[for="pipeUse"]){grid-column:span 2}
+.input-panel>.field:has(>label[for="segmentName"]){grid-column:span 1}
+.input-panel>.field:has(>label[for="customPipeVmin"]){grid-column:span 2}
+.input-panel>.field:has(>label[for="returnPeriod"]){grid-column:span 2}
+.input-panel>.field:has(>label[for="fill"]){grid-column:span 1}
+.input-panel .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.input-panel .field.full{grid-column:1/-1}
+.input-panel .field input,.input-panel .field select{min-width:0;padding:8px 9px;font-size:13px}
+.input-panel .field label{line-height:1.25}
+.input-panel .hint{line-height:1.35}
+.input-panel>.actions{margin-top:2px}
+.workspace-note{border:1px solid var(--line);border-radius:9px;padding:7px 10px;margin:0;background:#fbfdfe}
+.workspace-note summary{font-size:11px;color:var(--blue)}
+.workspace-note .notice{margin:8px 0 2px}
+.panel{padding:14px}
+.result-panel{position:static!important;top:auto!important;max-height:none!important;min-height:0!important;height:auto!important;overflow:visible!important}
+.result-panel details{margin-top:9px;padding-top:8px}
+.result-grid{gap:8px}
+.metric{padding:9px}
+.metric .v{font-size:20px}
+@media(min-width:1500px){.layout{grid-template-columns:minmax(0,1.25fr) minmax(430px,.75fr)}}
+@media(max-width:1100px){main.wrap{padding:12px 16px 42px}.layout{grid-template-columns:minmax(0,1fr);gap:12px}.input-panel{grid-template-columns:repeat(3,minmax(0,1fr))}.layout>section:nth-child(2){position:static!important;max-height:none!important;overflow:visible!important}}
+@media(max-width:700px){.input-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.input-panel>.field.full,.input-panel>.field:has(.mode-switch),.input-panel>.field:has(.dim-preview),.input-panel>.advanced-settings,.input-panel>.field:has(>label[for="pipeUse"]),.input-panel>.field:has(>label[for="customPipeVmin"]),.input-panel>.workspace-note,.input-panel>.actions{grid-column:1/-1}.input-panel>.field:has(>label[for="segmentName"]){grid-column:span 1}}
+@media(max-width:480px){.input-panel{grid-template-columns:1fr}.input-panel>.field,.input-panel>.field.full,.input-panel>.field:has(>label[for="pipeUse"]),.input-panel>.field:has(>label[for="segmentName"]),.input-panel>.field:has(>label[for="customPipeVmin"]),.input-panel>.field:has(>label[for="returnPeriod"]),.input-panel>.field:has(>label[for="fill"]){grid-column:1/-1}.input-panel .fields{grid-template-columns:1fr}.panel{padding:12px}}
+
+
+@media(min-width:1101px) and (max-height:800px){
+.hero{padding:17px 0 19px}h1{font-size:clamp(24px,3vw,31px);margin:7px 0 5px}
+main.wrap{padding-top:9px}.layout{gap:11px}
+.panel{padding:11px}.input-panel{gap:6px 9px}
+.input-panel .field{gap:3px}.input-panel .field label{font-size:11px}
+.input-panel input,.input-panel select{padding:6px 8px;font-size:12px}
+.input-panel .hint{font-size:10px;line-height:1.25}
+.input-panel .tabs{margin-bottom:7px;gap:5px}
+.input-panel .tabs .tab{padding:8px 10px;font-size:11px}
+.input-panel>.actions{gap:7px;margin-top:0}.input-panel>.actions button{padding:8px 11px;font-size:11px}
+.result-panel h2{font-size:17px;margin-bottom:8px}.result-grid{gap:6px}
+.metric{padding:7px}.metric .v{font-size:18px}
+.status,.pipe-use-check{padding:8px 9px;margin-top:7px;font-size:11px}
+.result-panel details{margin-top:7px;padding-top:6px}
+}
+
+
+.additional-output-panel{margin-top:16px}
+.additional-output-panel>details{margin-top:10px}
+.additional-output-panel>h2{margin-bottom:10px}
+
+
+/* Повноекранні робочі блоки: панелі займають увесь екран після прокручування шапки */
+@media (min-width: 1101px) {
+  .layout {
+    min-height: 100vh;
+    align-items: stretch;
+  }
+  .layout > section {
+    min-height: 0;
+    height: auto;
+  }
+  .input-panel {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: stretch;
+  }
+  .input-panel > .actions {
+    margin-top: 0;
+    align-self: end;
+  }
+  .history-panel {
+    min-height: calc(100vh - 18px);
+    align-content: start;
+  }
+}
+
+/* Ущільнена сітка вихідних даних у лівій панелі */
+@media (min-width: 1101px) {
+  .input-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .sewer-input-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
+    gap: 9px 12px;
+  }
+  .sewer-input-grid > .field { min-width: 0; margin: 0 !important; }
+  .sewer-input-grid > .field.full { grid-column: span 2; }
+  .sewer-input-grid > .tabs,
+  .sewer-input-grid > .field:has(.mode-switch),
+  .sewer-input-grid > .field:has(.dim-preview),
+  .sewer-input-grid > .advanced-settings,
+  .sewer-input-grid > .workspace-note { grid-column: 1 / -1; }
+  .sewer-input-grid > .field:has(> label[for="pipeUse"]) { grid-column: span 2; }
+  .sewer-input-grid > .field:has(> label[for="segmentName"]) { grid-column: span 1; }
+  .sewer-input-grid > .field:has(> label[for="customPipeVmin"]) { grid-column: span 2; }
+  .input-panel > .actions { margin-top: auto; }
+}
+@media (max-width: 1100px) {
+  .sewer-input-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 9px 12px; }
+  .sewer-input-grid > .field { min-width: 0; margin: 0 !important; }
+  .sewer-input-grid > .field.full,
+  .sewer-input-grid > .tabs,
+  .sewer-input-grid > .field:has(.mode-switch),
+  .sewer-input-grid > .field:has(.dim-preview),
+  .sewer-input-grid > .advanced-settings,
+  .sewer-input-grid > .workspace-note { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .sewer-input-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sewer-input-grid > .field:has(> label[for="pipeUse"]) { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .sewer-input-grid { grid-template-columns: 1fr; }
+  .sewer-input-grid > .field,
+  .sewer-input-grid > .field.full,
+  .sewer-input-grid > .field:has(> label[for="pipeUse"]) { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1101px) {
+  .input-panel > .actions {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px !important;
+    width: 100%;
+    margin-top: auto !important;
+  }
+  .input-panel > .actions > button {
+    display: inline-flex !important;
+    width: auto !important;
+    flex: 0 0 auto;
+  }
+}
 </style>
 </head>
 <body>
@@ -70,6 +217,7 @@ input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
 <div class="layout">
 <section class="panel input-panel">
 <h2>Вихідні дані</h2>
+<div class="sewer-input-grid">
 <div class="tabs" role="group" aria-label="Тип каналізації">
 <button class="tab" id="domesticTab" aria-pressed="true" type="button">Господарсько-побутова</button>
 <button class="tab" id="stormTab" aria-pressed="false" type="button">Дощова</button>
@@ -82,7 +230,7 @@ input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
 </div>
 </div>
 <input id="mode" type="hidden" value="solve">
-<div class="field full"><label for="segmentName">Назва ділянки трубопроводу</label><input id="segmentName" type="text" placeholder="Наприклад, К1–К2"></div>
+<div class="field"><label for="segmentName">Назва ділянки трубопроводу</label><input id="segmentName" type="text" placeholder="Наприклад, К1–К2"></div>
 <div class="field full"><label for="pipeUse">Призначення трубопроводу</label><select id="pipeUse"><option value="external">Зовнішня самопливна труба (перевірка 8.4.1 та 8.4.3)</option><option value="internalGravity">Внутрішня самопливна каналізаційна труба (ДБН В.2.5-64, 20.2)</option><option value="custom">Інша труба — власний діапазон швидкості</option></select><div class="hint">Перевірка застосовується тільки до труб круглого перерізу. Канали, лотки, решітки та відкриті споруди не включені.</div></div>
 <div class="field full" id="customPipeVelocityField" hidden><div class="fields"><div class="field"><label for="customPipeVmin">Власна мінімальна швидкість, м/с</label><input id="customPipeVmin" type="number" min="0" step="any" placeholder="Необов’язково"></div><div class="field"><label for="customPipeVmax">Власна максимальна швидкість, м/с</label><input id="customPipeVmax" type="number" min="0" step="any" placeholder="Необов’язково"></div></div><div class="hint">Власний критерій, не вимога ДБН.</div></div>
 <div class="field"><label for="flow">Розрахункова витрата Q, л/с</label><input id="flow" type="number" min="0.001" step="any" value="25"></div>
@@ -106,7 +254,8 @@ input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
 <div class="field full" id="stormReturnField" hidden><label for="returnPeriod">Період одноразового перевищення розрахункової інтенсивності дощу P, роки</label><input id="returnPeriod" type="number" min="0.01" step="0.01" value="1"><div class="hint">P приймають за умовами об’єкта та таблицями А.2–А.3 ДБН. Спеціальна примітка таблиці 6: при P = 0,33 року vmin = 0,6 м/с.</div></div>
 <div class="field" id="fillField" hidden><label for="fill">Задане наповнення h/D</label><input id="fill" type="number" min="0.01" max="1" step="0.01" value="0.7"></div>
 
-<div class="notice">Гідравліка розраховується за фактичним ID. Для полімерних труб вибір DN/OD та класу SN дає попередній ID за товщиною стінки; перевірте його за паспортом конкретної труби. ID можна ввести або змінити вручну. P не перераховує введену Q.</div>
+<details class="workspace-note"><summary>Пояснення до вихідних даних</summary><div class="notice">Гідравліка розраховується за фактичним ID. Для полімерних труб вибір DN/OD та класу SN дає попередній ID за товщиною стінки; перевірте його за паспортом конкретної труби. ID можна ввести або змінити вручну. P не перераховує введену Q.</div></details>
+</div>
 <div class="actions"><button class="primary" id="calculate" type="button">Розрахувати</button><button class="secondary" id="addSegment" type="button" disabled>Додати ділянку до відомості</button><button class="secondary" id="reset" type="button">Скинути поля</button></div>
 </section>
 <section class="panel">
@@ -114,7 +263,14 @@ input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
 <div id="resultIntro" class="status info">Введіть вихідні дані та натисніть «Розрахувати».</div>
 <div id="metrics" class="result-grid" style="margin-top:12px"></div>
 <div id="checks"></div><div id="pipeUseCheck"></div>
-<details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
+
+</section>
+</div>
+<section class="panel history-panel" style="margin-top:18px">
+<div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="small">Додані ділянки зберігаються локально в цьому браузері на цьому пристрої.</p></div><div class="actions no-print"><button class="secondary" id="clearHistory" type="button">Очистити історію</button><button class="print" type="button" onclick="window.print()">Друк відомості / PDF</button></div></div>
+<div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>Метод / шорсткість</th><th>Q, л/с</th><th>h/D</th><th>v, м/с</th><th>Примітки та невідповідності</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="10">Історія поки порожня.</td></tr></tbody></table></div>
+</section>
+<section class="panel additional-output-panel section"><h2>Детальні результати та пояснення</h2><details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
 <details><summary>Нормативні перевірки та обмеження</summary><div id="normative" class="small" style="margin-top:9px"></div></details>
 <details><summary>Методика та формули</summary>
 <p class="small"><strong>Основний метод у калькуляторі:</strong> формули (10), (14), (15) та Δ/a₂ з таблиці 5 ДБН. Альтернативний метод: формули (10)–(13) через n₁. В одному розрахунку застосовується лише один метод.</p>
@@ -126,13 +282,8 @@ input,select{padding:8px 9px;font-size:13px}.tabs{margin-bottom:10px}
 <summary>Попередні розрахунки</summary>
 <div class="small" id="sideHistory" style="margin-top:9px">Збережених ділянок поки немає.</div>
 <div class="actions no-print"><button class="secondary" id="goHistory" type="button">Перейти до повної відомості</button></div>
-</details>
-</section>
-</div>
-<section class="panel history-panel" style="margin-top:18px">
-<div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="small">Додані ділянки зберігаються локально в цьому браузері на цьому пристрої.</p></div><div class="actions no-print"><button class="secondary" id="clearHistory" type="button">Очистити історію</button><button class="print" type="button" onclick="window.print()">Друк відомості / PDF</button></div></div>
-<div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>Метод / шорсткість</th><th>Q, л/с</th><th>h/D</th><th>v, м/с</th><th>Примітки та невідповідності</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="10">Історія поки порожня.</td></tr></tbody></table></div>
-</section>
+</details></section>
+
 <section class="panel" style="margin-top:18px">
 <h2>Параметри шорсткості труб</h2>
 <p class="small">У таблиці зведено параметри двох різних методів пункту 8.2.1 ДБН. Δ та a₂ використовуються у формулах (14)–(15); n₁ — у формулах (12)–(13). Це різні параметри, їх не можна взаємозамінювати.</p>
