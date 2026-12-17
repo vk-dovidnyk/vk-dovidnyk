@@ -235,6 +235,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
   calculate();
  }
  function calculate(){
+  $("printReport").innerHTML="";
   const D=num("diameter"),E0=num("elasticity"),sigma=num("strength"),RactualRaw=$("actualRadius").value.trim(),Ractual=RactualRaw===""?NaN:Number(RactualRaw);
   if(!Number.isFinite(D)||D<=0||!Number.isFinite(E0)||E0<=0||!Number.isFinite(sigma)||sigma<=0){
    setStatus("Помилка вихідних даних: D, E₀ та σ повинні бути додатними числами. Для ПЕ 100 внесіть паспортні характеристики.", "bad");
