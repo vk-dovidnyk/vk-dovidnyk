@@ -222,6 +222,25 @@ main.wrap{padding-top:9px}.layout{gap:11px}
   }
 }
 
+
+/* Wheel paging: intro → compact calculator workspace → segment schedule.
+   The top bar and hero are normal-flow content and scroll away completely. */
+@media (min-width: 1101px) {
+  html { scroll-behavior: smooth; }
+  .layout,
+  .history-panel { scroll-margin-top: 0; }
+  .layout {
+    min-height: 100vh;
+    align-items: stretch;
+  }
+  .layout > section {
+    min-height: 0;
+  }
+}
+@media (max-width: 1100px) {
+  html { scroll-behavior: auto; }
+}
+
 </style>
 </head>
 <body>
@@ -708,6 +727,60 @@ $("clearHistory").addEventListener("click",()=>{if(confirm("Очистити в�
 $("goHistory").addEventListener("click",()=>document.querySelector(".history-panel").scrollIntoView({behavior:"smooth",block:"start"}));
 $("reset").addEventListener("click",()=>{ $("flow").value=25;$("slope").value=.005;$("diameter").value="";$("roughness").value="";$("deltaValue").value="";$("a2Value").value="";$("nuValue").value="0.00000149";$("designation").value="";$("od").value="";$("segmentName").value="";$("pipeSize").value="";$("pipeClass").value="SN4";$("calcMethod").value="delta";$("viscosityMode").value="domestic";renderPipeInfo();updateMethodControls();$("pipeDims").textContent="Оберіть типорозмір або власне значення.";$("fill").value=.7;setMode("solve");setNetwork("domestic");$("metrics").innerHTML="";$("checks").innerHTML="";$("intermediate").textContent="Поки немає розрахунку.";$("normative").textContent="";$("resultIntro").textContent="Введіть вихідні дані та натисніть «Розрахувати».";lastResult=null;$("addSegment").disabled=true;});
 renderPipeInfo();$("customPipeVelocityField").hidden=true;$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();$("manualDiameterField").hidden=true;$("manualODField").hidden=true;
+})();
+</script>
+
+<script id="workspace-wheel-navigation">
+(() => {
+  const layout = document.querySelector(".layout");
+  const schedule = document.querySelector(".history-panel");
+  if (!layout || !schedule) return;
+
+  const desktop = window.matchMedia("(min-width: 1101px)");
+  const snapRange = 72;
+  let locked = false;
+  let unlockTimer = 0;
+
+  const topOf = (element) => element.getBoundingClientRect().top + window.scrollY;
+  const goTo = (top) => {
+    locked = true;
+    window.scrollTo({
+      top: Math.max(0, top),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+    window.clearTimeout(unlockTimer);
+    unlockTimer = window.setTimeout(() => { locked = false; }, 850);
+  };
+
+  window.addEventListener("wheel", (event) => {
+    if (!desktop.matches || event.ctrlKey || Math.abs(event.deltaY) < 8) return;
+    if (locked) {
+      event.preventDefault();
+      return;
+    }
+
+    const y = window.scrollY;
+    const layoutTop = topOf(layout);
+    const scheduleTop = topOf(schedule);
+    let target = null;
+
+    if (event.deltaY > 0) {
+      // First wheel step: leave the page heading above the viewport and show
+      // the complete two-column calculator with all of its action buttons.
+      if (y < layoutTop - snapRange) target = layoutTop;
+      // Second wheel step: move directly to the segment schedule.
+      else if (Math.abs(y - layoutTop) <= snapRange) target = scheduleTop;
+    } else {
+      // Reverse the two transitions when scrolling upwards from a section top.
+      if (Math.abs(y - scheduleTop) <= snapRange) target = layoutTop;
+      else if (Math.abs(y - layoutTop) <= snapRange) target = 0;
+    }
+
+    if (target !== null) {
+      event.preventDefault();
+      goTo(target);
+    }
+  }, { passive: false });
 })();
 </script>
 </body>

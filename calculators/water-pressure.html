@@ -135,6 +135,25 @@ main.wrap{padding-top:9px}.layout{gap:11px}
   }
 }
 
+
+/* Wheel paging: intro → compact calculator workspace → segment schedule.
+   The top bar and hero are normal-flow content and scroll away completely. */
+@media (min-width: 1101px) {
+  html { scroll-behavior: smooth; }
+  .layout,
+  .history-panel { scroll-margin-top: 0; }
+  .layout {
+    min-height: 100vh;
+    align-items: stretch;
+  }
+  .layout > section {
+    min-height: 0;
+  }
+}
+@media (max-width: 1100px) {
+  html { scroll-behavior: auto; }
+}
+
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.1</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
@@ -400,4 +419,58 @@ $("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value
  for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent="SDR "+v;$("peSdr").appendChild(o)}
  $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=false;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();
 })();
-</script></body></html>
+</script>
+<script id="workspace-wheel-navigation">
+(() => {
+  const layout = document.querySelector(".layout");
+  const schedule = document.querySelector(".history-panel");
+  if (!layout || !schedule) return;
+
+  const desktop = window.matchMedia("(min-width: 1101px)");
+  const snapRange = 72;
+  let locked = false;
+  let unlockTimer = 0;
+
+  const topOf = (element) => element.getBoundingClientRect().top + window.scrollY;
+  const goTo = (top) => {
+    locked = true;
+    window.scrollTo({
+      top: Math.max(0, top),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+    window.clearTimeout(unlockTimer);
+    unlockTimer = window.setTimeout(() => { locked = false; }, 850);
+  };
+
+  window.addEventListener("wheel", (event) => {
+    if (!desktop.matches || event.ctrlKey || Math.abs(event.deltaY) < 8) return;
+    if (locked) {
+      event.preventDefault();
+      return;
+    }
+
+    const y = window.scrollY;
+    const layoutTop = topOf(layout);
+    const scheduleTop = topOf(schedule);
+    let target = null;
+
+    if (event.deltaY > 0) {
+      // First wheel step: leave the page heading above the viewport and show
+      // the complete two-column calculator with all of its action buttons.
+      if (y < layoutTop - snapRange) target = layoutTop;
+      // Second wheel step: move directly to the segment schedule.
+      else if (Math.abs(y - layoutTop) <= snapRange) target = scheduleTop;
+    } else {
+      // Reverse the two transitions when scrolling upwards from a section top.
+      if (Math.abs(y - scheduleTop) <= snapRange) target = layoutTop;
+      else if (Math.abs(y - layoutTop) <= snapRange) target = 0;
+    }
+
+    if (target !== null) {
+      event.preventDefault();
+      goTo(target);
+    }
+  }, { passive: false });
+})();
+</script>
+</body></html>
