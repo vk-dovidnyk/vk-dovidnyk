@@ -322,24 +322,27 @@ main.wrap {
 <div id="resultIntro" class="status info">Введіть вихідні дані та натисніть «Розрахувати».</div>
 <div id="metrics" class="result-grid" style="margin-top:12px"></div>
 <div id="checks"></div>
-<details open><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small" style="margin-top:9px">Поки немає розрахунку.</div></details>
-<details><summary>Нормативні перевірки та обмеження</summary><div id="normative" class="small" style="margin-top:9px"></div></details>
-<details><summary>Методика та формули</summary>
-<p class="small"><strong>Основний метод у калькуляторі:</strong> формули (10), (14), (15) та Δ/a₂ з таблиці 5 ДБН. Альтернативний метод: формули (10)–(13) через n₁. В одному розрахунку застосовується лише один метод.</p>
-<div class="formula"><strong>Метод Δ/a₂ — основний:</strong><br>Q = A · v<br>i = λ · v² / (8 · R · g)<br>1/√λ = −2 · lg(Δ/(13,68 · R) + a₂/Re)<br>Re = v · 4R / ν<br><br><strong>Метод n₁ — альтернативний за ДБН:</strong><br>Q = A · v<br>v = C · √(R · i)<br>C = Rʸ / n₁<br>y = 2,5√n₁ − 0,13 − 0,75√R · (√n₁ − 0,1)<br><br><strong>Метод Маннінга — довідковий:</strong><br>v = (1/nₘ) · R^(2/3) · √i<br>Q = A · v</div>
-<p class="small">A — площа живого перерізу, м²; R — гідравлічний радіус; g=9,80665 м/с²; ν — кінематична в'язкість, м²/с. У формулах (14)–(15) ДБН R та Δ підставляються в сантиметрах у формулі (15), а R — у метрах у формулі (14). Для методу n₁ коефіцієнт n₁ приймається за довідковими даними. Для кругового сегмента: θ = 2·arccos(1−2h/D); A = D²/8·(θ−sinθ); χ = D·θ/2; R = A/χ.</p>
-<p class="small">Для повного перерізу A = πD²/4, змочений периметр χ = πD, R = D/4.</p>
-</details>
-<details open class="side-history">
-<summary>Попередні розрахунки</summary>
-<div class="small" id="sideHistory" style="margin-top:9px">Збережених ділянок поки немає.</div>
-<div class="actions no-print"><button class="secondary" id="goHistory" type="button">Перейти до повної відомості</button></div>
-</details>
 </section>
 </div>
 <section class="panel history-panel" style="margin-top:18px">
 <div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="small">Додані ділянки зберігаються локально в цьому браузері на цьому пристрої.</p></div><div class="actions no-print"><button class="secondary" id="clearHistory" type="button">Очистити історію</button><button class="print" type="button" onclick="window.print()">Друк відомості / PDF</button></div></div>
 <div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>Метод / шорсткість</th><th>Q, л/с</th><th>h/D</th><th>v, м/с</th><th>Примітки та невідповідності</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="10">Історія поки порожня.</td></tr></tbody></table></div>
+</section>
+<section class="panel additional-output-panel section">
+<h2>Детальні результати та пояснення</h2>
+<details open><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap small">Поки немає розрахунку.</div></details>
+<details><summary>Нормативні перевірки та обмеження</summary><div id="normative" class="small"></div></details>
+<details><summary>Попередні розрахунки</summary>
+<div class="small" id="sideHistory">Збережених ділянок поки немає.</div>
+<div class="actions no-print"><button class="secondary" id="goHistory" type="button">Перейти до повної відомості</button></div>
+</details>
+</section>
+<section class="panel section sources-panel">
+<h2>Методика та формули</h2>
+<p class="small"><strong>Основний метод у калькуляторі:</strong> формули (10), (14), (15) та Δ/a₂ з таблиці 5 ДБН. Альтернативний метод: формули (10)–(13) через n₁. В одному розрахунку застосовується лише один метод.</p>
+<div class="formula"><strong>Метод Δ/a₂ — основний:</strong><br>Q = A · v<br>i = λ · v² / (8 · R · g)<br>1/√λ = −2 · lg(Δ/(13,68 · R) + a₂/Re)<br>Re = v · 4R / ν<br><br><strong>Метод n₁ — альтернативний за ДБН:</strong><br>Q = A · v<br>v = C · √(R · i)<br>C = Rʸ / n₁<br>y = 2,5√n₁ − 0,13 − 0,75√R · (√n₁ − 0,1)<br><br><strong>Метод Маннінга — довідковий:</strong><br>v = (1/nₘ) · R^(2/3) · √i<br>Q = A · v</div>
+<p class="small">A — площа живого перерізу, м²; R — гідравлічний радіус; g=9,80665 м/с²; ν — кінематична в'язкість, м²/с. У формулах (14)–(15) ДБН R та Δ підставляються в сантиметрах у формулі (15), а R — у метрах у формулі (14). Для методу n₁ коефіцієнт n₁ приймається за довідковими даними. Для кругового сегмента: θ = 2·arccos(1−2h/D); A = D²/8·(θ−sinθ); χ = D·θ/2; R = A/χ.</p>
+<p class="small">Для повного перерізу A = πD²/4, змочений периметр χ = πD, R = D/4.</p>
 </section>
 <section class="panel" style="margin-top:18px">
 <h2>Параметри шорсткості труб</h2>
