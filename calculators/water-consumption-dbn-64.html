@@ -154,8 +154,16 @@ async function loadWcdbn64(){
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     wcdbn64=await new Response(stream).json();
     const tableKeys=['150','170','210','230','235','250','260','285'];
-    if(!wcdbn64.a6a9||wcdbn64.a6a9.u.length!==91||!tableKeys.every(k=>wcdbn64.a6a9.tables[k]?.length===91&&wcdbn64.a6a9.tables[k].every(row=>row.length===6)))
-      throw new Error('Структура таблиць А.6–А.9 не пройшла перевірку: очікується 91 вузол U та шість показників у кожному рядку.');
+    const a5Keys=['total_ls','total_m3h','cold_ls','cold_m3h'];
+    const a5Valid=wcdbn64.a5&&a5Keys.every(k=>{
+      const t=wcdbn64.a5[k];
+      return t&&t.n?.length===53&&t.q?.length===20&&t.v?.length===53&&t.v.every(row=>row.length===20);
+    });
+    const a6a9Valid=wcdbn64.a6a9&&wcdbn64.a6a9.u?.length===91&&tableKeys.every(k=>
+      wcdbn64.a6a9.tables[k]?.length===91&&wcdbn64.a6a9.tables[k].every(row=>row.length===6)
+    );
+    if(!a5Valid||!a6a9Valid)
+      throw new Error('Структура таблиць не пройшла перевірку: А.5 — чотири масиви 53×20; А.6–А.9 — вісім блоків 91×6 та 91 вузол U.');
     status.className='info';
     status.textContent='Табличні дані А.5–А.9 завантажено та перевірено: А.5 і вісім блоків А.6–А.9, шість показників витрат у кожному рядку.';
     renderMaxFlows();
