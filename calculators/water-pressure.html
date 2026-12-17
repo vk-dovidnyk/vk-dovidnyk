@@ -38,8 +38,7 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 .input-panel .fields input,.input-panel .fields select{height:34px;min-height:34px;padding:0 9px;font-size:13px;min-width:0}
 .input-panel .hint{font-size:10.5px;line-height:1.3}
 #segmentField,#segmentUseField{grid-column:span 2}
-body:not(.steel-mode) #pipeSizeField{grid-column:span 2}
-body.steel-mode #pipeSizeField{grid-column:span 1}
+#pipeSizeField{grid-column:span 1}
 #geometryField{grid-column:span 4}
 #waterPropsDetails,#localLossesDetails,#methodDetails{grid-column:span 2}
 #waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 4}
@@ -64,7 +63,8 @@ body.steel-mode #pipeSizeField{grid-column:span 1}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.result-panel{position:static;max-height:none;overflow:visible}}
 @media(max-width:760px){
  .input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
- #segmentField,#segmentUseField,body:not(.steel-mode) #pipeSizeField,#geometryField,#waterPropsDetails,#localLossesDetails,#methodDetails,#idModeField:has(+ #manualIdField[hidden]){grid-column:span 2}
+ #segmentField,#segmentUseField,#geometryField,#waterPropsDetails,#localLossesDetails,#methodDetails{grid-column:span 2}
+ #pipeSizeField,#idModeField:has(+ #manualIdField[hidden]){grid-column:span 1}
  #waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 2}
  .input-panel .actions{grid-template-columns:1fr;position:static;box-shadow:none;padding:0;margin-top:12px}}
 @media(max-width:480px){
