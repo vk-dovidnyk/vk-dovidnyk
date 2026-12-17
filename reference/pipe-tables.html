@@ -108,7 +108,7 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 #luki-classic-table tbody th{font-size:9px}
 #luki-classic-table thead th{font-size:9px;padding:5px 1px}
 #luki-classic-table{min-width:0}
-@media(max-width:720px){#luki-classic-table{min-width:760px}.source-panel:has(#luki-classic-table) .table-wrap{overflow-x:auto}}
+@media(max-width:720px){#luki-classic-table{min-width:760px}.luki-panel .table-wrap{overflow-x:auto}}
 .ref-classic-table thead th{background:#eaf2f6;color:#244b61;font-weight:750;position:sticky;top:0;z-index:3}
 .ref-classic-table thead tr:nth-child(2) th{top:32px}
 .ref-classic-table thead th:first-child{left:0;z-index:5}
@@ -201,7 +201,7 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <p class="no-js small">Для вибору матеріалу й розрахунку проміжних значень увімкніть JavaScript. Нижче наведено всі таблиці.</p>
 </section>
 </section><section class="source-tab-panel" id="ref-tab-lukinykh" role="tabpanel" hidden>
-<section class="panel source-panel">
+<section class="panel source-panel luki-panel">
 <div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1974</div><h2>Розрахунок за формулою Павловського</h2><p class="small">Круглі самопливні труби, прямокутні канали та повнопрофільні дюкери. Перелік діаметрів/ширин відповідає табличним типорозмірам джерела; табличний вигляд відтворює класичну структуру, значення обчислюються за формулами.</p></div><a class="download-link" href="downloads/lukinykh-pavlovsky-derived.csv" download>Завантажити CSV ↗</a></div>
 <div class="source-form-grid">
 <div class="field"><label for="luki-kind">Тип перерізу</label><select id="luki-kind"><option value="circle">Кругла самопливна труба</option><option value="rect">Прямокутний канал / лоток</option><option value="dyker">Дюкер, повне заповнення</option></select></div>
@@ -254,6 +254,7 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <p class="small">Класична пара характеристик для вибраного dₚ: швидкість v та гідравлічний ухил 1000i. Ряд Q сформований за швидкісними інтервалами джерела; проміжні значення в основному розрахунку інтерполюються.</p>
 <div class="table-wrap"><table class="ref-data-table ref-classic-table"><thead id="shev-table-head"><tr><th rowspan="2">Q, л/с</th><th colspan="2">dₚ — вибраний діаметр</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr></thead><tbody id="shev-table-body"><tr><td colspan="3">Натисніть «Розрахувати».</td></tr></tbody></table></div>
 <div class="source-note"><b>Джерело методики:</b> Шевелев Ф. А. «Таблицы для гидравлического расчета стальных, чугунных, асбестоцементных, пластмассовых и стеклянных водопроводных труб», 5-те доп. вид., 1973, розділ I, формули (2)–(28), таблиці 1–9. Стандартні таблиці для сталевих і чавунних труб відповідають неновому стану; для нових труб вибір «нова» використовує окрему формулу й може давати інші значення. Діаметри в списку — розрахункові внутрішні dₚ, не DN і не зовнішні OD. Історична довідкова методика, не чинна нормативна вимога.</div>
+<div class="source-note"><b>В’язкість води:</b> для вибраної температури 0–30 °C із кроком 5 °C ν підставляється автоматично за таблицею властивостей дистильованої води IEC 63461:2024, табл. B.3 (абсолютний тиск 10⁵ Па). За іншої температури, складу або тиску виберіть «Ввести ν вручну» та задайте розрахункове значення.</div>
 </section></section><section class="source-tab-panel" id="ref-tab-dobromyslov" role="tabpanel" hidden>
 <section class="panel source-panel">
 <div class="source-heading"><div><div class="eyebrow">Методика напірних полімерних труб · 2004</div><h2>Напірні полімерні трубопроводи</h2><p class="small">Розрахунок за Дарсі—Вейсбахом із залежністю для λ за СП 40-102-2000, формули (2)–(6). Для проміжних витрат доступна інтерполяція між сусідніми швидкісними рядами.</p></div><a class="download-link" href="downloads/dobromyslov-polymer-derived.csv" download>Завантажити CSV ↗</a></div>
