@@ -241,6 +241,27 @@ main.wrap{padding-top:9px}.layout{gap:11px}
   html { scroll-behavior: auto; }
 }
 
+
+/* Keep the working cards compact; the workspace itself remains a full-screen step. */
+@media (min-width: 1101px) {
+  .layout {
+    min-height: 100vh;
+    align-items: start !important;
+  }
+  .layout > section,
+  .layout > .input-panel,
+  .layout > .result-panel {
+    align-self: start !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .input-panel > .actions {
+    margin-top: 8px !important;
+    align-self: stretch !important;
+  }
+}
 </style>
 </head>
 <body>
