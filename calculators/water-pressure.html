@@ -165,7 +165,7 @@ let lastResult=null, historyMemory=[];
 const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("uk-UA",{minimumFractionDigits:0,maximumFractionDigits:d}):"—";
 const n=id=>Number($(id).value);
 function getSelectedDn(){return DN_MAP.find(x=>x.dn===Number($("pipeSize").value))||null;}
-function steelOdFor(d){const s=$("steelSeries")?.value||"electric";return d?.[s]??null;}
+function steelOdFor(d){const s=$("steelSeries")?.value||"electric",key=s==="din"?"en":s;return d?.[key]??null;}
 function selectedSteelSource(){const d=getSelectedDn(),od=steelOdFor(d),series=$("steelSeries").value;if(!d)return STEEL_STANDARD_META.dstu8943;if(series==="din")return {label:"Довідковий ряд DIN / EN",hint:"Зовнішній діаметр взято з наданої таблиці відповідності. Товщину стінки потрібно підтвердити за застосовним стандартом або документацією на трубу."};if(series==="waterGas")return {label:"Довідковий ряд водогазопровідних труб",hint:"Зовнішній діаметр взято з наданої таблиці відповідності. Товщину стінки потрібно підтвердити за застосовним стандартом або документацією на трубу."};if(od>530)return STEEL_STANDARD_META.dstu9218;if(STEEL_D8943.some(x=>Math.abs(x.od_mm-od)<0.01))return STEEL_STANDARD_META.dstu8943;return {label:"Довідковий електрозварний ряд DN–OD",hint:"Зовнішній діаметр взято з наданої таблиці відповідності. Для цього OD точний типорозмір не знайдено в таблиці 1 ДСТУ 8943:2019; товщину введіть за відповідним стандартом або документацією на трубу."};}
 function populateSizes(){
  const material=$("material").value,sel=$("pipeSize");sel.innerHTML="";const sdr=$("peSdr").value||"11";
