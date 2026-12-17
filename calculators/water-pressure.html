@@ -40,8 +40,8 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 #segmentField,#segmentUseField{grid-column:span 2}
 #pipeSizeField{grid-column:span 1}
 #geometryField{grid-column:span 4}
-#waterPropsDetails,#localLossesDetails,#methodDetails{grid-column:span 2}
-#waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 4}
+#waterPropsDetails,#localLossesDetails{grid-column:span 2}
+#waterPropsDetails[open],#localLossesDetails[open]{grid-column:span 4}
 #idModeField:has(+ #manualIdField[hidden]){grid-column:span 1}
 #waterPropsDetails{align-self:end}
 .advanced-settings{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:6px 10px}
@@ -53,8 +53,8 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 .field-hint{margin:2px 0 0;padding:0;border:0;min-width:0}
 .field-hint summary{font-size:10.5px;line-height:1.25;color:#61798a;cursor:pointer}
 .field-hint[open] summary{margin-bottom:3px}.field-hint .hint{font-size:10.5px;line-height:1.3}
-#methodDetails{border:1px solid var(--line);border-radius:9px;background:#fbfdfe;padding:6px 10px;margin:0}
-#methodDetails summary{font-size:12px;color:var(--blue)}
+
+
 .mutedbox{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:7px 10px;font-size:12px}
 .mutedbox .chips{margin:0;flex:1 1 auto}.mutedbox .field-hint{flex:0 0 100%;margin:0}
 .input-panel .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:6px;position:sticky;bottom:0;z-index:5;background:#fff;padding:8px 0;box-shadow:0 -8px 8px -8px #16364b33}
@@ -63,14 +63,14 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.result-panel{position:static;max-height:none;overflow:visible}}
 @media(max-width:760px){
  .input-panel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
- #segmentField,#segmentUseField,#geometryField,#waterPropsDetails,#localLossesDetails,#methodDetails{grid-column:span 2}
+ #segmentField,#segmentUseField,#geometryField,#waterPropsDetails,#localLossesDetails{grid-column:span 2}
  #pipeSizeField,#idModeField:has(+ #manualIdField[hidden]){grid-column:span 1}
- #waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 2}
+ #waterPropsDetails[open],#localLossesDetails[open]{grid-column:span 4}
  .input-panel .actions{grid-template-columns:1fr;position:static;box-shadow:none;padding:0;margin-top:12px}}
 @media(max-width:480px){
  .wrap,main.wrap{padding-left:12px;padding-right:12px}
  .input-panel .fields,.advanced-grid{grid-template-columns:1fr}
- .input-panel .fields>.field,.input-panel .fields>details,#segmentField,#segmentUseField,body:not(.steel-mode) #pipeSizeField,#geometryField,#waterPropsDetails,#localLossesDetails,#methodDetails,#idModeField:has(+ #manualIdField[hidden]),#waterPropsDetails[open],#localLossesDetails[open],#methodDetails[open]{grid-column:span 1}
+ .input-panel .fields>.field,.input-panel .fields>details,#segmentField,#segmentUseField,body:not(.steel-mode) #pipeSizeField,#geometryField,#waterPropsDetails,#localLossesDetails,#idModeField:has(+ #manualIdField[hidden]),#waterPropsDetails[open],#localLossesDetails[open]{grid-column:span 1}
  .advanced-grid .field.full{grid-column:1/-1}}
 
 /* Контекстні підказки біля назв полів */
@@ -113,9 +113,9 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 <div class="field" id="zetaField" hidden><label for="zeta">Сума коефіцієнтів місцевого опору Σζ</label><input id="zeta" type="number" min="0" step="any" value="0"></div>
 <div class="field"><label for="availableHead">Доступний перепад напору для ділянки, м (необов’язково)</label><input id="availableHead" type="number" step="any" placeholder="Наприклад, 35,0"><div class="hint">Залишок = заданий перепад мінус втрати на тертя та місцеві опори. Геодезичну різницю відміток враховуйте у вихідному перепаді.</div></div>
 </div></details>
-<details class="field-hint field full" id="methodDetails"><summary>Метод розрахунку</summary><div class="hint">Основний гідравлічний розрахунок виконується за ДБН В.2.5-74:2013, додаток К, формули К.1–К.2. Витрата може вводитися у л/с або м³/год; перерахунок виконується автоматично.</div></details></div>
+</div>
 <div class="actions"><button class="primary" id="calculate">Розрахувати</button><button class="secondary" id="addRecord" disabled>Додати ділянку до відомості</button><button class="secondary" id="reset">Скинути поля</button></div>
-<div class="notice workspace-note">Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. DN автоматично зіставляється із зовнішнім діаметром за вибраним матеріалом: для PE — за колонкою «Пластикова ПЕ», для сталі — за обраним рядом DIN/EN, водогазопровідним або електрозварним. Для PE товщина стінки береться з аркуша «ПЕ труби». Для сталі товщину задають за підтвердженим сортаментом або документацією на трубу. Фактичний ID за документацією має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару.</div>
+<div class="notice workspace-note">Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. DN автоматично зіставляється із зовнішнім діаметром за вибраним матеріалом: для PE — за колонкою «Пластикова ПЕ», для сталі — за обраним рядом DIN/EN, водогазопровідним або електрозварним. Для PE товщина стінки береться з аркуша «ПЕ труби». Для сталі товщину задають за підтвердженим сортаментом або документацією на трубу. Фактичний ID за документацією має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару. Метод гідравлічного розрахунку: ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2; місцеві опори враховуються за К.4. Витрата автоматично перераховується з л/с або м³/год у потрібні для обчислень одиниці.</div>
 
 </section>
 <section class="panel result-panel"><h2>Результати розрахунку</h2><div id="resultIntro" class="status info">Введіть вихідні дані й натисніть «Розрахувати».</div><div id="velocityCheck"></div><div id="metrics" class="result-grid"></div><details class="warning-details" id="warningDetails" hidden><summary id="warningSummary">Додаткові застереження</summary><div id="warnings"></div></details>
