@@ -79,11 +79,11 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 <div class="field">
 <label for="materialPreset">Матеріал труби / джерело характеристик</label>
 <select id="materialPreset">
-<option value="custom" selected>ПЕ 100 або інший ПЕ — дані з паспорта виробника</option>
-<option value="pe10">ПЕ 10 — довідкові значення таблиці А.2</option>
+<option value="pe100" selected>ПЕ 100 — довідкові значення таблиці А.2*</option>
 <option value="pe80">ПЕ 80 — довідкові значення таблиці А.2</option>
+<option value="custom">Інший матеріал / власні паспортні дані</option>
 </select>
-<div class="hint">У таблиці А.2 стандарту наведено довідкові значення для ПЕ 10 та ПЕ 80. Для ПЕ 100 універсальні значення цією таблицею не наведені.</div>
+<div class="hint">* У таблиці А.2 надруковано «ПЕ 10», тоді як у п. 1 стандарту серед матеріалів зазначено ПЕ 100. У калькуляторі позначення виправлено редакційно; числові значення взято з відповідної колонки таблиці А.2.</div>
 </div>
 <div class="field">
 <label for="diameter">Зовнішній діаметр труби D, мм</label>
@@ -91,22 +91,22 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 </div>
 <div class="field">
 <label for="elasticity">Короткочасний модуль пружності E₀, МПа</label>
-<input id="elasticity" type="number" min="0.1" step="any" placeholder="Введіть значення з паспорта">
-<div class="hint">Для таблиці А.2 E₀ — короткочасний модуль (3 хв).</div>
+<input id="elasticity" type="number" min="0.1" step="any" value="900" inputmode="decimal">
+<div class="hint">За таблицею А.2: ПЕ 100 — 900 МПа; ПЕ 80 — 800 МПа. E₀ — короткочасний модуль (3 хв). Поле можна змінювати.</div>
 </div>
 <div class="field">
 <label for="strength">Розрахункова міцність σ (границя текучості при розтягу), МПа</label>
-<input id="strength" type="number" min="0.1" step="any" placeholder="Введіть значення з паспорта">
-<div class="hint">Не підмінюйте σ значенням MRS — це інша характеристика матеріалу.</div>
+<input id="strength" type="number" min="0.1" step="any" value="20" inputmode="decimal">
+<div class="hint">Таблиця А.2: ПЕ 100 — 20–25 МПа; ПЕ 80 — 15–18 МПа. За замовчуванням обрано нижню межу діапазону. Не підмінюйте σ значенням MRS — це інша характеристика матеріалу.</div>
 </div>
 <div class="field">
 <label for="actualRadius">Фактичний / запланований радіус вигину R, мм (необов’язково)</label>
 <input id="actualRadius" type="number" min="0.1" step="any" placeholder="Наприклад, 3000">
 <div class="hint">Залиште поле порожнім, щоб лише визначити мінімальний радіус.</div>
 </div>
-<div id="presetNote" class="material-note">Для ПЕ 100 або іншого матеріалу введіть E₀ та σ за технічною документацією виробника. Значення MRS не є заміною σ.</div>
+<div id="presetNote" class="material-note">ПЕ 100: E₀ = 900 МПа; σ = 20–25 МПа. Для початкового розрахунку прийнято нижню межу σ = 20 МПа. Усі поля залишаються редагованими.</div>
 <div class="actions">
-<button class="primary" id="calculate" type="button">Розрахувати</button>
+<button class="primary" id="calculate" type="button">Перерахувати</button>
 <button class="secondary" id="reset" type="button">Скинути поля</button>
 <button class="secondary" type="button" onclick="window.print()">Друк / PDF</button>
 </div>
@@ -114,7 +114,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 </section>
 <section class="panel">
 <h2>Результати розрахунку</h2>
-<div id="resultIntro" class="status">Введіть характеристики матеріалу та натисніть «Розрахувати».</div>
+<div id="resultIntro" class="status ok">Початковий розрахунок за довідковими значеннями ПЕ 100. Результат оновлюється автоматично під час зміни вихідних даних.</div>
 <div id="result"></div>
 <details open>
 <summary>Методика та формула</summary>
@@ -155,8 +155,8 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 (() => {
  const $ = id => document.getElementById(id);
  const presets = {
-  pe10:{E0:900,sigma:20,label:"ПЕ 10",note:"За таблицею А.2: E₀ = 900 МПа; границя текучості 20–25 МПа. Для розрахункового прикладу прийнято нижню межу σ = 20 МПа."},
-  pe80:{E0:800,sigma:15,label:"ПЕ 80",note:"За таблицею А.2: E₀ = 800 МПа; границя текучості 15–18 МПа. Для розрахункового прикладу прийнято нижню межу σ = 15 МПа."}
+  pe100:{E0:900,sigma:20,label:"ПЕ 100",range:"20–25",note:"Таблиця А.2: E₀ = 900 МПа; границя текучості 20–25 МПа. Початкове значення σ = 20 МПа — нижня межа довідкового діапазону. Позначення «ПЕ 10» у таблиці А.2 відкориговано на «ПЕ 100» відповідно до переліку матеріалів у п. 1."},
+  pe80:{E0:800,sigma:15,label:"ПЕ 80",range:"15–18",note:"Таблиця А.2: E₀ = 800 МПа; границя текучості 15–18 МПа. Початкове значення σ = 15 МПа — нижня межа довідкового діапазону."}
  };
  function num(id){const v=$(id).value.trim();return v===""?NaN:Number(v);}
  function fmt(v,digits=2){return new Intl.NumberFormat("uk-UA",{maximumFractionDigits:digits}).format(v);}
@@ -173,13 +173,13 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
   if(p){
    $("elasticity").value=p.E0;
    $("strength").value=p.sigma;
-   $("presetNote").textContent=p.note+" Значення можна відредагувати вручну.";
+   $("presetNote").textContent=p.note+" Значення E₀ та σ можна відредагувати вручну; при зміні результат перераховується автоматично.";
   }else{
    $("elasticity").value="";
    $("strength").value="";
-   $("presetNote").textContent="Для ПЕ 100 або іншого матеріалу введіть E₀ та σ за технічною документацією виробника. Значення MRS не є заміною σ.";
+   $("presetNote").textContent="Введіть E₀ та σ за технічною документацією конкретної труби. Для ПЕ 100 та інших матеріалів не переносіть значення MRS у поле σ без підтвердження виробника.";
   }
-  clearResult();
+  calculate();
  }
  function calculate(){
   const D=num("diameter"),E0=num("elasticity"),sigma=num("strength"),RactualRaw=$("actualRadius").value.trim(),Ractual=RactualRaw===""?NaN:Number(RactualRaw);
@@ -222,18 +222,20 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
    '</table>'+
    '<div class="notice">'+(presetUnchanged?presets[material].note:(isPreset?"Вибрано довідковий шаблон "+presets[material].label+", але E₀ та/або σ змінені вручну. У розрахунку використані саме введені значення.":"Використано вручну введені характеристики матеріалу."))+
    ' Результат перевіряє лише геометричний критерій формули (26); додаткові обмеження виробника мають пріоритет, якщо вони суворіші.</div>';
-  setStatus("Розрахунок виконано. Перевірте застосовність вихідних характеристик до конкретної труби.","ok");
+  setStatus("Мінімальний радіус визначено за поточними значеннями. Результат автоматично оновлюється при редагуванні полів.","ok");
  }
  $("materialPreset").addEventListener("change",applyPreset);
  $("calculate").addEventListener("click",calculate);
+ ["diameter","elasticity","strength","actualRadius"].forEach(id=>{
+  $(id).addEventListener("input",calculate);
+ });
  $("reset").addEventListener("click",()=>{
-  $("materialPreset").value="custom";
+  $("materialPreset").value="pe100";
   $("diameter").value="110";
-  $("elasticity").value="";
-  $("strength").value="";
   $("actualRadius").value="";
   applyPreset();
  });
+ calculate();
 })();
 </script>
 </body>
