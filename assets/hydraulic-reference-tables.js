@@ -28,10 +28,17 @@ function renderLukiTable(k,size,n,fill,grid,selectedSlope){
  }
  const rect=k==="rect",max=rect?2:1;
  $("luki-table-title").textContent=rect?"Таблиця для прямокутного каналу":"Таблиця для круглої самопливної труби";
- $("luki-table-note").textContent="Рядки — відносне наповнення "+(rect?"h/b":"h/D")+" з кроком 0,05; групи стовпців — табличні ухили. У кожній групі: Q, л/с та v, м/с. Табличний формат відтворює структуру довідника, а значення обчислено за формулою Павловського.";
- head.innerHTML="<tr><th rowspan=\"2\">"+(rect?"Наповнення h/b":"Наповнення h/D")+"</th>"+LUKI_SLOPES.map(x=>"<th class=\"group-head\" colspan=\"2\">i = "+fmt(x,2)+"‰</th>").join("")+"</tr><tr>"+LUKI_SLOPES.map(()=>"<th>Q, л/с</th><th>v, м/с</th>").join("")+"</tr>";
+ $("luki-table-note").textContent="Компактна таблична форма: рядки — відносне наповнення "+(rect?"h/b":"h/D")+", стовпці — ухили. У клітинці окремими рядками наведені Q (л/с) та v (м/с). Значення обчислені за формулою Павловського.";
+ head.innerHTML="<tr><th rowspan=\"2\">"+(rect?"h/b":"h/D")+"</th>"+LUKI_SLOPES.map(x=>"<th class=\"group-head\">i = "+fmt(x,2)+"‰</th>").join("")+"</tr><tr>"+LUKI_SLOPES.map(()=>"<th>Q / v</th>").join("")+"</tr>";
  const selected=Math.round(fill/0.05)*0.05,rows=[];
- for(let j=1;j<=Math.round(max/0.05);j++){const h=Number((j*0.05).toFixed(2)),g=lukiGeo(k,size,h,n),cells=[];for(const slope of LUKI_SLOPES){const x=lukiFlow(g,slope/1000);cells.push("<td>"+fmt(x.Q,x.Q<100?2:1)+"</td><td>"+fmt(x.v,3)+"</td>");}rows.push("<tr"+(Math.abs(h-selected)<1e-8?' class=\"selected\"':"")+"><th scope=\"row\">"+fmt(h,2)+"</th>"+cells.join("")+"</tr>");}
+ for(let j=1;j<=Math.round(max/0.05);j++){
+  const h=Number((j*0.05).toFixed(2)),g=lukiGeo(k,size,h,n),cells=[];
+  for(const slope of LUKI_SLOPES){
+   const x=lukiFlow(g,slope/1000);
+   cells.push("<td><div class=\"qv-pair\"><span><b>Q</b> "+fmt(x.Q,x.Q<100?2:1)+"</span><span><b>v</b> "+fmt(x.v,3)+"</span></div></td>");
+  }
+  rows.push("<tr"+(Math.abs(h-selected)<1e-8?' class=\"selected\"':"")+"><th scope=\"row\">"+fmt(h,2)+"</th>"+cells.join("")+"</tr>");
+ }
  body.innerHTML=rows.join("");
 }
 function lukiGeo(kind,size,fill,n){const s=size/1000;let A,P;if(kind==="rect"){A=s*s*fill;P=s+2*s*fill;}else{const p=Math.acos(1-2*(kind==="dyker"?1:fill));A=s*s/8*(2*p-Math.sin(2*p));P=s*p;}const R=A/P,y=2.5*Math.sqrt(n)-0.13-0.75*Math.sqrt(R)*(Math.sqrt(n)-0.1),C=Math.pow(R,y)/n;return{A,P,R,y,C};}
@@ -51,7 +58,25 @@ function lukiRun(){const k=$("luki-kind").value,size=val("luki-size"),fill=k==="
  renderLukiTable(k,size,n,fill,grid,r.i);
 }
 function lukiModeUI(){const m=$("luki-mode").value;$("luki-slope-field").hidden=m!=="slope";$("luki-q-field").hidden=m!=="flow";}
-function lukiKindUI(){const k=$("luki-kind").value;lukiPreset();$("luki-size-label").textContent=k==="rect"?"Ширина каналу b, мм":"Внутрішній діаметр D, мм";$("luki-fill-field").hidden=k==="dyker";$("luki-length-field").hidden=k!=="dyker";$("luki-zeta-field").hidden=k!=="dyker";if(k==="dyker"){$("luki-fill").value=1;$("luki-n").value=0.013;$("luki-n").disabled=true;}else{$("luki-n").disabled=false;if($("luki-n").value==="0.013")$("luki-n").value=0.014;}if(k==="rect"){$("luki-fill-label").textContent="Наповнення h/b";$("luki-fill").max=2;}else{$("luki-fill-label").textContent="Наповнення h/D";$("luki-fill").max=1;}if(k!=="dyker"&&Number($("luki-fill").value)>(k==="rect"?2:1))$("luki-fill").value=0.55;}
+function lukiKindUI(){
+ const k=$("luki-kind").value;lukiPreset();
+ $("luki-size-label").textContent=k==="rect"?"Ширина каналу b, мм":"Внутрішній діаметр D, мм";
+ $("luki-fill-field").hidden=k==="dyker";$("luki-length-field").hidden=k!=="dyker";$("luki-zeta-field").hidden=k!=="dyker";
+ if(k==="dyker"){
+  $("luki-fill").value=1;$("luki-n").value="0.013";$("luki-n").disabled=true;
+  $("luki-n-hint").textContent="n = 0,013 — напірний дюкер зі сталевих / чавунних труб.";
+ }else if(k==="rect"){
+  $("luki-n").value="0.014";$("luki-n").disabled=true;
+  $("luki-n-hint").textContent="Для самопливного каналу приймається n = 0,014.";
+ }else{
+  $("luki-n").disabled=false;
+  if(!["0.013","0.014"].includes($("luki-n").value))$("luki-n").value="0.014";
+  $("luki-n-hint").textContent="Оберіть n = 0,014 для самопливної мережі або n = 0,013 для напірного сталевого / чавунного трубопроводу.";
+ }
+ if(k==="rect"){$("luki-fill-label").textContent="Наповнення h/b";$("luki-fill").max=2;}
+ else{$("luki-fill-label").textContent="Наповнення h/D";$("luki-fill").max=1;}
+ if(k!=="dyker"&&Number($("luki-fill").value)>(k==="rect"?2:1))$("luki-fill").value=0.55;
+}
 $("luki-calc").addEventListener("click",lukiRun);$("luki-mode").addEventListener("change",lukiModeUI);$("luki-kind").addEventListener("change",function(){lukiKindUI();lukiRun();});
 $("luki-reset").addEventListener("click",function(){$("luki-kind").value="circle";$("luki-size").value=250;$("luki-fill").value=.55;$("luki-n").value=.014;$("luki-mode").value="slope";$("luki-slope").value=4;$("luki-q").value=20.7;$("luki-length").value=100;$("luki-zeta").value=0;lukiKindUI();lukiModeUI();lukiRun();});
 lukiKindUI();lukiModeUI();lukiRun();
