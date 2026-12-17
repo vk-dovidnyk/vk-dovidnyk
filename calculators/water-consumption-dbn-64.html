@@ -153,7 +153,7 @@ async function loadWcdbn64(){
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     wcdbn64=await new Response(stream).json();
     status.className='info';
-    status.textContent='Табличні дані А.5–А.9 завантажено. Джерело: книга Raschet_po_DBN_2.17.xlsm; розмір розпакованого набору — 45 282 байти.';
+    status.textContent='Табличні дані завантажено, але в поточному наборі А.6–А.9 відсутня остання колонка холодної води, м³/год. Цей показник не виводиться до виправлення набору даних.';
     renderMaxFlows();
   }catch(err){
     status.className='notice';
@@ -186,12 +186,15 @@ function a6a9Lookup(q,u){
   const qKey=String(q<150?150:Math.round(q)),values=wcdbn64.a6a9.tables[qKey];
   if(!values)return null;
   const bu=bracket(wcdbn64.a6a9.u,u);if(!bu)return null;
-  return values[0].map((_,j)=>{
+  // У поточному payload помилково включено U як першу колонку,
+  // тому доступні лише п'ять із шести показників таблиць А.6–А.9.
+  // Не трактуємо U як витрату та не вигадуємо відсутню холодну м³/год.
+  return [1,2,3,4,5].map(j=>{
     const a=values[bu[0]][j],b=values[bu[1]][j];
     if(a===null||b===null||a===undefined||b===undefined)return null;
     const v=bu[0]===bu[1]?a:lerp(wcdbn64.a6a9.u[bu[0]],wcdbn64.a6a9.u[bu[1]],a,b,u);
     return Number.isFinite(v)?roundVba(v):null;
-  });
+  }).concat([null]);
 }
 const kminNodes=[1,1.2,1.4,1.6,1.8,2,2.25,2.5,2.75,3];
 const kminValues=[1,.74,.54,.40,.29,.21,.14,.10,.07,.04];
