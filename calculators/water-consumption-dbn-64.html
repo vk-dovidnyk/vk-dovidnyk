@@ -256,7 +256,7 @@ function peakForItem(it){
   return {method,total:get('tot',it.nTot,'total_ls','total_m3h'),hot:get('hot',it.nHot,'total_ls','total_m3h'),cold:get('cold',it.nCold,'cold_ls','cold_m3h'),av};
 }
 function minHour(peak,stream){
-  const average=peak.av[stream].qHour,max=peak[stream].h;
+  const average=peak.av[stream==='total'?'tot':stream].qHour,max=peak[stream].h;
   if(!(average>0)||!(max>0)||!Number.isFinite(max))return null;
   const kmax=max/average,kmin=kminFor(kmax);
   return kmin===null?null:average*kmin;
