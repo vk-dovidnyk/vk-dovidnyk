@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12334b"><link rel="icon" type="image/svg+xml" href="../assets/brand-mark.svg">
-<title>Гідравлічні характеристики каналізаційних труб: ПВХ, ПП, ПЕ, залізобетон — ВК / ЗВК Довідник</title>
+<title>Гідравлічні таблиці труб і каналів — ВК / ЗВК Довідник</title>
 <meta name="description" content="Таблиці каналізаційних труб ПВХ, ПП і ПЕ класів SN4 та SN8 і залізобетонних труб: внутрішній діаметр, площа, пропускна здатність і швидкість. Розрахунок для будь-якого ухилу та наповнення.">
 <link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/reference/pipe-tables.html">
 <style>
@@ -102,6 +102,16 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 @media(max-width:950px){.source-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.source-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.ref-tab{flex:1 1 calc(50% - 6px);text-align:center;padding:9px 7px;font-size:12px}.source-form-grid{grid-template-columns:1fr}.source-results{grid-template-columns:repeat(2,minmax(0,1fr))}.source-heading{display:block}.download-link{margin-top:10px}}
 
+
+.ref-tabbar{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+@media(max-width:600px){
+ .ref-tabbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:hidden}
+ .ref-tab{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:9px 6px;font:inherit;font-size:12px;font-weight:700}
+ .source-panel{min-width:0;max-width:100%}
+ .source-form-grid,.source-results{min-width:0;max-width:100%}
+ .source-panel .table-wrap{max-width:100%;min-width:0;overflow-x:auto}
+ .ref-data-table{min-width:600px}
+}
 </style>
 </head>
 <body>
@@ -205,7 +215,7 @@ main{padding-top:14px}#calc-panel{scroll-margin-top:10px}
 <section class="panel source-panel">
 <div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1973</div><h2>Напірні водопровідні труби</h2><p class="small">Окремі формули Шевельова для сталі, чавуну, азбестоцементу, пластмас і скла. Розрахунковий внутрішній діаметр задається за сортаментом або паспортом.</p></div><a class="download-link" href="downloads/shevelev-water-derived.csv" download>Завантажити CSV ↗</a></div>
 <div class="source-form-grid">
-<div class="field"><label for="shev-kind">Матеріал і стан труби</label><select id="shev-kind"><option value="steel-new">Сталь — нова</option><option value="steel-old">Сталь — ненова / зношена</option><option value="cast-new">Чавун — новий, без покриття</option><option value="cast-old">Чавун — неновий</option><option value="asbestos">Азбестоцемент</option><option value="plastic">Пластмаса (поліетилен / вініпласт)</option><option value="glass">Скляна труба</option></select></div>
+<div class="field"><label for="shev-kind">Матеріал і стан труби</label><select id="shev-kind"><option value="steel-new">Сталь — нова</option><option value="steel-old">Сталь — ненова / зношена</option><option value="cast-la">Чавун — клас LA, новий</option><option value="cast-old-la">Чавун — клас LA, неновий</option><option value="cast-a">Чавун — клас A, новий</option><option value="cast-old-a">Чавун — клас A, неновий</option><option value="asbestos">Азбестоцемент</option><option value="plastic">Пластмаса (поліетилен / вініпласт)</option><option value="glass">Скляна труба</option></select></div>
 <div class="field"><label for="shev-d">Розрахунковий внутрішній діаметр dₚ, мм</label><input id="shev-d" type="number" min="5" max="1600" step="0.1" value="104"></div>
 <div class="field"><label for="shev-q">Витрата Q, л/с</label><input id="shev-q" type="number" min="0.0001" step="any" value="10"></div>
 <div class="field"><label for="shev-nu">Кінематична в’язкість ν, м²/с</label><input id="shev-nu" type="number" min="0.0000001" step="any" value="0.0000013"></div>
