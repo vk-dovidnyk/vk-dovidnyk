@@ -144,16 +144,26 @@ let wcdbn64=null;
 async function loadWcdbn64(){
   const status=$('dbnDataStatus');
   try{
-    const response=await fetch('../data/wcdbn64-a5a9.gz.b64');
-    if(!response.ok)throw new Error('Не вдалося завантажити файл таблиць: HTTP '+response.status);
-    const encoded=(await response.text()).trim();
+    // Payload розбитий на частини, щоб надійно зберігати його в GitHub.
+    const requests=Array.from({length:22},(_,i)=>{
+      const name='part'+String(i).padStart(2,'0')+'.b64';
+      return fetch('../data/wcdbn64-parts/'+name).then(r=>{
+        if(!r.ok)throw new Error('Не завантажено '+name+': HTTP '+r.status);
+        return r.text();
+      });
+    });
+    const encoded=(await Promise.all(requests)).join('').trim();
+    if(encoded.length!==21540)throw new Error('Пошкоджений набір таблиць: довжина Base64 '+encoded.length+' замість 21540.');
     const binary=atob(encoded),bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     if(typeof DecompressionStream==='undefined')throw new Error('Браузер не підтримує розпакування gzip. Оновіть браузер.');
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     wcdbn64=await new Response(stream).json();
+    const tableKeys=['150','170','210','230','235','250','260','285'];
+    if(!wcdbn64.a6a9||wcdbn64.a6a9.u.length!==91||!tableKeys.every(k=>wcdbn64.a6a9.tables[k]?.length===91&&wcdbn64.a6a9.tables[k].every(row=>row.length===6)))
+      throw new Error('Структура таблиць А.6–А.9 не пройшла перевірку: очікується 91 вузол U та шість показників у кожному рядку.');
     status.className='info';
-    status.textContent='Табличні дані завантажено, але в поточному наборі А.6–А.9 відсутня остання колонка холодної води, м³/год. Цей показник не виводиться до виправлення набору даних.';
+    status.textContent='Табличні дані А.5–А.9 завантажено та перевірено: А.5 і вісім блоків А.6–А.9, шість показників витрат у кожному рядку.';
     renderMaxFlows();
   }catch(err){
     status.className='notice';
@@ -186,15 +196,14 @@ function a6a9Lookup(q,u){
   const qKey=String(q<150?150:Math.round(q)),values=wcdbn64.a6a9.tables[qKey];
   if(!values)return null;
   const bu=bracket(wcdbn64.a6a9.u,u);if(!bu)return null;
-  // У поточному payload помилково включено U як першу колонку,
-  // тому доступні лише п'ять із шести показників таблиць А.6–А.9.
-  // Не трактуємо U як витрату та не вигадуємо відсутню холодну м³/год.
-  return [1,2,3,4,5].map(j=>{
+  // Кожен рядок містить рівно шість показників: total/hot/cold
+  // у л/с та м³/год. Вузол U зберігається окремо в a6a9.u.
+  return [0,1,2,3,4,5].map(j=>{
     const a=values[bu[0]][j],b=values[bu[1]][j];
     if(a===null||b===null||a===undefined||b===undefined)return null;
     const v=bu[0]===bu[1]?a:lerp(wcdbn64.a6a9.u[bu[0]],wcdbn64.a6a9.u[bu[1]],a,b,u);
     return Number.isFinite(v)?roundVba(v):null;
-  }).concat([null]);
+  });
 }
 const kminNodes=[1,1.2,1.4,1.6,1.8,2,2.25,2.5,2.75,3];
 const kminValues=[1,.74,.54,.40,.29,.21,.14,.10,.07,.04];
