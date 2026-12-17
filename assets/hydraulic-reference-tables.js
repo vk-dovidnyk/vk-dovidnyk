@@ -123,7 +123,22 @@ $("shev-reset").addEventListener("click",function(){$("shev-kind").value="steel-
 updateShevNuUI();shevPreset();shevRun();
 
 /* DOBROMYSLOV / COLEBROOK-WHITE */
-const DP={C:[[16,2],[20,2.2],[25,2.7],[32,3.5],[40,4.3],[50,5.4],[63,6.8],[110,11.8],[125,13.4]],T:[[12,2],[16,2.7],[20,3.4],[25,4.2],[32,5.4],[40,6.7]]};
+const DP={
+ C:[[16,2],[20,2.2],[25,2.7],[32,3.5],[40,4.3],[50,5.4],[63,6.8],[110,11.8],[125,13.4]],
+ T:[[12,2],[16,2.7],[20,3.4],[25,4.2],[32,5.4],[40,6.7]],
+ PPR10:[[20,2.2],[25,2.3],[32,2.9],[40,3.7],[50,4.6],[63,5.8],[75,6.8],[90,8.2],[110,10.0],[125,11.4]],
+ PPR16:[[16,2.2],[20,2.8],[25,3.5],[32,4.4],[40,5.5],[50,6.9],[63,8.6],[75,10.3],[90,12.3],[110,15.1],[125,17.1]],
+ PPR20:[[16,2.7],[20,3.4],[25,4.2],[32,5.4],[40,6.7],[50,8.3],[63,10.5],[75,12.5],[90,15.0],[110,18.3],[125,20.8]],
+ REHAU:[[16,2.2],[20,2.8],[25,3.5],[32,4.4],[40,5.5]]
+};
+const DP_META={
+ C:{label:"ПВД (PE-LD), тип C",defaultIndex:5,note:"Тип C із поліетилену високого тиску (ПВД / PE-LD), табл. 1 Добромислова. Доступні типорозміри — за наявним набором таблиці."},
+ T:{label:"ПВД (PE-LD), тип T",defaultIndex:5,note:"Тип T із поліетилену високого тиску (ПВД / PE-LD), табл. 2 Добромислова. Доступні типорозміри — за наявним набором таблиці."},
+ PPR10:{label:"PP-R PN10 · S5 / SDR11",defaultIndex:2,note:"Wavin Ekoplastik PP-R PN10, S5 / SDR11. OD та товщини стінок за каталогом Wavin 2024."},
+ PPR16:{label:"PP-R PN16 · S3,2 / SDR7,4",defaultIndex:3,note:"Wavin Ekoplastik PP-R PN16, S3,2 / SDR7,4. OD та товщини стінок за каталогом Wavin 2024."},
+ PPR20:{label:"PP-R PN20 · S2,5 / SDR6",defaultIndex:3,note:"Wavin Ekoplastik PP-R PN20, S2,5 / SDR6. OD та товщини стінок за каталогом Wavin 2024."},
+ REHAU:{label:"REHAU RAUTITAN flex · PE-Xa",defaultIndex:1,note:"REHAU RAUTITAN flex — зшитий поліетилен PE-Xa. OD та товщини стінок за технічною інформацією REHAU (редакція 2023)."}
+};
 function dobroLambda(Re,d,ke){
  if(Re<2300)return 64/Re;
  const lgA=Math.log10(3.7*d/ke),lgRe=Math.log10(Re),reKv=500*d/ke,lgReKv=Math.log10(reKv);
@@ -133,7 +148,12 @@ function dobroLambda(Re,d,ke){
  return root*root;
 }
 function dobroAt(d,v,ke,nu){const A=Math.PI*d*d/4,q=A*v*1000,re=v*d/nu,lam=dobroLambda(re,d,ke),g=lam*v*v/(2*9.80665*d);return{v:v,q:q,re:re,lambda:lam,grad:g,unit:g*1000};}
-function dobroPreset(){const t=$("dobro-type").value;const arr=DP[t];$("dobro-pipe").innerHTML=arr.map((x,i)=>"<option value='"+i+"'>OD "+x[0]+" × e "+fmt(x[1],2)+" мм (ID "+fmt(x[0]-2*x[1],2)+" мм)</option>").join("");$("dobro-pipe").value=String(t==="C"?5:5);}
+function dobroPreset(){
+ const t=$("dobro-type").value,arr=DP[t],meta=DP_META[t];
+ $("dobro-pipe").innerHTML=arr.map((x,i)=>"<option value='"+i+"'>OD "+x[0]+" × e "+fmt(x[1],2)+" мм (ID "+fmt(x[0]-2*x[1],2)+" мм)</option>").join("");
+ $("dobro-pipe").value=String(meta.defaultIndex);
+ $("dobro-pipe-note").textContent=meta.note+" Внутрішній діаметр ID = OD − 2e.";
+}
 function dobroRun(){const t=$("dobro-type").value,row=DP[t][Number($("dobro-pipe").value)||0],d=(row[0]-2*row[1])/1000,q=val("dobro-q"),ke=val("dobro-ke")/1000,nu=val("dobro-nu"),L=val("dobro-length");if(!(d>0&&q>0&&ke>0&&nu>0&&L>=0)){status("dobro-status","Перевірте Q, kₑ, ν та L.","bad");return;}const speeds=[.2,.3,.4,.5,.75,1,1.2,1.5,2,2.5,3,4],grid=speeds.map(v=>dobroAt(d,v,ke,nu)).sort((a,b)=>a.q-b.q);let r,br;if($("dobro-interp").value==="linear"){r=interpolateRows(grid,q,"q",["v","re","lambda","grad","unit"]);if(!r){status("dobro-status","Q поза табличним рядом; екстраполяція не виконується. Оберіть прямий розрахунок або змініть витрату.","bad");return;}br=r.bracket;}else{const v=q/1000/(Math.PI*d*d/4);r=dobroAt(d,v,ke,nu);}put("dobro-out-d",d*1000,2);put("dobro-out-v",r.v,3);put("dobro-out-i",r.unit,3);put("dobro-out-lambda",r.lambda,5);put("dobro-out-re",r.re,0);put("dobro-out-h",r.grad*L,3);let m=$("dobro-interp").value==="linear"?"Лінійна інтерполяція між Q="+fmt(br[0],3)+" і "+fmt(br[1],3)+" л/с.":"Прямий розрахунок за залежністю СП 40-102-2000, формули (2)–(6).";
 if(r.re<2300)m+=" Re<2300: застосовано ламінарну залежність λ=64/Re як окреме інженерне доповнення.";
 else if(r.re<4000)m+=" Перехідна область Re=2300–4000: потрібна окрема інженерна перевірка.";
