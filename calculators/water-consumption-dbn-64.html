@@ -18,9 +18,10 @@
 <section class="panel" style="margin-top:14px">
 <h2>Максимальні секундні та годинні витрати — таблиці А.5–А.9</h2>
 <div class="info" id="dbnDataStatus">Завантаження табличних даних А.5–А.9…</div>
+<div class="notice">Не підсумовуємо максимальні витрати різних позицій автоматично: А.5–А.9 застосовують для водопроводу в цілому або окремої ділянки розрахункової схеми (п. 5.2).</div>
 <p class="small">Для житлових позицій А.1 застосовуються таблиці А.6–А.9 за середньодобовою нормою та кількістю U. Для інших позицій А.2 застосовується таблиця А.5 окремо за загальною, гарячою та холодною складовими й відповідною кількістю приладів N, Nh та Nc. Середні витрати для визначення питомої витрати беруться з попереднього розрахунку.</p>
 <div class="table-wrap"><table><thead><tr><th>Споживач</th><th>Таблиця</th><th>kmax / kmin (заг.; гар.; хол.)</th><th>Qmax заг., л/с</th><th>Qmax заг., м³/год</th><th>Qmax гар., л/с</th><th>Qmax гар., м³/год</th><th>Qmax хол., л/с</th><th>Qmax хол., м³/год</th><th>qmin заг., м³/год</th><th>qmin гар., м³/год</th><th>qmin хол., м³/год</th></tr></thead><tbody id="peakRows"><tr><td colspan="12">Очікування табличних даних…</td></tr></tbody></table></div>
-<h2 style="margin-top:16px">Підсумок максимальних витрат</h2>
+<h2 style="margin-top:16px">Підсумок максимальних витрат</h2><div class="notice">Загальну максимальну витрату мережі тут автоматично не підсумовуємо. Значення А.5–А.9 визначаються для водопроводу в цілому або конкретної ділянки розрахункової схеми (п. 5.2). Для коректного спільного розрахунку потрібно об’єднати споживачів/прилади відповідної ділянки та врахувати її фактичні U або N. Наведені вище результати — окремі позиційні розрахунки, а не готова витрата вводу чи магістралі.</div>
 <div class="metrics">
 <div class="metric"><small>Загальна Qmax, л/с</small><strong id="peakTotalLs">—</strong></div><div class="metric"><small>Загальна Qmax, м³/год</small><strong id="peakTotalM3h">—</strong></div>
 <div class="metric"><small>Гаряча Qmax, л/с</small><strong id="peakHotLs">—</strong></div><div class="metric"><small>Гаряча Qmax, м³/год</small><strong id="peakHotM3h">—</strong></div>
@@ -250,12 +251,10 @@ function renderMaxFlows(){
     const coeff=(s,stream)=>{const avg=peak.av[stream].qHour,max=peak[s].h;if(!(avg>0)||!(max>0))return '—';const km=max/avg,kn=kminFor(km);return fmt(km,2)+' / '+fmt(kn,2)};const coeffText='Заг.: '+coeff('total','tot')+'; гар.: '+coeff('hot','hot')+'; хол.: '+coeff('cold','cold');const cells=[it.name,peak.method,coeffText,fmt(peak.total.ls,2),fmt(peak.total.h,2),fmt(peak.hot.ls,2),fmt(peak.hot.h,2),fmt(peak.cold.ls,2),fmt(peak.cold.h,2),fmt(min.total,3),fmt(min.hot,3),fmt(min.cold,3)];
     cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});body.append(tr);
   });
-  const ids={total:['peakTotalLs','peakTotalM3h','minTotalM3h'],hot:['peakHotLs','peakHotM3h','minHotM3h'],cold:['peakColdLs','peakColdM3h','minColdM3h']};
-  Object.entries(ids).forEach(([s,arr])=>{
-    $(arr[0]).textContent=complete[s]?fmt(sums[s].ls,2):'—';
-    $(arr[1]).textContent=complete[s]?fmt(sums[s].h,2):'—';
-    $(arr[2]).textContent=complete[s]?fmt(sums[s].min,3):'—';
-  });
+  // Не підсумовуємо позиційні максимуми: для мережевої ділянки потрібне
+  // окреме групування споживачів/приладів згідно з п. 5.2 ДБН.
+  ['peakTotalLs','peakTotalM3h','peakHotLs','peakHotM3h','peakColdLs','peakColdM3h',
+   'minTotalM3h','minHotM3h','minColdM3h'].forEach(id=>$(id).textContent='—');
 }
 
 loadWcdbn64();
