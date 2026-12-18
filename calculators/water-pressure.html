@@ -555,30 +555,9 @@ $("clearHistory").addEventListener("click",()=>{if(confirm("Очистити в�
 $("goHistory").addEventListener("click",()=>document.querySelector(".history-panel").scrollIntoView({behavior:"smooth"}));
 $("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value=x==="flow"?10:100);$("flowUnit").value="ls";$("segment").value="";$("material").value="pe";$("steelSeries").value="electric";$("peGrade").value="PE100";$("peSdr").value="11";$("waterTemp").value="10";$("steelWallManual").value="";$("idMode").value="calc";$("manualIdField").hidden=true;document.body.classList.remove("manual-id");$("localMode").value="none";$("localPercent").value="15";$("initialPressure").value="";$("elevationDirection").value="rise";$("elevationDifference").value="0";$("manualNuField").hidden=true;setNetworkFields();populateSizes();$("metrics").innerHTML="";$("warnings").innerHTML="";$("warningDetails").hidden=true;$("infoNotes").innerHTML="";$("infoDetails").hidden=true;$("intermediate").textContent="Поки немає розрахунку.";$("resultIntro").className="status info";$("resultIntro").textContent="Введіть вихідні дані й натисніть «Розрахувати».";$("addRecord").disabled=true;lastResult=null;});
 (function init(){
- function setupHistoryTooltips(){
- const table=document.querySelector(".history-table");if(!table)return;
- const tip=document.createElement("div");tip.className="history-tooltip";tip.setAttribute("role","tooltip");document.body.appendChild(tip);
- let active=null;
- function show(target){
-  if(!target||!target.dataset.tip)return;active=target;tip.textContent=target.dataset.tip;tip.classList.add("visible");
-  const r=target.getBoundingClientRect(),w=Math.min(300,window.innerWidth-24);
-  tip.style.width=w+"px";tip.style.left="12px";tip.style.top="0px";
-  const h=tip.offsetHeight;let top=r.top-h-8;if(top<8)top=r.bottom+8;
-  if(top+h>window.innerHeight-8)top=Math.max(8,window.innerHeight-h-8);
-  let left=r.left+r.width/2-w/2;left=Math.max(12,Math.min(left,window.innerWidth-w-12));
-  tip.style.left=left+"px";tip.style.top=top+"px";
- }
- function hide(target){if(!target||active===target){tip.classList.remove("visible");active=null;}}
- table.addEventListener("pointerover",e=>{const th=e.target.closest("th[data-tip]");if(th&&table.contains(th))show(th);});
- table.addEventListener("pointerout",e=>{const th=e.target.closest("th[data-tip]");if(th&&!th.contains(e.relatedTarget))hide(th);});
- table.addEventListener("focusin",e=>{const th=e.target.closest("th[data-tip]");if(th)show(th);});
- table.addEventListener("focusout",e=>{const th=e.target.closest("th[data-tip]");if(th)hide(th);});
- table.addEventListener("click",e=>{const th=e.target.closest("th[data-tip]");if(th){if(active===th)hide(th);else show(th);}});
- window.addEventListener("scroll",()=>hide(),true);window.addEventListener("resize",()=>hide());
-}
-setVelocityFields();updateSegmentUseTip();
+ setVelocityFields();updateSegmentUseTip();
  for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent="SDR "+v;$("peSdr").appendChild(o)}
- $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=true;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();setupHistoryTooltips();
+ $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=true;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();
 })();
 </script>
 <!-- Native browser scrolling: expansion of detail blocks must not trigger forced jumps. -->
