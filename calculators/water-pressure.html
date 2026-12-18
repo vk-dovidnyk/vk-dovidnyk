@@ -76,6 +76,10 @@ main.wrap{max-width:1360px;padding:14px 20px 40px}
 /* Контекстні підказки біля назв полів */
 .history-table thead th[data-tip]{cursor:help}
 .history-table thead th[data-tip]:focus-visible{outline:2px solid #55a9c1;outline-offset:-2px}
+.info-tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:3px;border:1px solid #6b8798;border-radius:50%;color:#315b72;font-size:10px;font-weight:800;line-height:1;cursor:help;position:relative;vertical-align:1px;outline:none;background:#f2f7f9}
+.info-tip::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);width:min(300px,75vw);padding:9px 11px;border-radius:7px;background:#17384e;color:#fff;font-size:11px;font-weight:500;line-height:1.4;text-align:left;white-space:normal;box-shadow:0 4px 14px #102b3e35;opacity:0;visibility:hidden;pointer-events:none;z-index:30;transition:opacity .12s ease,transform .12s ease}
+.info-tip:hover::after,.info-tip:focus::after,.info-tip:active::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.info-tip:focus-visible{outline:2px solid #55a9c1;outline-offset:2px}
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
 <header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.2.2</div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
