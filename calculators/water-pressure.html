@@ -26,7 +26,7 @@
  #printReportRoot th{background:#eaf1f4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  #printReportRoot .report-footer{border-top:1px solid #cbd5db;margin-top:18px;padding-top:6px;color:#687987;font-size:8pt}
  #printReportRoot .report-status{padding:8px;border:1px solid #9eabb3;margin:8px 0}
- #printReportRoot .report-formula{font-family:Consolas,monospace;background:#f1f5f7;padding:8px}
+ #printReportRoot .report-formula{font-family:Consolas,monospace;background:#f1f5f7;padding:8px} #printReportRoot .report-calculation p{margin:5px 0 8px;line-height:1.45;break-inside:avoid} #printReportRoot .report-data p{margin:3px 0 5px;line-height:1.4;break-inside:avoid}
  #printReportRoot a{color:#176d9d;text-decoration:none}
 }
 @page tablepage{size:A4 landscape;margin:12mm}
@@ -377,32 +377,45 @@ $("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value
 function reportBrand(title){return '<div class="report-brand"><div class="report-brand-main"><img src="../assets/brand-mark.svg" alt="" class="report-logo"><div><strong>ВК / ЗВК Довідник</strong><div class="report-sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div></div><div class="report-sub">Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</div></div><h1>'+title+'</h1>'}
 function reportFooter(){return '<div class="report-footer">ВК / ЗВК Довідник · '+location.origin+location.pathname+'</div>'}
 function printReport(mode){
- const root=document.getElementById('printReportRoot');
- const history=getHistory();
+ const root=document.getElementById('printReportRoot'), history=getHistory();
  if(!history.length){alert('Спочатку виконайте розрахунок і додайте ділянку до відомості.');return}
  if(mode!=='table'){
   const missing=history.filter(x=>!x.reportData||!Array.isArray(x.reportData.intermediateRows)||!x.reportData.normative);
-  if(missing.length){
-   alert('Для '+missing.length+' із '+history.length+' ділянок немає збереженої деталізації. Щоб звіт не пропускав ділянки, повторіть розрахунок кожної з них, видаліть її старий запис і додайте новий. Після цього можна сформувати звіт для всіх ділянок.');
-   return;
-  }
+  if(missing.length){alert('Для '+missing.length+' із '+history.length+' ділянок немає збереженої деталізації. Повторіть розрахунок кожної такої ділянки, видаліть старий запис і додайте новий.');return}
  }
- const table=document.querySelector('.history-table');
- const clone=table.cloneNode(true);
- clone.querySelectorAll('.no-print').forEach(x=>x.remove());
- const historyPage='<section class="report-page table-page">'+reportBrand('Відомість результатів гідравлічного розрахунку')+'<p>Розрахунок напірного водопроводу. У відомості наведено всі збережені ділянки.</p>'+clone.outerHTML+reportFooter()+'</section>';
- const notePages=history.map((result,index)=>{
-  const data=result.reportData||{};
-  const warning=data.warning||'';
-  const info=data.info||'';
-  const status=data.status||'Статус розрахунку не збережено.';
-  const conclusion=(warning?'Виявлено застереження, які необхідно врахувати перед прийняттям проєктного рішення. ':'')+(result.endPressure!==null&&Number(String(result.endPressure).replace(',','.'))<0?'Кінцевий надлишковий тиск від’ємний — початкового напору недостатньо. ':'')+'Результати та вихідні дані наведені для інженерної перевірки; остаточне рішення приймає проєктувальник з урахуванням умов об’єкта та чинних нормативних документів.';
-  return '<section class="report-page note-page">'+reportBrand('Звіт розрахунку · Ділянка '+(index+1)+' · Напірний водопровід')+'<h2>1. Загальні відомості</h2><p>Гідравлічний розрахунок ділянки напірного водопроводу.</p><p><b>Ділянка:</b> '+esc(result.segment||'не зазначено')+'; <b>труба:</b> '+esc(result.pipe||'—')+'; <b>метод:</b> '+esc(result.method||'—')+'.</p><h2>2. Вихідні дані та прийняті параметри</h2>'+'<div class="report-data">'+(data.intermediateRows||[]).map(row=>'<p><b>'+esc(row[0])+':</b> '+row[1]+'</p>').join('')+'</div>'+'<h2>3. Методика та розрахункові залежності</h2><p>Гідравлічний ухил визначається за ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2 та відповідними коефіцієнтами таблиці К.1.</p><div class="report-formula">Re = v·d/ν<br>λ = A₁·(A₀ + C/v)<sup>m</sup> / d<sup>m</sup><br>i = (λ/d)·v²/(2g)<br>Hтер = i·L<br>HΣ = Hтер + Hмісц<br>Hкін = Hпоч − Δz − HΣ</div><h2>4. Нормативні перевірки та джерела</h2>'+(data.normative||'')+(warning?'<h2>5. Застереження та критичні зауваження</h2>'+warning:'')+(info?'<h2>Додаткові інформаційні примітки</h2>'+info:'')+'<h2>6. Висновок</h2><div class="report-status">'+esc(status)+'. '+conclusion+'</div>'+reportFooter()+'</section>';
+ const safe=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const val=(r,k)=>{const a=r.reportData.intermediateRows.find(x=>x[0]===k);return a?String(a[1]).replace(/<[^>]*>/g,''):'—'};
+ const n=v=>{const x=Number(String(v??'').replace(',','.').replace(/[^0-9.+-]/g,''));return Number.isFinite(x)?x:null};
+ const f=(v,d=3)=>v===null||!Number.isFinite(v)?'—':v.toFixed(d).replace('.',',');
+ const table=document.querySelector('.history-table').cloneNode(true);
+ table.querySelectorAll('.no-print').forEach(x=>x.remove());
+ const tablePage='<section class="report-page table-page">'+reportBrand('Зведена відомість результатів гідравлічного розрахунку')+'<p>Напірний водопровід. У відомості наведено всі додані ділянки.</p>'+table.outerHTML+'<p><b>Кількість ділянок:</b> '+history.length+'.</p>'+reportFooter()+'</section>';
+ const notes=history.map((r,index)=>{
+  const d=r.reportData, rows=d.intermediateRows, id=n(r.ID), q=n(r.Q), v=n(r.v), L=n(val(r,'Довжина L'));
+  const diameter=id===null?null:id/1000, flow=q===null?null:q/1000, area=diameter===null?null:Math.PI*diameter*diameter/4;
+  const inputKeys=['Призначення ділянки','Умовний прохід DN','Матеріал / серія','Джерело типорозміру','Стандарт / специфікація труби','Тип труби','OD','Товщина стінки e','ID для розрахунку','Витрата Q (введено)','Витрата Q (для розрахунку)','Еквівалент Q','Довжина L','Температура води',"Кінематична в'язкість ν",'Параметри ДБН','m','A₀','A₁','C з температурною поправкою','Коефіцієнт місцевих опорів','Початковий надлишковий тиск','Геодезична різниця відміток'];
+  const inputs=rows.filter(x=>inputKeys.includes(x[0])).map(x=>'<p><b>'+safe(x[0])+':</b> '+safe(String(x[1]).replace(/<[^>]*>/g,''))+'</p>').join('');
+  const i=n(r.i)===null?null:n(r.i)/1000;
+  const steps=[
+   'Витрата: Q = '+safe(r.Q)+' л/с = '+safe(f(flow,6))+' м³/с.',
+   'Внутрішній діаметр: d = ID / 1000 = '+safe(r.ID)+' / 1000 = '+safe(f(diameter,5))+' м.',
+   'Площа живого перерізу: A = π·d²/4 = '+safe(f(area,7))+' м².',
+   'Середня швидкість: v = Q/A = '+safe(f(flow,6))+' / '+safe(f(area,7))+' = '+safe(r.v)+' м/с.',
+   'Число Рейнольдса: Re = v·d/ν = '+safe(r.v)+'·'+safe(f(diameter,5))+'/'+safe(val(r,"Кінематична в'язкість ν"))+' = '+safe(val(r,'Re'))+'.',
+   'Коефіцієнт опору λ визначено за К.1–К.2 для параметрів '+safe(val(r,'Параметри ДБН'))+'; λ = '+safe(val(r,'λ'))+'.',
+   'Гідравлічний ухил: i = (λ/d)·v²/(2g) = '+safe(f(i,7))+' м/м ('+safe(r.i)+' м/км).',
+   'Втрати на тертя: Hтер = i·L = '+safe(f(i,7))+'·'+safe(val(r,'Довжина L'))+' = '+safe(r.Hf)+' м.',
+   'Місцеві втрати: Hмісц = '+safe(r.Hl)+' м; '+safe(val(r,'Коефіцієнт місцевих опорів'))+'.',
+   'Сумарні втрати: HΣ = Hтер + Hмісц = '+safe(r.Hf)+' + '+safe(r.Hl)+' = '+safe(r.H)+' м.'
+  ].map((x,i)=>'<p><b>'+(i+1)+'.</b> '+x+'</p>').join('');
+  const endPressure=r.endPressure===null?'<p>Кінцевий тиск не визначався, оскільки початковий тиск не задано.</p>':'<p><b>Баланс тиску:</b> Hкін = Hпоч − Δz − HΣ = '+safe(val(r,'Початковий надлишковий тиск'))+' − '+safe(val(r,'Геодезична різниця відміток'))+' − '+safe(r.H)+' = <b>'+safe(r.endPressure)+' м вод. ст.</b></p>';
+  const warning=d.warning?'<h2>6. Застереження та критичні зауваження</h2>'+d.warning:'';
+  const info=d.info?'<h2>7. Додаткові інформаційні примітки</h2>'+d.info:'';
+  const conclusion=(d.warning?'Зафіксовано застереження, наведені вище. ':'')+(r.endPressure!==null&&Number(String(r.endPressure).replace(',','.'))<0?'Кінцевий надлишковий тиск від’ємний — початкового напору недостатньо. ':'')+'Результати наведено для інженерної перевірки; остаточне проєктне рішення приймається з урахуванням умов об’єкта та чинних нормативних вимог.';
+  return '<section class="report-page note-page">'+reportBrand('Пояснювальна записка · Ділянка '+(index+1))+'<h2>1. Загальні відомості</h2><p>Гідравлічний розрахунок ділянки напірного водопроводу. <b>Позначення:</b> '+safe(r.segment||'не задано')+'. <b>Трубопровід:</b> '+safe(r.pipe)+'. <b>Метод:</b> '+safe(r.method)+'.</p><h2>2. Вихідні дані та прийняті параметри</h2><div class="report-data">'+inputs+'</div><h2>3. Методика та розрахункові залежності</h2><p>Розрахунок виконано за ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2 та параметрами відповідного рядка таблиці К.1.</p><div class="report-formula">Re = v·d/ν<br>λ = A₁·(A₀ + C/v)ᵐ / dᵐ<br>i = (λ/d)·v²/(2g)<br>Hтер = i·L<br>HΣ = Hтер + Hмісц<br>Hкін = Hпоч − Δz − HΣ</div><h2>4. Хід розрахунку</h2><div class="report-calculation">'+steps+endPressure+'</div><h2>5. Нормативні та довідкові джерела</h2>'+(d.normative||'')+warning+info+'<h2>8. Висновок</h2><div class="report-status">'+safe(d.status)+'. '+conclusion+'</div>'+reportFooter()+'</section>';
  }).join('');
- root.innerHTML=mode==='table'?historyPage:mode==='note'?notePages:historyPage+notePages;
- root.setAttribute('aria-hidden','false');
- document.body.dataset.printMode=mode;
- window.print();
+ root.innerHTML=mode==='table'?tablePage:mode==='note'?notes:tablePage+notes;
+ root.setAttribute('aria-hidden','false');document.body.dataset.printMode=mode;window.print();
 }
 window.addEventListener('afterprint',()=>{const root=document.getElementById('printReportRoot');if(root){root.innerHTML='';root.setAttribute('aria-hidden','true')}delete document.body.dataset.printMode});
 </script>
