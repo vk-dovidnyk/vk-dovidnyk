@@ -138,7 +138,7 @@ function analyse(){
  const outlets=[];for(let i=0;i<n;i++)if(boundary[i]&&accum[i]>triArea*.005)outlets.push({index:i,area:accum[i]});
  outlets.sort((a,b)=>b.area-a.area);const selectedOutlets=[];
  for(const o of outlets){if(selectedOutlets.every(q=>Math.hypot(p[q.index].x-p[o.index].x,p[q.index].y-p[o.index].y)>3))selectedOutlets.push(o);if(selectedOutlets.length>=20)break}
- const flowPaths=[];const stride=Math.max(1,Math.floor(n/100));for(let i=0;i<n;i+=stride){const path=[i];let u=i;for(let k=0;k<Math.min(n,250)&&down[u]>=0;k++){u=down[u];path.push(u)}if(path.length>3)flowPaths.push(path)}
+ const flowPaths=[];const stride=Math.max(1,Math.floor(n/100));for(let i=0;i<n;i+=stride){const path=[i];let u=i;for(let k=0;k<Math.min(n,250)&&rawDown[u]>=0;k++){u=rawDown[u];path.push(u)}if(path.length>3)flowPaths.push(path)}
  $('csvBtn').disabled=!basins.length;$('areaTotal').textContent=fmt(triArea/10000,3);$('relief').textContent=fmt(p.reduce((m,v)=>Math.max(m,v.z),-Infinity)-p.reduce((m,v)=>Math.min(m,v.z),Infinity),2);$('totalVolume').textContent=fmt(basins.reduce((sum,b)=>sum+b.volume,0),2)+' м³';
  renderBasins();model.adj=adj;model.edgeCount=edgeCount;model.boundary=boundary;model.boundaryEdges=boundaryEdges;model.fill=fill;model.depth=depth;model.parent=parent;model.order=order;model.route=down;model.down=down;model.rawDown=rawDown;model.accum=accum;model.outlets=selectedOutlets;model.target=target;model.flowPaths=flowPaths;model.basinOf=group;model.triArea=triArea;
 }
