@@ -11,7 +11,24 @@
  body{background:#fff!important;color:#1d2d3b!important}
  body>*:not(#printReportRoot){display:none!important}
  #printReportRoot{display:block!important;font-family:Arial,sans-serif;font-size:10pt;color:#1d2d3b}
- #printReportRoot .report-page{page-break-after:always;break-after:page} #printReportRoot .table-page{page:tablepage;break-before:auto;break-after:page} #printReportRoot .note-page{page:notepage;break-before:page;break-after:page} #printReportRoot .report-data p{margin:3px 0 5px;line-height:1.4;break-inside:avoid}
+ #printReportRoot .report-page{page-break-after:always;break-after:page} #printReportRoot .table-page{page:tablepage;break-before:auto;break-after:page} #printReportRoot .note-page{page:notepage;break-before:page;break-after:page} #printReportRoot .report-data p{margin:3px 0 5px;line-height:1.4;break-inside:avoid} #printReportRoot .note-page{page:notepage;break-before:page;break-after:page;padding:0}
+#printReportRoot .note-page .report-brand{padding-bottom:4px;margin-bottom:6px;border-bottom-width:2px}
+#printReportRoot .note-page .report-brand-main{gap:6px}
+#printReportRoot .note-page .report-logo{width:25px;height:25px;max-width:25px;max-height:25px;flex-basis:25px}
+#printReportRoot .note-page .report-brand strong{font-size:11pt}
+#printReportRoot .note-page .report-sub{font-size:6.5pt;line-height:1.15}
+#printReportRoot .note-page h1{font-size:12pt;margin:5px 0 6px}
+#printReportRoot .note-page h2{font-size:8.5pt;margin:6px 0 3px;padding-bottom:1px;border-bottom:1px solid #d7e0e5}
+#printReportRoot .note-page p{font-size:7.2pt;line-height:1.18;margin:2px 0}
+#printReportRoot .note-page .report-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:0}
+#printReportRoot .note-page .report-grid p{margin:1px 0;break-inside:avoid}
+#printReportRoot .note-page .report-formula{font-size:7pt;line-height:1.25;padding:4px 7px;margin:3px 0}
+#printReportRoot .note-page .report-steps{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:0}
+#printReportRoot .note-page .report-steps p{font-size:7pt;line-height:1.18;margin:2px 0;break-inside:avoid}
+#printReportRoot .note-page .report-status{font-size:7pt;line-height:1.2;padding:4px 6px;margin:4px 0}
+#printReportRoot .note-page .report-footer{font-size:6.5pt;margin-top:6px;padding-top:3px}
+#printReportRoot .note-page .status{font-size:6.8pt;line-height:1.2;padding:3px 5px;margin:2px 0}
+#printReportRoot .note-page h2,#printReportRoot .note-page p,#printReportRoot .note-page .report-formula,#printReportRoot .note-page .report-status{break-inside:avoid}
  #printReportRoot .report-page:last-child{page-break-after:auto;break-after:auto}
  #printReportRoot .report-brand{border-bottom:3px solid #1b8b88;padding-bottom:9px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
  #printReportRoot .report-brand strong{font-size:16pt;color:#12334b}
@@ -412,7 +429,7 @@ function printReport(mode){
   const warning=d.warning?'<h2>6. Застереження та критичні зауваження</h2>'+d.warning:'';
   const info=d.info?'<h2>7. Додаткові інформаційні примітки</h2>'+d.info:'';
   const conclusion=(d.warning?'Зафіксовано застереження, наведені вище. ':'')+(r.endPressure!==null&&Number(String(r.endPressure).replace(',','.'))<0?'Кінцевий надлишковий тиск від’ємний — початкового напору недостатньо. ':'')+'Результати наведено для інженерної перевірки; остаточне проєктне рішення приймається з урахуванням умов об’єкта та чинних нормативних вимог.';
-  return '<section class="report-page note-page">'+reportBrand('Пояснювальна записка · Ділянка '+(index+1))+'<h2>1. Загальні відомості</h2><p>Гідравлічний розрахунок ділянки напірного водопроводу. <b>Позначення:</b> '+safe(r.segment||'не задано')+'. <b>Трубопровід:</b> '+safe(r.pipe)+'. <b>Метод:</b> '+safe(r.method)+'.</p><h2>2. Вихідні дані та прийняті параметри</h2><div class="report-data">'+inputs+'</div><h2>3. Методика та розрахункові залежності</h2><p>Розрахунок виконано за ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2 та параметрами відповідного рядка таблиці К.1.</p><div class="report-formula">Re = v·d/ν<br>λ = A₁·(A₀ + C/v)ᵐ / dᵐ<br>i = (λ/d)·v²/(2g)<br>Hтер = i·L<br>HΣ = Hтер + Hмісц<br>Hкін = Hпоч − Δz − HΣ</div><h2>4. Хід розрахунку</h2><div class="report-calculation">'+steps+endPressure+'</div><h2>5. Нормативні та довідкові джерела</h2>'+(d.normative||'')+warning+info+'<h2>8. Висновок</h2><div class="report-status">'+safe(d.status)+'. '+conclusion+'</div>'+reportFooter()+'</section>';
+  return '<section class="report-page note-page">'+reportBrand('Пояснювальна записка · Ділянка '+(index+1))+'<h2>1. Загальні відомості</h2><p>Гідравлічний розрахунок ділянки напірного водопроводу. <b>Позначення:</b> '+safe(r.segment||'не задано')+'. <b>Трубопровід:</b> '+safe(r.pipe)+'. <b>Метод:</b> '+safe(r.method)+'.</p><h2>2. Вихідні дані та прийняті параметри</h2><div class="report-data report-grid">'+inputs+'</div><h2>3. Методика та розрахункові залежності</h2><p>Розрахунок виконано за ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2 та параметрами відповідного рядка таблиці К.1.</p><div class="report-formula">Re = v·d/ν<br>λ = A₁·(A₀ + C/v)ᵐ / dᵐ<br>i = (λ/d)·v²/(2g)<br>Hтер = i·L<br>HΣ = Hтер + Hмісц<br>Hкін = Hпоч − Δz − HΣ</div><h2>4. Хід розрахунку</h2><div class="report-calculation report-steps">'+steps+endPressure+'</div><h2>5. Нормативні та довідкові джерела</h2>'+(d.normative||'')+warning+info+'<h2>8. Висновок</h2><div class="report-status">'+safe(d.status)+'. '+conclusion+'</div>'+reportFooter()+'</section>';
  }).join('');
  root.innerHTML=mode==='table'?tablePage:mode==='note'?notes:tablePage+notes;
  root.setAttribute('aria-hidden','false');document.body.dataset.printMode=mode;window.print();
