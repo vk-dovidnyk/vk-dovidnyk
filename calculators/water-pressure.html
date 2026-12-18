@@ -21,7 +21,7 @@
  #printReportRoot h1{font-size:17pt;color:#12334b;margin:12px 0}
  #printReportRoot h2{font-size:13pt;color:#12334b;margin:16px 0 7px}
  #printReportRoot p{margin:5px 0}
- #printReportRoot table{width:100%;border-collapse:collapse;font-size:8pt}
+ #printReportRoot table{width:100%;border-collapse:collapse;font-size:8pt} #printReportRoot .history-table{min-width:0!important;table-layout:fixed;font-size:7pt} #printReportRoot .history-table th,#printReportRoot .history-table td{overflow-wrap:anywhere;word-break:normal;padding:4px 3px} #printReportRoot .history-table thead{display:table-header-group} #printReportRoot .history-table tr{break-inside:avoid;page-break-inside:avoid}
  #printReportRoot th,#printReportRoot td{border:1px solid #9eabb3;padding:5px;vertical-align:top}
  #printReportRoot th{background:#eaf1f4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  #printReportRoot .report-footer{border-top:1px solid #cbd5db;margin-top:18px;padding-top:6px;color:#687987;font-size:8pt}
@@ -383,6 +383,7 @@ function printReport(mode){
  clone.querySelectorAll('.no-print').forEach(x=>x.remove());
  const rows=clone.querySelectorAll('tbody tr');
  if(!rows.length||(!getHistory().length)){alert('Спочатку виконайте розрахунок і додайте ділянку до відомості.');return}
+ if(mode!=='table'&&!lastResult){alert('Для пояснювальної записки повторно виконайте розрахунок. Збережена відомість містить підсумкові дані ділянок, але не всі проміжні параметри для повної записки.');return}
  const historyPage='<section class="report-page table-page">'+reportBrand('Відомість результатів гідравлічного розрахунку')+'<p>Розрахунок напірного водопроводу. Таблиця результатів наведена на окремих аркушах; у разі продовження таблиці браузер повторює заголовки відповідно до можливостей друку.</p>'+clone.outerHTML+reportFooter()+'</section>';
  const result=lastResult;
  const intermediate=document.getElementById('intermediate').innerHTML;
