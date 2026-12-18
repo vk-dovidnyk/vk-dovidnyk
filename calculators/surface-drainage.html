@@ -34,7 +34,11 @@ details{border-top:1px solid var(--line);margin-top:14px;padding-top:11px}summar
 <label class="check"><input type="checkbox" id="showEdges" checked> Ребра трикутників TIN</label>
 <label class="check"><input type="checkbox" id="showContours" checked> Горизонталі через 0,25 м</label>
 <label class="check"><input type="checkbox" id="showFlow" checked> Напрямки стоку</label>
+<label class="check"><input type="checkbox" id="showArrows"> Стрілки напрямку стоку</label>
+<label class="check"><input type="checkbox" id="showStreams"> Концентрація стоку</label>
 <label class="check"><input type="checkbox" id="showBasins" checked> Замкнуті пониження</label>
+<label class="check"><input type="checkbox" id="showCandidates" checked> Кандидати для дощоприймачів</label>
+<label class="check"><input type="checkbox" id="showOutlets"> Виходи води за межі</label>
 <label class="check"><input type="checkbox" id="showPoints"> Вершини поверхні</label>
 <div class="field"><label for="depth">Мінімальна глибина</label><select id="depth"><option value="0.02">2 см</option><option value="0.05">5 см</option><option value="0.1">10 см</option><option value="0.2">20 см</option></select></div>
 <div class="field"><label for="area">Мінімальна площа пониження</label><select id="area"><option value="0.25">0,25 м²</option><option value="1">1 м²</option><option value="5">5 м²</option><option value="10">10 м²</option></select></div>
@@ -79,38 +83,87 @@ function loadModel(m){if(m.pts.length>200000||m.faces.length>300000)throw Error(
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(f.size>30*1024*1024){setStatus('Файл більший за 30 МБ.',true);return}try{setStatus('Читання та аналіз файлу…');const m=parseLandXML(await f.text());loadModel(m);setStatus('Готово: '+f.name)}catch(err){setStatus(err.message,true)}e.target.value=''});
 $('demoBtn').onclick=demo;$('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('drag')});$('drop').addEventListener('dragleave',()=>$('drop').classList.remove('drag'));$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('drag');const f=e.dataTransfer.files[0];if(f){const dt=new DataTransfer();dt.items.add(f);$('file').files=dt.files;$('file').dispatchEvent(new Event('change'))}});
 class Heap{constructor(){this.a=[]}push(v){let a=this.a;a.push(v);let i=a.length-1;while(i){let p=(i-1)>>1;if(a[p][0]<=v[0])break;a[i]=a[p];i=p}a[i]=v}pop(){let a=this.a,top=a[0],v=a.pop();if(a.length){let i=0;while(true){let l=i*2+1,r=l+1;if(l>=a.length)break;let c=r<a.length&&a[r][0]<a[l][0]?r:l;if(a[c][0]>=v[0])break;a[i]=a[c];i=c}a[i]=v}return top}get length(){return this.a.length}}
-function analyse(){const p=model.pts,f=model.faces,n=p.length,adj=Array.from({length:n},()=>new Set()),edgeCount=new Map();let triArea=0;const zs=p.map(v=>v.z);for(const t of f){for(let k=0;k<3;k++){const a=t[k],b=t[(k+1)%3];adj[a].add(b);adj[b].add(a);const key=a<b?a+','+b:b+','+a;edgeCount.set(key,(edgeCount.get(key)||0)+1)}const A=p[t[0]],B=p[t[1]],C=p[t[2]];triArea+=Math.abs((B.x-A.x)*(C.y-A.y)-(B.y-A.y)*(C.x-A.x))/2}
- const boundary=new Set();for(const [key,c] of edgeCount)if(c===1)key.split(',').forEach(x=>boundary.add(+x));if(!boundary.size)throw Error('Не вдалося визначити відкриту межу TIN: перевірте топологію поверхні.');
- const fill=new Float64Array(n);fill.fill(Infinity);const done=new Uint8Array(n),heap=new Heap();for(const i of boundary){fill[i]=p[i].z;heap.push([fill[i],i])}while(heap.length){const [lev,i]=heap.pop();if(done[i])continue;done[i]=1;for(const j of adj[i])if(!done[j]){const nl=Math.max(p[j].z,lev);if(nl<fill[j]){fill[j]=nl;heap.push([nl,j])}}}
- const wet=new Uint8Array(n),threshold=Number($('depth').value);for(let i=0;i<n;i++)if(fill[i]-p[i].z>=threshold)wet[i]=1;
- const comps=[],seen=new Uint8Array(n);for(let i=0;i<n;i++)if(wet[i]&&!seen[i]){let stack=[i],ids=[];seen[i]=1;while(stack.length){const a=stack.pop();ids.push(a);for(const b of adj[a])if(wet[b]&&!seen[b]){seen[b]=1;stack.push(b)}}comps.push(ids)}
- basins=comps.map((ids,k)=>{const set=new Set(ids),spill=ids.reduce((v,i)=>Math.min(v,fill[i]),Infinity),min=ids.reduce((v,i)=>Math.min(v,p[i].z),Infinity),low=ids.reduce((a,b)=>p[b].z<p[a].z?b:a,ids[0]);let area=0,vol=0,catchArea=0;for(const t of f){if(!t.some(i=>set.has(i)))continue;const tri=t.map(i=>p[i]),a=clipBelow(tri,spill);if(a.length>=3){const m=polyMetrics(a,spill);area+=m.area;vol+=m.volume}}const idsSorted=ids.slice().sort((a,b)=>p[a].z-p[b].z);return {id:k+1,ids,set,spill,min,depth:spill-min,low,area,volume:vol,vertices:ids.length,catchment:0}}).filter(b=>b.area>=Number($('area').value));
- basins.forEach((b,i)=>{b.id=i+1});const basinOf=new Int32Array(n);basinOf.fill(-1);basins.forEach((b,bi)=>b.ids.forEach(i=>basinOf[i]=bi));
- // Approximate contributing area by routing each vertex to the steepest lower adjacent vertex.
- const route=new Int32Array(n);route.fill(-1);for(let i=0;i<n;i++){let best=-1,slope=0;for(const j of adj[i]){const d=Math.hypot(p[j].x-p[i].x,p[j].y-p[i].y),s=(p[i].z-p[j].z)/Math.max(d,1e-9);if(s>slope){slope=s;best=j}}route[i]=best}
- const accum=new Float64Array(n);for(let i=0;i<n;i++)accum[i]=0;const order=Array.from({length:n},(_,i)=>i).sort((a,b)=>p[b].z-p[a].z);for(const i of order){if(route[i]>=0)accum[route[i]]+=1}const starts=order.filter((i,k)=>k%Math.max(1,Math.floor(n/80))===0),flowPaths=[];for(const start of starts){const path=[start];let cur=start;for(let step=0;step<120&&route[cur]>=0;step++){cur=route[cur];path.push(cur)}if(path.length>3)flowPaths.push(path)}
- basins.forEach(b=>{b.catchment=accum[b.low]||b.ids.length});
- $('csvBtn').disabled=false;$('areaTotal').textContent=fmt(triArea/10000,3);$('relief').textContent=fmt(zs.reduce((a,b)=>Math.max(a,b),-Infinity)-zs.reduce((a,b)=>Math.min(a,b),Infinity),2);$('totalVolume').textContent=fmt(basins.reduce((s,b)=>s+b.volume,0),2)+' м³';
- renderBasins();model.adj=adj;model.edgeCount=edgeCount;model.boundary=boundary;model.fill=fill;model.route=route;model.flowPaths=flowPaths;model.basinOf=basinOf;model.triArea=triArea;
+function analyse(){
+ selected=-1;
+ const p=model.pts,f=model.faces,n=p.length,adj=Array.from({length:n},()=>new Set()),edgeCount=new Map(),weights=new Float64Array(n);
+ let triArea=0;
+ for(const t of f){
+  const A=p[t[0]],B=p[t[1]],C=p[t[2]],a=Math.abs((B.x-A.x)*(C.y-A.y)-(B.y-A.y)*(C.x-A.x))/2;
+  if(!Number.isFinite(a)||a<=1e-12)continue;
+  triArea+=a;
+  for(let k=0;k<3;k++){const u=t[k],v=t[(k+1)%3],key=u<v?u+','+v:v+','+u;adj[u].add(v);adj[v].add(u);edgeCount.set(key,(edgeCount.get(key)||0)+1);weights[u]+=a/3;}
+ }
+ const boundary=new Uint8Array(n),boundaryEdges=[];let nonmanifold=0;
+ for(const [key,count] of edgeCount){const [u,v]=key.split(',').map(Number);if(count===1){boundary[u]=boundary[v]=1;boundaryEdges.push([u,v])}else if(count>2)nonmanifold++}
+ if(nonmanifold)throw Error('У TIN виявлено неманіфолдні ребра ('+nonmanifold+'). Потрібно виправити топологію поверхні.');
+ if(!boundaryEdges.length)throw Error('Не вдалося визначити відкриту межу TIN.');
+ const fill=new Float64Array(n);fill.fill(Infinity);const parent=new Int32Array(n);parent.fill(-1);
+ const done=new Uint8Array(n),heap=new Heap();
+ for(let i=0;i<n;i++)if(boundary[i]){fill[i]=p[i].z;heap.push([fill[i],i])}
+ const order=[];
+ while(heap.length){const [lev,u]=heap.pop();if(done[u])continue;done[u]=1;order.push(u);for(const v of adj[u])if(!done[v]){const next=Math.max(p[v].z,lev);if(next<fill[v]){fill[v]=next;parent[v]=u;heap.push([next,v])}}}
+ if(order.length!==n)throw Error('Є ізольовані вершини або компоненти TIN без відкритої межі.');
+ const depth=new Float64Array(n);for(let i=0;i<n;i++)depth[i]=Math.max(0,fill[i]-p[i].z);
+ const wet=new Uint8Array(n),minDepth=Number($('depth').value);for(let i=0;i<n;i++)if(depth[i]>=minDepth)wet[i]=1;
+ const group=new Int32Array(n);group.fill(-1);const rawBasins=[];
+ for(let i=0;i<n;i++)if(wet[i]&&group[i]<0){
+  const id=rawBasins.length,ids=[],stack=[i];group[i]=id;
+  while(stack.length){const u=stack.pop();ids.push(u);for(const v of adj[u])if(wet[v]&&group[v]<0){group[v]=id;stack.push(v)}}
+  const spill=ids.reduce((v,j)=>Math.min(v,fill[j]),Infinity),low=ids.reduce((a,b)=>p[b].z<p[a].z?b:a,ids[0]);
+  rawBasins.push({id,ids,set:new Set(ids),spill,low,min:p[low].z,depth:ids.reduce((m,j)=>Math.max(m,depth[j]),0),area:0,volume:0,catchment:0,vertices:ids.length,polygons:[]});
+ }
+ // Exact clipping of each TIN triangle by the basin's spill elevation.
+ for(const t of f){
+  const touched=new Set(t.map(i=>group[i]).filter(i=>i>=0));
+  for(const id of touched){const b=rawBasins[id],poly=clipBelow(t.map(i=>p[i]),b.spill);if(poly.length<3)continue;b.polygons.push(poly);const m=polyMetrics(poly,b.spill);b.area+=m.area;b.volume+=m.volume}
+ }
+ const down=new Int32Array(n);down.fill(-1);const rawDown=new Int32Array(n);rawDown.fill(-1);
+ for(let u=0;u<n;u++){
+  let best=0,rawBest=0;
+  for(const v of adj[u]){const len=Math.hypot(p[u].x-p[v].x,p[u].y-p[v].y);if(len<1e-10)continue;
+   const slope=(fill[u]-fill[v])/len;if(slope>best+1e-12){best=slope;down[u]=v}
+   const rawSlope=(p[u].z-p[v].z)/len;if(rawSlope>rawBest+1e-12){rawBest=rawSlope;rawDown[u]=v}
+  }
+  if(down[u]<0&&!boundary[u])down[u]=parent[u];
+  if(boundary[u])down[u]=-1;
+ }
+ // Accumulate plan-area weights from upstream vertices to downstream vertices.
+ const accum=Float64Array.from(weights);
+ for(let k=order.length-1;k>=0;k--){const u=order[k],v=down[u];if(v>=0)accum[v]+=accum[u]}
+ // Trace each vertex to a depression or to the terrain boundary.
+ const target=new Int32Array(n);target.fill(-2);
+ for(const u of order){if(group[u]>=0)target[u]=group[u];else if(down[u]<0)target[u]=-1;else target[u]=target[down[u]];if(target[u]>=0)rawBasins[target[u]].catchment+=weights[u]}
+ basins=rawBasins.filter(b=>b.area>=Number($('area').value)).sort((a,b)=>b.volume-a.volume);
+ basins.forEach((b,i)=>{b.id=i+1;b.number=i+1});
+ const outlets=[];for(let i=0;i<n;i++)if(boundary[i]&&accum[i]>triArea*.005)outlets.push({index:i,area:accum[i]});
+ outlets.sort((a,b)=>b.area-a.area);const selectedOutlets=[];
+ for(const o of outlets){if(selectedOutlets.every(q=>Math.hypot(p[q.index].x-p[o.index].x,p[q.index].y-p[o.index].y)>3))selectedOutlets.push(o);if(selectedOutlets.length>=20)break}
+ const flowPaths=[];const stride=Math.max(1,Math.floor(n/100));for(let i=0;i<n;i+=stride){const path=[i];let u=i;for(let k=0;k<Math.min(n,250)&&rawDown[u]>=0;k++){u=rawDown[u];path.push(u)}if(path.length>3)flowPaths.push(path)}
+ $('csvBtn').disabled=!basins.length;$('areaTotal').textContent=fmt(triArea/10000,3);$('relief').textContent=fmt(p.reduce((m,v)=>Math.max(m,v.z),-Infinity)-p.reduce((m,v)=>Math.min(m,v.z),Infinity),2);$('totalVolume').textContent=fmt(basins.reduce((sum,b)=>sum+b.volume,0),2)+' м³';
+ renderBasins();model.adj=adj;model.edgeCount=edgeCount;model.boundary=boundary;model.boundaryEdges=boundaryEdges;model.fill=fill;model.depth=depth;model.parent=parent;model.order=order;model.route=down;model.down=down;model.rawDown=rawDown;model.accum=accum;model.outlets=selectedOutlets;model.target=target;model.flowPaths=flowPaths;model.basinOf=group;model.triArea=triArea;
 }
 function clipBelow(tri,z){let poly=tri.map(p=>({x:p.x,y:p.y,z:p.z})),out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ina=a.z<z,inb=b.z<z;if(ina)out.push(a);if(ina!==inb){const t=(z-a.z)/(b.z-a.z);out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z})}}return out}
 function polyMetrics(a,spill){let ar=0,v=0;for(let i=1;i<a.length-1;i++){const p=a[0],q=a[i],r=a[i+1],area=Math.abs((q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x))/2;ar+=area;v+=area*Math.max(0,spill-(p.z+q.z+r.z)/3)}return {area:ar,volume:v}}
 function renderBasins(){const el=$('basinList');el.innerHTML='';if(!basins.length){el.innerHTML='<p class="hint">За заданими фільтрами понижень не виявлено.</p>';return}basins.forEach((b,i)=>{const d=document.createElement('div');d.className='result'+(selected===i?' selected':'');const btn=document.createElement('button');btn.innerHTML='<b>№ '+b.id+' · '+fmt(b.depth*100,1)+' см</b><small>'+fmt(b.area,1)+' м² · '+fmt(b.volume,2)+' м³ до переливу</small>';btn.onclick=()=>{selected=i;renderBasins();showSelected();draw()};d.append(btn);el.append(d)})}
-function showSelected(){const b=basins[selected];$('selectedInfo').innerHTML=b?'<b>Пониження № '+b.id+'</b><br>Мінімальна відмітка: '+fmt(model.pts[b.low].z,3)+' м<br>Відмітка переливу: '+fmt(b.spill,3)+' м<br>Глибина: '+fmt(b.depth,3)+' м<br>Площа: '+fmt(b.area,2)+' м²<br>Об’єм до переливу: '+fmt(b.volume,2)+' м³<br>Вершин зони: '+b.vertices+'<br><span class="hint">Оцінка водозбору за графом: '+fmt(b.catchment,0)+' вершин (не площа у м²).</span>':'Виберіть пониження у списку.'}
+function showSelected(){const b=basins[selected];$('selectedInfo').innerHTML=b?'<b>Пониження № '+b.id+'</b><br>Мінімальна відмітка: '+fmt(model.pts[b.low].z,3)+' м<br>Відмітка переливу: '+fmt(b.spill,3)+' м<br>Глибина: '+fmt(b.depth,3)+' м<br>Площа: '+fmt(b.area,2)+' м²<br>Об’єм до переливу: '+fmt(b.volume,2)+' м³<br>Планова площа водозбору за TIN: '+fmt(b.catchment,2)+' м²<br><span class="hint">Водозбір оцінено за розподілом планових площ трикутників TIN уздовж розрахункового напрямку стоку.</span>':'Виберіть пониження у списку.'}
 function fit(){if(!model)return;zoom3d=1;const p=model.pts;bounds=p.reduce((b,v)=>({minX:Math.min(b.minX,v.x),maxX:Math.max(b.maxX,v.x),minY:Math.min(b.minY,v.y),maxY:Math.max(b.maxY,v.y)}),{minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});const w=canvas.clientWidth,h=canvas.clientHeight,pad=45;scale=Math.min((w-pad*2)/(bounds.maxX-bounds.minX||1),(h-pad*2)/(bounds.maxY-bounds.minY||1));offset={x:w/2-(bounds.minX+bounds.maxX)/2*scale,y:h/2+(bounds.minY+bounds.maxY)/2*scale};draw()}
 function xy(p){return [p.x*scale+offset.x,-p.y*scale+offset.y]}
 function color(z,min,max){const t=Math.max(0,Math.min(1,(z-min)/(max-min||1)));const stops=[[28,111,154],[72,161,157],[202,195,112],[198,106,66]];const x=t*3,i=Math.min(2,Math.floor(x)),u=x-i;const c=stops[i].map((v,k)=>Math.round(v*(1-u)+stops[i+1][k]*u));return 'rgb('+c.join(',')+')'}
 function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;ctx.clearRect(0,0,w,h);ctx.fillStyle='#f2f6f8';ctx.fillRect(0,0,w,h);if(!model){ctx.strokeStyle='#e3ebef';ctx.lineWidth=1;for(let x=0;x<w;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}return}if(viewMode==='3d'){draw3d();return}const p=model.pts,zs=p.map(v=>v.z),min=zs.reduce((a,b)=>Math.min(a,b),Infinity),max=zs.reduce((a,b)=>Math.max(a,b),-Infinity);
  for(const t of model.faces){const a=xy(p[t[0]]),b=xy(p[t[1]]),c=xy(p[t[2]]);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();ctx.fillStyle=color((p[t[0]].z+p[t[1]].z+p[t[2]].z)/3,min,max);ctx.fill();if($('showEdges').checked){ctx.strokeStyle='#173f5520';ctx.lineWidth=.55;ctx.stroke()}}
  if($('showContours').checked){const interval=.25,first=Math.ceil(min/interval)*interval;ctx.strokeStyle='#ffffffd0';ctx.lineWidth=1;for(let level=first;level<=max;level+=interval){for(const t of model.faces){const tri=t.map(i=>p[i]),hits=[];for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3];if((a.z<level&&b.z>=level)||(b.z<level&&a.z>=level)){const u=(level-a.z)/(b.z-a.z);hits.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u])}}if(hits.length===2){const a=[hits[0][0]*scale+offset.x,-hits[0][1]*scale+offset.y],b=[hits[1][0]*scale+offset.x,-hits[1][1]*scale+offset.y];ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}}}}
- if($('showBasins').checked)basins.forEach((b,i)=>{if(i===selected||selected<0){ctx.fillStyle=i===selected?'#f28b2d55':'#e98a3233';ctx.strokeStyle=i===selected?'#b85c1b':'#d77a28';ctx.lineWidth=i===selected?2:1;for(const t of model.faces)if(t.some(j=>b.set.has(j))){const a=xy(p[t[0]]),q=xy(p[t[1]]),r=xy(p[t[2]]);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...q);ctx.lineTo(...r);ctx.closePath();ctx.fill();ctx.stroke()}}const q=xy(p[b.low]);ctx.fillStyle='#c6532d';ctx.beginPath();ctx.arc(q[0],q[1],4,0,Math.PI*2);ctx.fill()});
- if($('showFlow').checked){ctx.strokeStyle='#164f76a0';ctx.lineWidth=1;for(let i=0;i<p.length;i+=Math.max(1,Math.floor(p.length/1800))){const j=model.route[i];if(j<0)continue;const a=xy(p[i]),b=xy(p[j]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(a[0]+(b[0]-a[0])*.55,a[1]+(b[1]-a[1])*.55);ctx.stroke()}}
+ if($('showBasins').checked)basins.forEach((b,i)=>{if(i===selected||selected<0){ctx.fillStyle=i===selected?'#f28b2d55':'#18a6c733';ctx.strokeStyle=i===selected?'#b85c1b':'#168aa0';ctx.lineWidth=i===selected?1.8:.8;for(const poly of b.polygons){const q=poly.map(v=>xy(v));ctx.beginPath();ctx.moveTo(...q[0]);for(let k=1;k<q.length;k++)ctx.lineTo(...q[k]);ctx.closePath();ctx.fill();ctx.stroke()}}});
+ if($('showFlow').checked){for(let i=0;i<p.length;i+=Math.max(1,Math.floor(p.length/2200))){const j=model.rawDown[i];if(j<0)continue;const a=xy(p[i]),b=xy(p[j]);ctx.strokeStyle='#164f76a0';ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(a[0]+(b[0]-a[0])*.6,a[1]+(b[1]-a[1])*.6);ctx.stroke()}}
+ if($('showStreams').checked){const threshold=model.triArea*.003;for(let i=0;i<p.length;i++){const j=model.down[i];if(j<0||model.accum[i]<threshold)continue;const a=xy(p[i]),b=xy(p[j]);ctx.strokeStyle='#087ca8aa';ctx.lineWidth=Math.min(5,.7+Math.sqrt(model.accum[i]/model.triArea)*7);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}}
+ if($('showArrows').checked){const occupied=new Set();ctx.strokeStyle='#244c60';ctx.lineWidth=1.1;ctx.beginPath();for(let i=0;i<p.length;i++){const j=model.rawDown[i];if(j<0)continue;const a=xy(p[i]),b=xy(p[j]),key=Math.floor(a[0]/29)+','+Math.floor(a[1]/29);if(occupied.has(key))continue;occupied.add(key);const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),ex=a[0]+Math.cos(ang)*10,ey=a[1]+Math.sin(ang)*10;ctx.moveTo(a[0],a[1]);ctx.lineTo(ex,ey);ctx.lineTo(ex-4*Math.cos(ang-.5),ey-4*Math.sin(ang-.5));ctx.moveTo(ex,ey);ctx.lineTo(ex-4*Math.cos(ang+.5),ey-4*Math.sin(ang+.5))}ctx.stroke()}
+ if($('showCandidates').checked)basins.forEach((b,i)=>{const q=xy(p[b.low]);ctx.beginPath();ctx.arc(q[0],q[1],i===selected?10:8,0,Math.PI*2);ctx.fillStyle=i===selected?'#bf5c0c':'#e88729';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.font='600 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(b.number),q[0],q[1])});
+ if($('showOutlets').checked)for(const o of model.outlets){const q=xy(p[o.index]);ctx.fillStyle='#6341a0';ctx.fillRect(q[0]-3,q[1]-3,6,6)}
  if($('showPoints').checked){ctx.fillStyle='#173f55';for(let i=0;i<p.length;i+=Math.max(1,Math.floor(p.length/5000))){const q=xy(p[i]);ctx.fillRect(q[0]-1,q[1]-1,2,2)}}
  if(anim)drawFlowParticles(p.map(v=>xy(v)));
 }
 function drawFlowParticles(projected){if(!model.flowPaths?.length)return;for(let k=0;k<model.flowPaths.length;k++){const path=model.flowPaths[k];if(path.length<2)continue;const phase=animFrame/2.2+k*5.37,step=Math.floor(phase)%(path.length-1),u=phase-Math.floor(phase),a=projected[path[step]],b=projected[path[step+1]],x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u,tx=b[0]-a[0],ty=b[1]-a[1],len=Math.hypot(tx,ty)||1;ctx.strokeStyle='#ffffff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-tx/len*7,y-ty/len*7);ctx.lineTo(x+tx/len*7,y+ty/len*7);ctx.stroke();ctx.fillStyle='#f07819';ctx.beginPath();ctx.arc(x,y,4.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8b3e0b';ctx.lineWidth=1;ctx.stroke()}}
 function draw3d(){const p=model.pts,w=canvas.clientWidth,h=canvas.clientHeight,zs=p.map(v=>v.z),min=zs.reduce((a,b)=>Math.min(a,b),Infinity),max=zs.reduce((a,b)=>Math.max(a,b),-Infinity),cx=(bounds.minX+bounds.maxX)/2,cy=(bounds.minY+bounds.maxY)/2,span=Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY)||1,s=Math.min(w,h)*.78/span*zoom3d;const c=Math.cos(rot.y),sn=Math.sin(rot.y),cxr=Math.cos(rot.x),sxr=Math.sin(rot.x),pts=p.map(v=>{const x=(v.x-cx)*s,y=(v.y-cy)*s,z=(v.z-(min+max)/2)*s*.8;const X=x*c-y*sn,Y=x*sn+y*c;return [w/2+X,h/2+(Y*sxr-z*cxr)*.75]});for(const t of model.faces){const a=pts[t[0]],b=pts[t[1]],d=pts[t[2]];ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...d);ctx.closePath();ctx.fillStyle=color((p[t[0]].z+p[t[1]].z+p[t[2]].z)/3,min,max);ctx.fill();if($('showEdges').checked){ctx.strokeStyle='#173f5540';ctx.lineWidth=.45;ctx.stroke()}}if($('showBasins').checked)basins.forEach(b=>{const q=pts[b.low];ctx.fillStyle='#c6532d';ctx.beginPath();ctx.arc(q[0],q[1],4,0,Math.PI*2);ctx.fill()});if(anim)drawFlowParticles(pts)}
-['showEdges','showContours','showFlow','showBasins','showPoints','depth','area'].forEach(id=>$(id).addEventListener('change',()=>{if(model&&['depth','area'].includes(id)){analyse();showSelected()}draw()}));
+['showEdges','showContours','showFlow','showArrows','showStreams','showBasins','showCandidates','showOutlets','showPoints','depth','area'].forEach(id=>$(id).addEventListener('change',()=>{if(model&&['depth','area'].includes(id)){analyse();showSelected()}draw()}));
 $('fitBtn').onclick=fit;$('zoomIn').onclick=()=>{if(viewMode==='3d')zoom3d=Math.min(zoom3d*1.25,12);else scale*=1.2;draw()};$('zoomOut').onclick=()=>{if(viewMode==='3d')zoom3d=Math.max(zoom3d/1.25,.08);else scale/=1.2;draw()};
 $('planTab').onclick=()=>setView('plan');$('threeTab').onclick=()=>setView('3d');function setView(v){viewMode=v;$('planTab').classList.toggle('active',v==='plan');$('threeTab').classList.toggle('active',v==='3d');draw()}
 $('flowBtn').onclick=()=>{if(!model){setStatus('Спочатку завантажте поверхню або демонстраційний приклад.',true);return}anim=!anim;$('flowBtn').classList.toggle('active',anim);$('flowBtn').textContent=anim?'Зупинити анімацію':'Анімація стоку';if(anim){if(!model.flowPaths?.length){setStatus('Для цієї поверхні не побудовано ліній стоку.',true);anim=false;$('flowBtn').classList.remove('active');$('flowBtn').textContent='Анімація стоку';return}animate()}};function animate(){if(!anim)return;animFrame=(animFrame+1)%100000;draw();animRequest=requestAnimationFrame(animate)}
