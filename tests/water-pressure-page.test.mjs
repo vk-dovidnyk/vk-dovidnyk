@@ -431,6 +431,20 @@ test("поля компактні на комп'ютері й зручні дл�
   assert.ok(Math.max(...(await heights())) <= 38);
   const bottom = await page.evaluate(() => { scrollTo(0, 0); return document.querySelector(".input-panel").getBoundingClientRect().bottom; });
   assert.ok(bottom < 600, "усі основні поля вміщуються на перший екран ноутбука");
+  for (const width of [1241, 1280, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [data, result, cut] = await page.evaluate(() => {
+      const w = (s) => document.querySelector(s).getBoundingClientRect().width, pen = document.createElement("canvas").getContext("2d");
+      const cut = [...document.querySelectorAll(".input-panel select")].filter((e) => e.checkVisibility() && e.id !== "segmentUse").filter((e) => {
+        const c = getComputedStyle(e);
+        pen.font = `${c.fontSize} Onest`;
+        return pen.measureText(e.selectedOptions[0].textContent).width > e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 16;
+      }).map((e) => e.id);
+      return [w(".input-panel"), w("#result"), cut];
+    });
+    assert.ok(Math.abs(data - result) < 1, `${width}: дані й результат однакової ширини`);
+    assert.deepEqual(cut, [], `${width}: вибране значення видно повністю`);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(Math.min(...(await heights())) >= 44);
   assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("flow")).fontSize)) >= 16);

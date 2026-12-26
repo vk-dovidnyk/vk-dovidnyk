@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="../assets/site.css">
 <style>
 .input-panel,.checks-panel{display:flex;flex-direction:column;gap:12px}
-.work{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"data result" "checks result";gap:16px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"data result" "checks result";gap:16px}
 .input-panel{grid-area:data}.result-panel{grid-area:result}.checks-panel{grid-area:checks}
 .work .panel{padding:16px 18px}.work h2{font-size:20px}
 .mark-more{position:relative}.mark-more summary{cursor:pointer;list-style:none;min-height:32px;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}.mark-more summary::-webkit-details-marker{display:none}
@@ -17,6 +17,7 @@
 .fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 12px;align-items:end}
 .fields:has(.field-error){align-items:start}
 .field{grid-column:span 2}.field.half{grid-column:span 1}.field.wide{grid-column:span 3}
+@media(min-width:1241px) and (max-width:1340px){#levelDetails .field{grid-column:span 3}#material{padding-left:4px;font-size:14px}}
 @media(min-width:861px){.half select{padding:0 0 0 6px;font-size:14px}}
 .lbl{font-size:var(--label-size);line-height:1.3;color:var(--muted)}
 .steel-mode :is(#materialField,#steelSeriesField,#pipeSizeField){grid-column:span 3}
@@ -39,12 +40,12 @@
 #scheme .empty{margin:60px auto;max-width:34ch;text-align:center;color:var(--muted)}
 .metric{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:7px 0;border-bottom:1px solid var(--line)}
 .metric .k{flex:1 0 auto;color:var(--muted);font-size:15px}
-.metric .v{font-weight:600;margin-left:auto}.metric .u{font-size:14px;color:var(--muted)}
+.metric .v{font-weight:600;margin-left:auto}.metric .u{font-size:14px;color:var(--muted)}.metric .u:empty{display:none}
 #metrics .metric:first-child{margin-bottom:6px;padding:12px 16px;border:0;border-radius:10px;background:var(--tint)}
 #metrics .metric:first-child .k{flex:0 0 100%}#metrics .metric:first-child .v{margin-left:0;font-size:38px;font-weight:700;line-height:1.2;letter-spacing:-.01em}#metrics .metric:first-child .u{font-size:16px}
 .metric.warn .v{color:var(--warn)}.metric.bad .v{color:var(--bad)}
 #metrics .metric.warn:first-child{background:var(--warn-bg)}#metrics .metric.bad:first-child{background:var(--bad-bg)}
-.rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:0 24px}.rest .metric{padding:5px 0}.rest .metric:last-child{grid-column:1/-1}.rest .metric .k,.rest .metric .v{font-size:14px}.rest .metric .u{font-size:13px}
+.rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0 24px}.rest .metric{padding:5px 0}.rest .metric:last-child{grid-column:1/-1}.rest .metric .k,.rest .metric .v{font-size:14px}.rest .metric .u{font-size:13px}
 .sheet-note{margin:0;font-size:14px;color:var(--muted)}.sheet-note:empty{display:none}
 #scheme text{font:400 13px var(--sans);fill:var(--muted);paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
 #scheme .num{font:600 16px var(--sans);fill:var(--ink)}#scheme .big{font-size:17px}
@@ -207,8 +208,8 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 </select></div>
 <div class="field wide" id="flowField"><label for="flow">Витрата Q <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо одиниць витрати" data-tip="Витрата автоматично перераховується з вибраної одиниці в одиниці, потрібні для гідравлічного розрахунку.">i</span></label><div class="pair"><input id="flow" type="number" min="0.001" step="any" value="10"><select id="flowUnit" aria-label="Одиниця витрати"><option value="ls">л/с</option><option value="m3h">м³/год</option></select></div></div>
 <div class="field wide" id="lengthField"><label for="length">Довжина L, м</label><input id="length" type="number" min="0.01" step="any" value="100"></div>
-<div class="field" id="materialField"><label for="material">Матеріал</label><select id="material"><option value="pe">Поліетилен PE</option><option value="steel">Сталь зварна</option></select></div><div class="field" id="steelSeriesField" hidden><label for="steelSeries">Ряд труб</label><select id="steelSeries"><option value="electric">Електрозварна</option><option value="din">DIN / EN</option><option value="waterGas">Водогазопровідна</option></select></div><div class="field half" id="peGradeField"><label for="peGrade">Марка PE</label><select id="peGrade"><option value="PE100">PE100</option><option value="PE80">PE80</option></select></div><div class="field half" id="peSdrField"><label for="peSdr">SDR</label><select id="peSdr"></select></div>
-<div class="field" id="pipeSizeField"><label for="pipeSize"><span id="pipeSizeLabel">Діаметр труби d, мм</span> <span class="info-tip" id="pipeSizeTip" tabindex="0" role="button" aria-label="Пояснення щодо вибору діаметра" data-tip="">i</span></label><select id="pipeSize"></select></div><div class="field wide" id="steelWallField" hidden><label for="steelWall">Товщина стінки e, мм <span class="info-tip" id="steelWallHint" tabindex="0" role="button" aria-label="Пояснення щодо вибору товщини стінки" data-tip="Для частини розмірів доступні товщини за таблицею ДСТУ 8943:2019; для решти товщину потрібно вказати за відповідним стандартом або документацією на трубу.">i</span></label><select id="steelWall"></select><input id="steelWallManual" type="number" min="0.1" step="0.1" placeholder="За документацією на трубу" hidden></div>
+<div class="field" id="materialField"><label for="material">Матеріал</label><select id="material"><option value="pe">Поліетилен PE</option><option value="steel">Сталь зварна</option></select></div><div class="field" id="steelSeriesField" hidden><label for="steelSeries">Ряд труб</label><select id="steelSeries"><option value="electric">Електрозварна</option><option value="din">DIN / EN</option><option value="waterGas">Водогазопровідна</option></select></div><div class="field half" id="peGradeField"><label for="peGrade">PE</label><select id="peGrade"><option value="PE100">100</option><option value="PE80">80</option></select></div><div class="field half" id="peSdrField"><label for="peSdr">SDR</label><select id="peSdr"></select></div>
+<div class="field" id="pipeSizeField"><label for="pipeSize"><span id="pipeSizeLabel">Діаметр d, мм</span> <span class="info-tip" id="pipeSizeTip" tabindex="0" role="button" aria-label="Пояснення щодо вибору діаметра" data-tip="">i</span></label><select id="pipeSize"></select></div><div class="field wide" id="steelWallField" hidden><label for="steelWall">Товщина стінки e, мм <span class="info-tip" id="steelWallHint" tabindex="0" role="button" aria-label="Пояснення щодо вибору товщини стінки" data-tip="Для частини розмірів доступні товщини за таблицею ДСТУ 8943:2019; для решти товщину потрібно вказати за відповідним стандартом або документацією на трубу.">i</span></label><select id="steelWall"></select><input id="steelWallManual" type="number" min="0.1" step="0.1" placeholder="За документацією на трубу" hidden></div>
 <div class="field wide"><label for="initialPressure">Тиск на початку, м вод. ст. <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо початкового тиску" data-tip="Введіть надлишковий тиск на початку ділянки, виражений у метрах водяного стовпа. Баланс напору: Hкін = Hпоч − Δz − hтер − hмісц. Переведення тиску: Hпоч = p/(ρg); орієнтовно 1 бар ≈ 10,2 м вод. ст. Від'ємний результат означає недостатній початковий напір для заданого підйому та втрат. Абсолютний тиск не вводити.">i</span></label><input id="initialPressure" type="number" min="0" step="any" placeholder="Напр., 30,6"></div>
 <div class="field wide" id="geometryField"><span class="lbl">Розміри труби <span class="info-tip" id="pipeSource" tabindex="0" role="button" aria-label="Джерело та примітка щодо геометрії труби" data-tip="Оберіть типорозмір труби, щоб переглянути джерело та примітку.">i</span></span><div class="chips" id="pipeDims">Оберіть типорозмір.</div></div>
 </div>
@@ -373,7 +374,7 @@ function populateSizes(){
  sizes.forEach(x=>{const o=document.createElement("option");o.value=String(x.value);o.textContent=x.text;sel.appendChild(o);});
  if(!sizes.length)sel.innerHTML='<option value="">Немає типорозмірів для обраного SDR</option>';
  const def=sizes.find(x=>x.value===previous)||sizes.find(x=>x.value===(pe?110:200))||sizes[0];if(def)sel.value=String(def.value);
- $("pipeSizeLabel").textContent=pe?"Діаметр труби d, мм":"Умовний прохід DN, мм";
+ $("pipeSizeLabel").textContent=pe?"Діаметр d, мм":"Умовний прохід DN, мм";
  $("pipeSizeTip").dataset.tip=pe?"Поліетиленову трубу обирають за зовнішнім діаметром, указаним у її позначенні. Показано діаметри, для яких у довідковій таблиці є товщина стінки для вибраного SDR.":"Зовнішній діаметр OD визначається за таблицею відповідності DN–OD для обраного ряду сталевих труб. Відсутні типорозміри не підставляються.";
  updatePipe();
 }
@@ -520,7 +521,7 @@ function run(){
  const hMetric=metric("Сумарні втрати HΣ",fmt(outputHsum,3),"м"+approx);
  const endMetric=outputRemain===null?"":metric("Розрахунковий тиск у кінці ділянки",fmt(outputRemain,3),"м вод. ст."+approx,pressureFail?"bad":"");
  $("metrics").innerHTML=endMetric+hMetric+vMetric;
- $("restMetrics").innerHTML=iMetric+metric("Втрати на тертя Hтер",fmt(outputHf,3),"м"+approx)+metric("Місцеві втрати Hмісц",fmt(hl,3),"м"+($("localMode").value==="percent"?approx:""))+metric("Коефіцієнт опору λ",fmt(r.lambda,6),"за К.1–К.2")+metric("Число Рейнольдса Re",fmt(r.Re,0),regime.label);
+ $("restMetrics").innerHTML=iMetric+metric("Втрати на тертя Hтер",fmt(outputHf,3),"м"+approx)+metric("Місцеві втрати Hмісц",fmt(hl,3),"м"+($("localMode").value==="percent"?approx:""))+metric("Коефіцієнт опору λ",fmt(r.lambda,6),"")+metric("Число Рейнольдса Re",fmt(r.Re,0),regime.label);
  $("velocityCheck").innerHTML=velocityResult.checks.map(x=>'<details class="velocity-check '+x.cls+'"><summary>'+x.label+': '+x.title.charAt(0).toLowerCase()+x.title.slice(1)+'</summary>'+x.detail+'<br><span>Джерело: '+x.source+'.</span></details>').join("");
  const allWarnings=[...critical,...warnings];$("warnings").innerHTML=allWarnings.map(x=>`<div class="status ${critical.includes(x)?"bad":"warn"}">${x}</div>`).join("");$("warningDetails").hidden=allWarnings.length===0;$("warningSummary").textContent=critical.length?`${pressureFail?"Критичні зауваження":"Зауваження"} та застереження (${allWarnings.length})`:`Застереження (${warnings.length})`;$("infoNotes").innerHTML=infoNotes.map(x=>`<div class="status info">${x}</div>`).join("");$("infoDetails").hidden=infoNotes.length===0;$("infoSummary").textContent=`Інформаційні примітки (${infoNotes.length})`;
  let rows=[["Призначення ділянки",$("segmentUse").selectedOptions[0].dataset.full],...($("material").value==="pe"?[]:[["Умовний прохід DN",String(dn.dn)+" мм"]]),...velocityResult.checks.map(x=>["Швидкість: "+x.label.charAt(0).toLowerCase()+x.label.slice(1),x.title+". "+x.detail]),["Матеріал / серія",mmName],["Джерело типорозміру",$("material").value==="steel"?(p.source||p.status||"Довідкова таблиця DN–OD"):"Довідкова таблиця труб PE цього сайту"],["Стандарт / специфікація труби",$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)"],["Тип труби",$("material").value==="steel"?"Сталь · "+$("steelSeries").selectedOptions[0].textContent:"Поліетилен PE"],["OD",fmt(OD,1)+" мм"],["Товщина стінки e",fmt(e,2)+" мм"],["ID для розрахунку",fmt(IDmm,2)+" мм"],["Витрата Q (введено)",fmt(rawFlow,3)+(flowUnit==="m3h"?" м³/год":" л/с")],["Витрата Q (для розрахунку)",fmt(Ql,3)+" л/с"],["Еквівалент Q",fmt(Ql*3.6,3)+" м³/год"],["Довжина L",fmt(L,2)+" м"],["Температура води",$("waterTemp").value==="manual"?"ν введено вручну":$("waterTemp").value+" °C"],["Кінематична в'язкість ν",fmtNu(nu)+" м²/с"],["Параметри ДБН",row.label],["m",fmt(row.m,3)],["A₀",fmt(row.A0,3)],["A₁",fmt(row.A1*factor,6)],["C з температурною поправкою",fmt(r.C,6)],["Re",fmt(r.Re,0)],["Режим течії",regime.label+(regime.confirmed?"":" (застосовність К.1–К.2 не підтверджена)")],["λ",fmt(r.lambda,6)],["Метод",methodName],["Коефіцієнт місцевих опорів",localText],["Гідравлічний ухил i",fmt(outputI,7)+" м/м"],["Втрати на тертя",fmt(outputHf,3)+" м"],["Місцеві втрати",fmt(hl,3)+" м"],["Сумарні втрати",fmt(outputHsum,3)+" м"],["Початковий надлишковий тиск",initialPressureText===""?"Не задано":fmt(n("initialPressure"),3)+" м вод. ст."],["Геодезична різниця відміток",fmt(elevationSigned,3)+" м ("+($( "elevationDirection").value==="rise"?"підйом":"спуск")+")"],["Розрахунковий надлишковий тиск у кінці ділянки",outputRemain===null?"Не розраховано — не задано початковий тиск":fmt(outputRemain,3)+" м вод. ст."],];
@@ -630,7 +631,7 @@ function niceStep(range){
 }
 function drawScheme(){
  const c=lastResult.reportData.calc,H=c.H,known=c.initial!==null,dz=known?c.dz:0;
- const p0=known?c.initial:0,end=p0-H,W=Math.max(280,$("scheme").clientWidth),small=W<520,h=!small?300:matchMedia("(min-width:1241px)").matches?280:236;
+ const p0=known?c.initial:0,end=p0-H,W=Math.max(280,$("scheme").clientWidth),small=W<520,h=!small?300:matchMedia("(min-width:1241px)").matches?290:236;
  const x0=small?50:58,x1=W-(small?120:128),top=small?28:34,bottom=h-34;
  let lo=known?Math.min(0,dz,end):end,hi=known?Math.max(p0,dz,0):0;
  const step=niceStep(Math.max(hi-lo,0.01));lo=Math.floor(lo/step+1e-9)*step;hi=Math.ceil(hi/step-1e-9)*step;if(hi-lo<step)lo=hi-step;
