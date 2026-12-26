@@ -1,0 +1,9 @@
+material,material_name,coefficient,network,value,source
+concrete,Залізобетон,manning,all,0.013,"PPI Handbook of PE Pipe, 2nd ed., Table 2-11: typical design n=0,013 for concrete; довідкове, не ДБН."
+concrete,Залізобетон,pavlovsky_n1,all,0.014,"Лукиних А. А., Лукиних Н. А., 1974, вступ: n₁=0,014 для самопливних бетонних і залізобетонних колекторів"
+pvc,ПВХ,manning,all,0.009,"Uni-Bell PVC Pipe Design and Construction Handbook, 2012, ch. 9, p. 9.82: n=0,009 для гідравлічного проєктування самопливної каналізації з PVC."
+pe,ПЕ,manning,domestic,0.01,"PPI Handbook of PE Pipe, 2nd ed., Table 2-11: n=0,009 для чистої води; примітка рекомендує n=0,010 для побутових стоків. Для дощової води встановлено 0,009 як довідкове значення для води."
+pe,ПЕ,manning,storm,0.009,"PPI Handbook of PE Pipe, 2nd ed., Table 2-11: n=0,009 для чистої води; примітка рекомендує n=0,010 для побутових стоків. Для дощової води встановлено 0,009 як довідкове значення для води."
+castiron,Чавун,manning,all,0.013,"PPI Handbook of PE Pipe, 2nd ed., Table 2-11: typical design n=0,013 для неізольованого чавуну; довідкове значення."
+ceramic,Кераміка,manning,all,0.013,"PPI Handbook of PE Pipe, 2nd ed., Table 2-11: typical design n=0,013 для vitrified clay; довідкове значення."
+ceramic,Кераміка,pavlovsky_n1,all,0.014,"Лукиних А. А., Лукиних Н. А., 1974, вступ: n₁=0,014 для самопливних керамічних колекторів"

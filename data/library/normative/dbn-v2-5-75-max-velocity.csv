@@ -1,0 +1,6 @@
+network,pipe_material,v_max_m_s
+domestic,metal,8
+domestic,polyethylene_or_pe_lined_concrete,7
+domestic,other_non_metal,4
+storm,metal,10
+storm,non_metal,7
