@@ -3,42 +3,51 @@
 <title>Гідравлічний розрахунок напірного водопроводу v0.5.0 — ВК / ЗВК Довідник</title>
 <link rel="stylesheet" href="../assets/site.css">
 <style>
-.input-panel{display:flex;flex-direction:column;gap:14px}
-.work{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:16px}
+.input-panel,.checks-panel{display:flex;flex-direction:column;gap:12px}
+.work{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"data result" "checks result";gap:16px}
+.input-panel{grid-area:data}.result-panel{grid-area:result}.checks-panel{grid-area:checks}
+.work .panel{padding:16px 18px}.work h2{font-size:20px}
+.mark-more{position:relative}.mark-more summary{cursor:pointer;list-style:none;min-height:32px;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}.mark-more summary::-webkit-details-marker{display:none}
+.mark-more div{position:absolute;right:0;z-index:25;width:min(420px,calc(100vw - 32px));margin-top:4px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 8px 24px rgb(22 38 47/.14);font-size:15px}
+.mark-more p{margin:0 0 8px}.mark-more p:last-child{margin:0}
+@media(max-width:860px){.mark-more div{right:auto;left:0}}
 .panel-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
-.link{min-height:32px;padding:0;border:0;background:none;color:var(--accent);font:600 15px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:hover{color:var(--ink)}
-.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;align-items:end}
+.link{min-height:28px;padding:0;border:0;background:none;color:var(--accent);font:600 14px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:hover{color:var(--ink)}
+.links{display:flex;gap:16px}
+.fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 12px;align-items:end}
 .fields:has(.field-error){align-items:start}
-.field{grid-column:span 2}.field.half{grid-column:span 1}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px}
-.pair select{padding-left:8px;font-size:15px}
+.field{grid-column:span 2}.field.half{grid-column:span 1}.field.wide{grid-column:span 3}
+@media(min-width:861px){.half select{padding:0 0 0 6px;font-size:14px}}
+.lbl{font-size:var(--label-size);line-height:1.3;color:var(--muted)}
+.steel-mode :is(#materialField,#steelSeriesField,#pipeSizeField){grid-column:span 3}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px}
 #steelWallManual{margin:0}
-.mutedbox{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:14px;color:var(--muted)}
-.mutedbox strong{font-weight:500}
-.chips{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:var(--field-h);font-size:14px;line-height:1.3}
 .more summary,.docs summary,.notes summary{cursor:pointer;font-weight:600;padding:8px 0}
-.more summary{font-size:15px;color:var(--accent)}
-.more .fields{padding-top:8px}
-.info-tip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:3px;border:1px solid var(--field-line);border-radius:50%;color:var(--ink);font-size:12px;font-weight:600;line-height:1;cursor:help;position:relative}
+.more{border-top:1px solid var(--line);margin-bottom:-4px}.more summary{padding:9px 0 5px;font-size:14px;color:var(--accent)}
+.more .now{margin-left:6px;font-weight:400;color:var(--ink)}
+.more .fields{padding:6px 0 8px}
+.info-tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:2px;border:1px solid var(--field-line);border-radius:50%;color:var(--muted);font-size:10px;font-weight:600;line-height:1;cursor:help;position:relative}
 .info-tip::after{content:attr(data-tip);display:none;position:absolute;left:0;bottom:calc(100% + 8px);width:min(300px,80vw);padding:10px 12px;border-radius:8px;background:var(--ink);color:#fff;font-size:14px;font-weight:400;line-height:1.4;text-align:left;white-space:normal;z-index:30}
+.info-tip::before{content:"";position:absolute;inset:-12px -12px -4px}
 .info-tip:hover::after,.info-tip:focus::after{display:block}
 @media(max-width:860px){.info-tip::after{position:fixed;left:12px;right:12px;bottom:72px;width:auto}}
 
 .result-panel{display:flex;flex-direction:column;gap:12px;scroll-margin-top:12px}
-#scheme{min-height:330px;display:flex;align-items:stretch}
-#scheme svg{display:block;width:100%;height:330px}
-#scheme .empty{margin:auto;max-width:34ch;text-align:center;color:var(--muted)}
+#scheme{display:flex;align-items:stretch}
+#scheme svg{display:block;width:100%;height:auto}
+#scheme .empty{margin:60px auto;max-width:34ch;text-align:center;color:var(--muted)}
 .metric{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:7px 0;border-bottom:1px solid var(--line)}
 .metric .k{flex:1 0 auto;color:var(--muted);font-size:15px}
 .metric .v{font-weight:600;margin-left:auto}.metric .u{font-size:14px;color:var(--muted)}
-.metric:first-child{margin-bottom:6px;padding:12px 16px;border:0;border-radius:10px;background:var(--tint)}
-.metric:first-child .k{flex:0 0 100%}.metric:first-child .v{margin-left:0;font-size:38px;font-weight:700;line-height:1.2;letter-spacing:-.01em}.metric:first-child .u{font-size:16px}
+#metrics .metric:first-child{margin-bottom:6px;padding:12px 16px;border:0;border-radius:10px;background:var(--tint)}
+#metrics .metric:first-child .k{flex:0 0 100%}#metrics .metric:first-child .v{margin-left:0;font-size:38px;font-weight:700;line-height:1.2;letter-spacing:-.01em}#metrics .metric:first-child .u{font-size:16px}
 .metric.warn .v{color:var(--warn)}.metric.bad .v{color:var(--bad)}
-.metric.warn:first-child{background:var(--warn-bg)}.metric.bad:first-child{background:var(--bad-bg)}
-.scheme-panel{display:flex;flex-direction:column;gap:10px}
+#metrics .metric.warn:first-child{background:var(--warn-bg)}#metrics .metric.bad:first-child{background:var(--bad-bg)}
+.rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:0 24px}.rest .metric{padding:5px 0}.rest .metric:last-child{grid-column:1/-1}.rest .metric .k,.rest .metric .v{font-size:14px}.rest .metric .u{font-size:13px}
 .sheet-note{margin:0;font-size:14px;color:var(--muted)}.sheet-note:empty{display:none}
 #scheme text{font:400 13px var(--sans);fill:var(--muted);paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
-#scheme .num{font:600 16px var(--sans);fill:var(--ink)}#scheme .big{font-size:20px}
+#scheme .num{font:600 16px var(--sans);fill:var(--ink)}#scheme .big{font-size:17px}
 #scheme .tick{font-size:13px}#scheme .loss-t{fill:var(--accent)}#scheme .bad-t{fill:var(--bad)}
 #scheme .on-tint{stroke:var(--tint)}
 #scheme .grid{stroke:var(--soft)}#scheme .water{fill:var(--tint)}#scheme .lack{fill:var(--bad-bg)}
@@ -50,12 +59,12 @@
 .status{padding:0;font-weight:500}
 .status.ok{color:var(--ok)}.status.warn{color:var(--warn)}.status.bad{color:var(--bad)}
 #velocityCheck{display:flex;flex-direction:column;gap:6px}
-#velocityCheck:empty,#metrics:empty{display:none}
-.velocity-check{font-size:15px;line-height:1.4}.velocity-check summary{cursor:pointer;font-weight:500}.velocity-check span{color:var(--muted)}
+#velocityCheck:empty,#metrics:empty,#restMetrics:empty,#resultIntro:empty{display:none}
+.velocity-check{font-size:14px;line-height:1.4}.velocity-check summary{cursor:pointer;font-weight:500}.velocity-check span{color:var(--muted)}
 .velocity-check.ok summary{color:var(--ok)}.velocity-check.warn,.velocity-check.bad{padding:8px 12px;border-radius:8px}
 .velocity-check.warn{background:var(--warn-bg)}.velocity-check.warn summary{color:var(--warn)}
 .velocity-check.bad{background:var(--bad-bg)}.velocity-check.bad summary{color:var(--bad)}
-.notes{font-size:15px}.notes summary{padding:4px 0}
+.notes{font-size:14px}.notes summary{padding:4px 0}
 .notes .status{padding:6px 0;font-weight:400;color:var(--ink)}
 .notes .status.bad{color:var(--bad)}
 
@@ -82,25 +91,29 @@
 .book{max-width:760px;font-family:"STIX Two Math",Cambria,"Times New Roman",serif;font-size:18px;line-height:1.45}
 math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 .eq{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;align-items:center;margin:14px 0 8px}
-.eq math{grid-column:2;font-size:22px}.eq .no{text-align:right}
+.eq math{grid-column:2;font-size:22px}.eq .no{text-align:right}.eq.two .no{grid-column:3;grid-row:1/span 2}
 .where{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:3px 10px;margin:0 0 18px}
-.where dt{grid-column:2}.where .de{grid-column:1}.where dd{grid-column:3;margin:0}
+.where div{display:contents}.where dt{grid-column:2}.where .de{grid-column:1}.where dd{grid-column:3;margin:0}
 .docs .no-note{font:400 14px/1.4 var(--sans);color:var(--muted)}
 .quick{display:none}
-@media(max-width:1100px){
- .work{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1240px){
+ html{scroll-padding-bottom:88px}
+ .work{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"data" "result" "checks"}
  /* Поки результат не на екрані, головні числа видно внизу */
  .quick:not([hidden]){position:sticky;bottom:0;z-index:20;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 14px;padding:11px clamp(16px,3vw,36px);border-top:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:15px;text-decoration:none;box-shadow:0 -4px 14px rgb(22 38 47/.08)}
  .quick strong{font-size:18px}.quick .bad{color:var(--bad)}.quick u{color:var(--accent);font-weight:600}
 }
 @media(max-width:860px){
- .panel{padding:16px}
- #scheme{min-height:290px}#scheme svg{height:290px}#scheme .big{font-size:17px}
+ .panel,.work .panel{padding:16px}
  .steps li{grid-template-columns:1fr}
 }
 @media(max-width:560px){
  .eq{grid-template-columns:0 minmax(0,1fr) 2.4em}.eq math{font-size:20px}
  .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .field,.field.half{grid-column:span 1}.field.wide,.more .field.wide,.steel-mode :is(#pipeSizeField,#steelSeriesField){grid-column:span 2}
+ .steel-mode #materialField{grid-column:span 1}
+ #lengthField,.field:has(>#initialPressure){grid-column:span 1}
+ .more .now{display:block;margin:2px 0 0 16px}
 }
 
 /* Друковані звіти: PDF_REPORT_STANDARD.md */
@@ -119,17 +132,28 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 #printReportRoot .note-page .report-logo{width:25px;height:25px;max-width:25px;max-height:25px;flex-basis:25px}
 #printReportRoot .note-page .report-brand strong{font-size:11pt}
 #printReportRoot .note-page .report-sub{font-size:6.5pt;line-height:1.15}
-#printReportRoot .note-page h1{font-size:12pt;margin:5px 0 6px}
-#printReportRoot .note-page h2{font-size:8.5pt;margin:6px 0 3px;padding-bottom:1px;border-bottom:1px solid #d7e0e5}
+#printReportRoot .note-page h1{font-size:12pt;margin:3px 0 4px}
+#printReportRoot .note-page h2{font-size:8.5pt;line-height:1.3;margin:5px 0 3px;padding-bottom:1px;border-bottom:1px solid #d7e0e5}
 #printReportRoot .note-page p{font-size:7.2pt;line-height:1.18;margin:2px 0}
 #printReportRoot .note-page .report-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:0}
-#printReportRoot .note-page .report-grid p{margin:1px 0;break-inside:avoid}
-#printReportRoot .note-page .report-formula{font-size:7pt;line-height:1.25;padding:4px 7px;margin:3px 0}
+#printReportRoot .note-page .report-grid p{margin:1px 0;line-height:1.2;break-inside:avoid}
+#printReportRoot .note-page .report-steps .wide{grid-column:1/-1}
+#printReportRoot .report-book,#printReportRoot .fx{font-family:"STIX Two Math",Cambria,"Times New Roman",serif}
+#printReportRoot .report-eqs{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;break-inside:avoid}
+#printReportRoot .report-eqs .eq{grid-template-columns:2.6em minmax(0,1fr) 2.6em;margin:1px 0;font-size:9pt}
+#printReportRoot .report-eqs math{font-size:10.5pt}
+#printReportRoot .report-book .where{display:block;columns:3;column-gap:16px;margin:4px 0 0;font-size:7.8pt;line-height:1.25}
+#printReportRoot .report-book .where div{display:block;position:relative;padding-left:1.7em;break-inside:avoid}
+#printReportRoot .report-book .where .de{position:absolute;left:0}
+#printReportRoot .report-book .where dt,#printReportRoot .report-book .where dd{display:inline}
+#printReportRoot .report-book .where dd{margin-left:.3em}
+#printReportRoot .fx{font-size:7.8pt} #printReportRoot .fx b{font:700 7pt Arial,sans-serif}
 #printReportRoot .note-page .report-steps{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:0}
 #printReportRoot .note-page .report-steps p{font-size:7pt;line-height:1.18;margin:2px 0;break-inside:avoid}
-#printReportRoot .note-page .report-status{font-size:7pt;line-height:1.2;padding:4px 6px;margin:4px 0}
+#printReportRoot .note-page .report-status{font-size:7pt;line-height:1.2;padding:4px 6px;margin:3px 0}
+#printReportRoot .note-page .report-status p{margin:1px 0}
 #printReportRoot .note-page .status{font-size:6.8pt;line-height:1.2;padding:3px 5px;margin:2px 0}
-#printReportRoot .note-page h2,#printReportRoot .note-page p,#printReportRoot .note-page .report-formula,#printReportRoot .note-page .report-status{break-inside:avoid}
+#printReportRoot .note-page h2,#printReportRoot .note-page p,#printReportRoot .note-page .report-status{break-inside:avoid}
  #printReportRoot .report-page:last-child{page-break-after:auto;break-after:auto}
  #printReportRoot .report-brand{border-bottom:3px solid #1b8b88;padding-bottom:9px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
  #printReportRoot .report-brand strong{font-size:16pt;color:#12334b}
@@ -147,7 +171,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
  #printReportRoot .report-section:last-child{break-inside:avoid}
  #printReportRoot .history-table th:nth-child(1){width:3%} #printReportRoot .history-table th:nth-child(2),#printReportRoot .history-table th:nth-child(3){width:11%} #printReportRoot .history-table th:nth-child(4){width:12%} #printReportRoot .history-table th:nth-child(n+5):nth-child(-n+12){width:5%} #printReportRoot .history-table th:nth-child(13){width:23%}
  #printReportRoot .report-status{padding:8px;border:1px solid #9eabb3;margin:8px 0}
- #printReportRoot .report-formula{font-family:Consolas,monospace;background:#f1f5f7;padding:8px} #printReportRoot .report-calculation p{margin:5px 0 8px;line-height:1.45;break-inside:avoid} #printReportRoot .report-data p{margin:3px 0 5px;line-height:1.4;break-inside:avoid}
+ #printReportRoot .report-calculation p{margin:5px 0 8px;line-height:1.45;break-inside:avoid} #printReportRoot .report-data p{margin:3px 0 5px;line-height:1.4;break-inside:avoid}
  #printReportRoot a{color:#176d9d;text-decoration:none}
 }
 @page tablepage{size:A4 landscape;margin:12mm 12mm 14mm}
@@ -167,47 +191,54 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <div class="content">
 <main id="main">
 <nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Напірний водопровід</nav>
-<div class="page-head"><h1>Напірний водопровід</h1><span class="mark checked">Формули звірено з ДБН</span></div>
+<div class="page-head"><h1>Напірний водопровід</h1><details class="mark-more"><summary class="mark formulas">Формули звірено з ДБН, таблиці труб ще ні</summary><div>
+<p><strong>Звірено 26.12.2026</strong> з офіційним текстом ДБН В.2.5-74:2013 зі Зміною №1: формули (К.1) і (К.2), коефіцієнти таблиці К.1, межі швидкості таблиці 36 для насосних станцій.</p>
+<p><strong>Ще не звірено:</strong> розміри труб PE і сталі зі стандартами, рядок за рядком. Перевіряйте діаметр і товщину стінки за документацією на трубу.</p>
+<p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
 <div class="work">
 <section class="panel input-panel">
-<div class="panel-head"><h2>Вихідні дані</h2><button class="link" id="example" type="button">Показати приклад</button></div>
+<div class="panel-head"><h2>Вихідні дані</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="reset" type="button">Скинути</button></div></div>
 <div class="fields">
-<div class="field" id="segmentField"><label for="segment">Назва ділянки</label><input id="segment" placeholder="Наприклад, В1–В2"></div>
-<div class="field" id="segmentUseField"><label for="segmentUse">Призначення ділянки <span class="info-tip" id="segmentUseTip" tabindex="0" role="button" aria-label="Пояснення щодо перевірки швидкості" data-tip="Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Швидкість поза рекомендованими межами 0,6–3 м/с калькулятор підсвічує червоним; це рекомендація довідника, а не порушення ДБН.">i</span></label><select id="segmentUse">
+<div class="field wide" id="segmentField"><label for="segment">Назва ділянки</label><input id="segment" placeholder="Наприклад, В1–В2"></div>
+<div class="field wide" id="segmentUseField"><label for="segmentUse">Призначення ділянки <span class="info-tip" id="segmentUseTip" tabindex="0" role="button" aria-label="Пояснення щодо перевірки швидкості" data-tip="Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Швидкість поза рекомендованими межами 0,6–3 м/с калькулятор підсвічує червоним; це рекомендація довідника, а не порушення ДБН.">i</span></label><select id="segmentUse">
 <option value="external" data-full="Зовнішній напірний водовід / розподільча мережа">Зовнішня мережа</option>
 <option value="pumpSuction" data-full="Насосна станція водопостачання — всмоктувальна лінія (табл. 36)">Насосна станція, всмоктувальна лінія</option>
 <option value="pumpDischarge" data-full="Насосна станція водопостачання — напірна лінія (табл. 36)">Насосна станція, напірна лінія</option>
 </select></div>
-<div class="field" id="flowField"><label for="flow">Витрата Q <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо одиниць витрати" data-tip="Витрата автоматично перераховується з вибраної одиниці в одиниці, потрібні для гідравлічного розрахунку.">i</span></label><div class="pair"><input id="flow" type="number" min="0.001" step="any" value="10"><select id="flowUnit" aria-label="Одиниця витрати"><option value="ls">л/с</option><option value="m3h">м³/год</option></select></div></div>
-<div class="field" id="lengthField"><label for="length">Довжина L, м</label><input id="length" type="number" min="0.01" step="any" value="100"></div>
-<div class="field" id="materialField"><label for="material">Матеріал</label><select id="material"><option value="pe">Поліетилен PE</option><option value="steel">Сталь зварна</option></select></div><div class="field" id="steelSeriesField" hidden><label for="steelSeries">Розмірний ряд сталевої труби</label><select id="steelSeries"><option value="electric">Електрозварна</option><option value="din">DIN / EN</option><option value="waterGas">Водогазопровідна</option></select></div><div class="field half" id="peGradeField"><label for="peGrade">Матеріал PE</label><select id="peGrade"><option value="PE100">PE 100</option><option value="PE80">PE 80</option></select></div><div class="field half" id="peSdrField"><label for="peSdr">Серія труб SDR</label><select id="peSdr"></select></div>
-<div class="field" id="pipeSizeField"><label for="pipeSize"><span id="pipeSizeLabel">Діаметр труби d, мм</span> <span class="info-tip" id="pipeSizeTip" tabindex="0" role="button" aria-label="Пояснення щодо вибору діаметра" data-tip="">i</span></label><select id="pipeSize"></select></div><div class="field" id="steelWallField" hidden><label for="steelWall">Товщина стінки e, мм <span class="info-tip" id="steelWallHint" tabindex="0" role="button" aria-label="Пояснення щодо вибору товщини стінки" data-tip="Для частини розмірів доступні товщини за таблицею ДСТУ 8943:2019; для решти товщину потрібно вказати за відповідним стандартом або документацією на трубу.">i</span></label><select id="steelWall"></select><input id="steelWallManual" type="number" min="0.1" step="0.1" placeholder="За документацією на трубу" hidden></div>
-<div class="field"><label for="initialPressure">Тиск на початку, м вод. ст. <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо початкового тиску" data-tip="Введіть надлишковий тиск на початку ділянки, виражений у метрах водяного стовпа. Баланс напору: Hкін = Hпоч − Δz − hтер − hмісц. Переведення тиску: Hпоч = p/(ρg); орієнтовно 1 бар ≈ 10,2 м вод. ст. Від'ємний результат означає недостатній початковий напір для заданого підйому та втрат. Абсолютний тиск не вводити.">i</span></label><input id="initialPressure" type="number" min="0" step="any" placeholder="Напр., 30,6"></div>
-<div class="field half"><label for="elevationDirection">Кінець ділянки <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо геодезичної різниці відміток" data-tip="Геодезична різниця відміток враховується в балансі напору: підйом віднімається, спуск додається. Формула: Hкін = Hпоч − Δz − hтер − hмісц. Величину Δz вводьте додатним числом; знак визначається вибраним напрямком.">i</span></label><select id="elevationDirection"><option value="rise" selected>Вище</option><option value="drop">Нижче</option></select></div>
-<div class="field half"><label for="elevationDifference">Різниця, м</label><input id="elevationDifference" type="number" min="0" step="any" value="0" placeholder="Наприклад, 5,0"></div>
-<div class="field"><label for="localMode">Місцеві опори</label><select id="localMode"><option value="none" selected>Не враховувати</option><option value="percent">Відсоток за К.4</option><option value="zeta">Сума Σζ</option></select></div><div class="field" id="localPercentField" hidden><label for="localPercent">Місцеві втрати, % <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо відсотка місцевих втрат" data-tip="ДБН К.4: якщо даних про фасонні частини/арматуру немає, допускається 10–20 %.">i</span></label><select id="localPercent"><option value="10">10 %</option><option value="15" selected>15 %</option><option value="20">20 %</option></select></div><div class="field" id="zetaField" hidden><label for="zeta">Сума коефіцієнтів Σζ</label><input id="zeta" type="number" min="0" step="any" value="0"></div>
+<div class="field wide" id="flowField"><label for="flow">Витрата Q <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо одиниць витрати" data-tip="Витрата автоматично перераховується з вибраної одиниці в одиниці, потрібні для гідравлічного розрахунку.">i</span></label><div class="pair"><input id="flow" type="number" min="0.001" step="any" value="10"><select id="flowUnit" aria-label="Одиниця витрати"><option value="ls">л/с</option><option value="m3h">м³/год</option></select></div></div>
+<div class="field wide" id="lengthField"><label for="length">Довжина L, м</label><input id="length" type="number" min="0.01" step="any" value="100"></div>
+<div class="field" id="materialField"><label for="material">Матеріал</label><select id="material"><option value="pe">Поліетилен PE</option><option value="steel">Сталь зварна</option></select></div><div class="field" id="steelSeriesField" hidden><label for="steelSeries">Ряд труб</label><select id="steelSeries"><option value="electric">Електрозварна</option><option value="din">DIN / EN</option><option value="waterGas">Водогазопровідна</option></select></div><div class="field half" id="peGradeField"><label for="peGrade">Марка PE</label><select id="peGrade"><option value="PE100">PE100</option><option value="PE80">PE80</option></select></div><div class="field half" id="peSdrField"><label for="peSdr">SDR</label><select id="peSdr"></select></div>
+<div class="field" id="pipeSizeField"><label for="pipeSize"><span id="pipeSizeLabel">Діаметр труби d, мм</span> <span class="info-tip" id="pipeSizeTip" tabindex="0" role="button" aria-label="Пояснення щодо вибору діаметра" data-tip="">i</span></label><select id="pipeSize"></select></div><div class="field wide" id="steelWallField" hidden><label for="steelWall">Товщина стінки e, мм <span class="info-tip" id="steelWallHint" tabindex="0" role="button" aria-label="Пояснення щодо вибору товщини стінки" data-tip="Для частини розмірів доступні товщини за таблицею ДСТУ 8943:2019; для решти товщину потрібно вказати за відповідним стандартом або документацією на трубу.">i</span></label><select id="steelWall"></select><input id="steelWallManual" type="number" min="0.1" step="0.1" placeholder="За документацією на трубу" hidden></div>
+<div class="field wide"><label for="initialPressure">Тиск на початку, м вод. ст. <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо початкового тиску" data-tip="Введіть надлишковий тиск на початку ділянки, виражений у метрах водяного стовпа. Баланс напору: Hкін = Hпоч − Δz − hтер − hмісц. Переведення тиску: Hпоч = p/(ρg); орієнтовно 1 бар ≈ 10,2 м вод. ст. Від'ємний результат означає недостатній початковий напір для заданого підйому та втрат. Абсолютний тиск не вводити.">i</span></label><input id="initialPressure" type="number" min="0" step="any" placeholder="Напр., 30,6"></div>
+<div class="field wide" id="geometryField"><span class="lbl">Розміри труби <span class="info-tip" id="pipeSource" tabindex="0" role="button" aria-label="Джерело та примітка щодо геометрії труби" data-tip="Оберіть типорозмір труби, щоб переглянути джерело та примітку.">i</span></span><div class="chips" id="pipeDims">Оберіть типорозмір.</div></div>
 </div>
-<div class="field full" id="geometryField"><div class="mutedbox"><strong>Геометрія вибраної труби <span class="info-tip" id="pipeSource" tabindex="0" role="button" aria-label="Джерело та примітка щодо геометрії труби" data-tip="Оберіть типорозмір труби, щоб переглянути джерело та примітку.">i</span></strong><div class="chips" id="pipeDims">Оберіть типорозмір.</div></div></div>
 <div hidden id="steelDataLegacyFields"><div class="field full" id="steelStandardField" hidden><label for="steelStandard">Стандарт / джерело типорозмірів сталевої труби</label><select id="steelStandard"><option value="catalog">ДСТУ EN 10217-1:2022</option><option value="dstu8943">ДСТУ 8943:2019 — електрозварні прямошовні, таблиця 1</option><option value="dstu9218">ДСТУ 9218:2023 — прямошовні великого діаметра, Ø426–1420 мм</option><option value="en10224">ДСТУ EN 10224:2019 + Зміна №1 — сталеві труби для води</option><option value="en10217">ДСТУ EN 10217-1:2022 — зварні труби для роботи під тиском</option></select><div class="hint" id="steelStandardHint">Товщину стінки перевіряйте за стандартом або документацією на трубу.</div></div><div class="field" id="steelProcessField" hidden><label for="steelProcess">Тип зварювання / шва за документацією</label><select id="steelProcess"><option value="EW/HFW">EW / HFW — електрозварна прямошовна</option><option value="straight">Прямошовна зварна — спосіб за документацією</option><option value="SAWL">SAWL — прямошовна під флюсом</option><option value="SAWH">SAWH — спіральношовна під флюсом</option><option value="unspecified">Не зазначено в документації</option></select><div class="hint">ДСТУ 8943:2019 поширюється на електрозварні прямошовні труби з високочастотним зварюванням. ДСТУ 9218:2023 — на прямошовні зварні труби Ø426–1420 мм. Технологію конкретного виробу підтверджуйте паспортом. Тип шва сам по собі не змінює гідравлічні коефіцієнти ДБН.</div></div></div>
-
-<details class="more" id="moreDetails"><summary>Вода, внутрішній діаметр і стан труби</summary><div class="fields">
-<div class="field" id="idModeField"><label for="idMode">Внутрішній діаметр</label><select id="idMode"><option value="calc">За OD та товщиною стінки</option><option value="manual">Ввести фактичний ID вручну</option></select></div><div class="field" id="manualIdField" hidden><label for="manualId">Фактичний внутрішній діаметр ID, мм</label><input id="manualId" type="number" min="1" step="0.1" placeholder="За паспортом труби"></div>
-<div class="field"><label for="waterTemp">Температура води</label><select id="waterTemp"><option value="0">0 °C</option><option value="5">5 °C</option><option value="10" selected>10 °C</option><option value="15">15 °C</option><option value="20">20 °C</option><option value="25">25 °C</option><option value="manual">Власне ν</option></select></div><div class="field" id="manualNuField" hidden><label for="nu">Кінематична в'язкість ν, м²/с</label><input id="nu" type="number" min="0.0000001" step="any" value="0.0000013"></div>
-<div class="field" id="steelStateField" hidden><label for="steelState">Стан внутрішньої поверхні / покриття</label><select id="steelState"><option value="new_steel">Нова сталева труба без покриття / бітумне покриття</option><option value="polycoat">Пластикове або полімерцементне покриття, центрифугування</option><option value="cement_spray">Цементно-піщане покриття, набризкування та загладжування</option><option value="cement_centrif">Цементно-піщане покриття, центрифугування</option><option value="used_metal">Не нова сталева труба без внутрішнього захисного покриття</option></select></div><div class="field" id="conditionFactorField" hidden><label for="conditionFactor">Коефіцієнт збільшення опору за К.3</label><input id="conditionFactor" type="number" min="1" max="2" step="0.05" value="1"><div class="hint">Типово 1. Значення до 2 п. К.3 ДБН допускає для труб без захисного покриття та стабілізації води; його обґрунтовують умовами експлуатації або даними аналогічних трубопроводів. Сам вік труби не є підставою: для не нових труб таблиця К.1 має окремі параметри.</div></div>
+<details class="more" id="levelDetails"><summary>Відмітки й місцеві опори <span class="now" id="levelNow"></span></summary><div class="fields">
+<div class="field"><label for="elevationDirection">Кінець ділянки <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо геодезичної різниці відміток" data-tip="Геодезична різниця відміток враховується в балансі напору: підйом віднімається, спуск додається. Формула: Hкін = Hпоч − Δz − hтер − hмісц. Величину Δz вводьте додатним числом; знак визначається вибраним напрямком.">i</span></label><select id="elevationDirection"><option value="rise" selected>Вище</option><option value="drop">Нижче</option></select></div>
+<div class="field half"><label for="elevationDifference">Різниця, м</label><input id="elevationDifference" type="number" min="0" step="any" value="0" placeholder="Наприклад, 5,0"></div>
+<div class="field"><label for="localMode">Місцеві опори</label><select id="localMode"><option value="none" selected>Не враховувати</option><option value="percent">Відсоток за К.4</option><option value="zeta">Сума Σζ</option></select></div><div class="field half" id="localPercentField" hidden><label for="localPercent">Втрати <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо відсотка місцевих втрат" data-tip="ДБН К.4: якщо даних про фасонні частини/арматуру немає, допускається 10–20 %.">i</span></label><select id="localPercent"><option value="10">10 %</option><option value="15" selected>15 %</option><option value="20">20 %</option></select></div><div class="field half" id="zetaField" hidden><label for="zeta">Сума Σζ</label><input id="zeta" type="number" min="0" step="any" value="0"></div>
 </div></details>
-<div class="actions"><button class="btn primary" id="addRecord" type="button" disabled>Додати до відомості</button><button class="btn" id="reset" type="button">Скинути</button></div>
+<details class="more" id="moreDetails"><summary>Вода і стан труби <span class="now" id="moreNow"></span></summary><div class="fields">
+<div class="field wide" id="idModeField"><label for="idMode">Внутрішній діаметр</label><select id="idMode"><option value="calc">За OD та товщиною стінки</option><option value="manual">Ввести фактичний ID вручну</option></select></div><div class="field wide" id="manualIdField" hidden><label for="manualId">Фактичний внутрішній діаметр ID, мм</label><input id="manualId" type="number" min="1" step="0.1" placeholder="За паспортом труби"></div>
+<div class="field wide"><label for="waterTemp">Температура води</label><select id="waterTemp"><option value="0">0 °C</option><option value="5">5 °C</option><option value="10" selected>10 °C</option><option value="15">15 °C</option><option value="20">20 °C</option><option value="25">25 °C</option><option value="manual">Власне ν</option></select></div><div class="field wide" id="manualNuField" hidden><label for="nu">Кінематична в'язкість ν, м²/с</label><input id="nu" type="number" min="0.0000001" step="any" value="0.0000013"></div>
+<div class="field wide" id="steelStateField" hidden><label for="steelState">Стан внутрішньої поверхні / покриття</label><select id="steelState"><option value="new_steel">Нова сталева труба без покриття / бітумне покриття</option><option value="polycoat">Пластикове або полімерцементне покриття, центрифугування</option><option value="cement_spray">Цементно-піщане покриття, набризкування та загладжування</option><option value="cement_centrif">Цементно-піщане покриття, центрифугування</option><option value="used_metal">Не нова сталева труба без внутрішнього захисного покриття</option></select></div><div class="field wide" id="conditionFactorField" hidden><label for="conditionFactor">Коефіцієнт збільшення опору за К.3 <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо коефіцієнта збільшення опору" data-tip="Типово 1. Значення до 2 п. К.3 ДБН допускає для труб без захисного покриття та стабілізації води; його обґрунтовують умовами експлуатації або даними аналогічних трубопроводів. Сам вік труби не є підставою: для не нових труб таблиця К.1 має окремі параметри.">i</span></label><input id="conditionFactor" type="number" min="1" max="2" step="0.05" value="1"></div>
+</div></details>
 </section>
 <section class="panel result-panel" id="result">
 <h2>Результат</h2>
 <div id="metrics"></div>
 <div id="resultIntro" class="status info" role="status"></div>
-<div id="velocityCheck"></div>
+<div id="scheme"></div>
+<p class="sheet-note" id="schemeNote"></p>
 <details class="notes warn-notes" id="warningDetails" open hidden><summary id="warningSummary">Застереження</summary><div id="warnings"></div></details>
+<div class="actions"><button class="btn primary" id="addRecord" type="button" disabled>Додати до відомості</button><button class="btn" id="currentReport" type="button" onclick="printReport('current')" disabled>Звіт ділянки</button></div>
+</section>
+<section class="panel checks-panel"><h2>Проміжні числа й перевірки</h2>
+<div class="rest" id="restMetrics"></div>
+<div id="velocityCheck"></div>
 <details class="notes" id="infoDetails" hidden><summary id="infoSummary">Інформаційні примітки</summary><div id="infoNotes"></div></details>
-<div class="actions"><button class="btn" id="currentReport" type="button" onclick="printReport('current')" disabled>Звіт цієї ділянки</button></div>
 </section>
 </div>
-<section class="panel scheme-panel"><h2>Напір уздовж ділянки</h2><div id="scheme"></div><p class="sheet-note" id="schemeNote"></p></section>
 <section class="panel steps-panel"><h2>Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
 <section class="panel history-panel"><div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p>Відомість зберігається в цьому браузері. Звіти складаються з доданих сюди ділянок.</p></div><div class="actions no-print"><button class="btn" type="button" id="clearHistory">Очистити</button><button class="btn" type="button" onclick="printReport('table')">Друк таблиці</button><button class="btn" type="button" onclick="printReport('note')">Пояснювальна записка</button><button class="btn" type="button" onclick="printReport('full')">Повний звіт</button></div></div><div class="table-wrap"><table class="history-table"><thead><tr><th data-tip="Порядковий номер розрахованої ділянки у відомості." title="Порядковий номер розрахованої ділянки у відомості." tabindex="0">№</th><th tabindex="0" data-tip="Назва або позначення розрахункової ділянки мережі." title="Назва або позначення розрахункової ділянки мережі.">Ділянка</th><th tabindex="0" data-tip="Матеріал труби, серія або SDR та стандарт, за яким прийнято типорозмір." title="Матеріал труби, серія або SDR та стандарт, за яким прийнято типорозмір.">Труба / стандарт</th><th tabindex="0" data-tip="DN — умовний прохід (для сталі); OD — зовнішній діаметр; e — товщина стінки; ID — внутрішній діаметр, використаний у гідравлічному розрахунку." title="DN — умовний прохід (для сталі); OD — зовнішній діаметр; e — товщина стінки; ID — внутрішній діаметр, використаний у гідравлічному розрахунку.">OD × e / ID, мм</th><th tabindex="0" data-tip="Довжина розрахункової ділянки." title="Довжина розрахункової ділянки.">L, м</th><th tabindex="0" data-tip="Розрахункова об'ємна витрата води через ділянку, у літрах за секунду." title="Розрахункова об'ємна витрата води через ділянку, у літрах за секунду.">Q, л/с</th><th tabindex="0" data-tip="Середня швидкість руху води, визначена за витратою та фактичним внутрішнім діаметром труби." title="Середня швидкість руху води, визначена за витратою та фактичним внутрішнім діаметром труби.">v, м/с</th><th tabindex="0" data-tip="Гідравлічний ухил — втрати напору на тертя на одному кілометрі трубопроводу." title="Гідравлічний ухил — втрати напору на тертя на одному кілометрі трубопроводу.">i, м/км</th><th tabindex="0" data-tip="Втрати напору на тертя по довжині розрахункової ділянки." title="Втрати напору на тертя по довжині розрахункової ділянки.">Hтер, м</th><th tabindex="0" data-tip="Втрати напору в місцевих опорах: арматурі, фасонних частинах та інших елементах; залежать від вибраного методу врахування." title="Втрати напору в місцевих опорах: арматурі, фасонних частинах та інших елементах; залежать від вибраного методу врахування.">Hмісц, м</th><th tabindex="0" data-tip="Сумарні втрати напору на ділянці: втрати на тертя плюс місцеві втрати." title="Сумарні втрати напору на ділянці: втрати на тертя плюс місцеві втрати.">HΣ, м</th><th tabindex="0" data-tip="Розрахунковий надлишковий тиск у кінці ділянки. Прочерк — початковий тиск не задано." title="Розрахунковий надлишковий тиск у кінці ділянки. Прочерк — початковий тиск не задано.">Hкін, м</th><th tabindex="0" data-tip="Короткі обов'язкові застереження, результати нормативних перевірок або важливі розрахункові припущення." title="Короткі обов'язкові застереження, результати нормативних перевірок або важливі розрахункові припущення.">Примітки та перевірки</th><th tabindex="0" class="no-print" data-tip="Видалення відповідного запису з локальної історії розрахунків." title="Видалення відповідного запису з локальної історії розрахунків.">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="14">Історія порожня.</td></tr></tbody></table></div></section>
 
@@ -215,9 +246,8 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap">Поки немає розрахунку.</div></details>
 <details><summary>Нормативні перевірки та джерела</summary><div id="normative"></div></details>
 <details><summary>Методика та параметри ДБН</summary>
-<p>Основний алгоритм реалізовано за додатком К ДБН В.2.5-74:2013 зі Зміною №1: гідравлічний ухил визначається за пунктом К.2, формули (К.1) і (К.2), із використанням коефіцієнтів таблиці К.1. Для вибраного матеріалу та виду труби приймається відповідний рядок таблиці. Табличне значення C наведено для кінематичної в'язкості води ν = 1,3×10⁻⁶ м²/с (вода приблизно при 10 °C).</p>
-<div class="book"><div class="eq"><math display="block"><mi>i</mi><mo>=</mo><mfrac><mi>λ</mi><mi>d</mi></mfrac><mo>·</mo><mfrac><msup><mi>v</mi><mn>2</mn></msup><mrow><mn>2</mn><mi>g</mi></mrow></mfrac><mo>,</mo></math><span class="no">(К.1)</span></div><dl class="where"><dt class="de">де</dt><dt><math><mi>i</mi></math></dt><dd>— гідравлічний ухил, м/м;</dd><dt><math><mi>λ</mi></math></dt><dd>— коефіцієнт гідравлічного опору, формула (К.2);</dd><dt><math><mi>d</mi></math></dt><dd>— внутрішній діаметр труби, м;</dd><dt><math><mi>v</mi></math></dt><dd>— середня швидкість руху води, м/с;</dd><dt><math><mi>g</mi></math></dt><dd>— прискорення вільного падіння, 9,80665 м/с².</dd></dl><div class="eq"><math display="block"><mi>λ</mi><mo>=</mo><msub><mi>A</mi><mn>1</mn></msub><mo>·</mo><mfrac><msup><mrow><mo>(</mo><msub><mi>A</mi><mn>0</mn></msub><mo>+</mo><mi>C</mi><mo>/</mo><mi>v</mi><mo>)</mo></mrow><mi>m</mi></msup><msup><mi>d</mi><mi>m</mi></msup></mfrac><mo>,</mo></math><span class="no">(К.2)</span></div><dl class="where"><dt class="de">де</dt><dt><math><mrow><msub><mi>A</mi><mn>0</mn></msub><mo>,</mo><msub><mi>A</mi><mn>1</mn></msub><mo>,</mo><mi>C</mi></mrow></math></dt><dd>— коефіцієнти за таблицею К.1 або документацією на трубу;</dd><dt><math><mi>m</mi></math></dt><dd>— показник ступеня за таблицею К.1.</dd></dl><div class="eq"><math display="block"><mi mathvariant="normal">Re</mi><mo>=</mo><mfrac><mrow><mi>v</mi><mo>·</mo><mi>d</mi></mrow><mi>ν</mi></mfrac><mo>,</mo></math><span class="no">(1)</span></div><dl class="where"><dt class="de">де</dt><dt><math><mi mathvariant="normal">Re</mi></math></dt><dd>— число Рейнольдса;</dd><dt><math><mi>ν</mi></math></dt><dd>— кінематична в’язкість води, м²/с.</dd></dl><div class="eq"><math display="block"><msub><mi>H</mi><mtext>тер</mtext></msub><mo>=</mo><mi>i</mi><mo>·</mo><mi>L</mi><mo>,</mo></math><span class="no">(2)</span></div><dl class="where"><dt class="de">де</dt><dt><math><msub><mi>H</mi><mtext>тер</mtext></msub></math></dt><dd>— втрати напору на тертя, м;</dd><dt><math><mi>L</mi></math></dt><dd>— довжина ділянки, м.</dd></dl><p class="no-note">Формули (К.1) і (К.2) мають номери з ДБН, решта пронумеровані на цій сторінці.</p></div>
-<p>Якщо температура води відрізняється від 10 °C, у формулі (К.2) застосовується температурно скориговане значення <math><mi>C</mi></math>:</p><div class="book"><div class="eq"><math display="block"><mi>C</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>T</mi><mo stretchy="false" lspace="0" rspace="0">)</mo><mo>=</mo><msub><mi>C</mi><mn>10</mn></msub><mo>·</mo><mfrac><mrow><mi>ν</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>T</mi><mo stretchy="false" lspace="0" rspace="0">)</mo></mrow><mrow><mn>1,3</mn><mo>·</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></mfrac><mo>,</mo></math><span class="no">(3)</span></div><dl class="where"><dt class="de">де</dt><dt><math><msub><mi>C</mi><mn>10</mn></msub></math></dt><dd>— табличне значення для води при 10 °C;</dd><dt><math><mrow><mi>ν</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>T</mi><mo stretchy="false" lspace="0" rspace="0">)</mo></mrow></math></dt><dd>— кінематична в’язкість води за заданої температури, м²/с.</dd></dl></div><p>Це перерахунок через співвідношення <math><msub><mi>B</mi><mn>0</mn></msub><mo>=</mo><mi>C</mi><mo>/</mo><mi>ν</mi></math>; табличне значення <math><mi>C</mi></math> відповідає <math><mi>ν</mi><mo>=</mo><mn>1,3</mn><mo>·</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></math> м²/с.</p>
+<p>Основний алгоритм реалізовано за додатком К ДБН В.2.5-74:2013 зі Зміною №1: гідравлічний ухил визначається за пунктом К.2, формули (К.1) і (К.2), із використанням коефіцієнтів таблиці К.1. Для вибраного матеріалу та виду труби приймається відповідний рядок таблиці. Табличне значення C наведено для кінематичної в'язкості води ν = 1,3×10⁻⁶ м²/с (вода приблизно при 10 °C). За іншої температури C перераховується за формулою (3), тобто через співвідношення <math><msub><mi>B</mi><mn>0</mn></msub><mo>=</mo><mi>C</mi><mo>/</mo><mi>ν</mi></math>.</p>
+<div class="book" id="book"></div>
 <p>Місцеві опори за К.4: опір з'єднувальних частин і фасонних елементів визначають за довідниками, арматури — за паспортами виробників. Якщо немає даних про кількість з'єднувальних частин, фасонних елементів та арматури на трубопроводі, втрати напору в них допускається додатково враховувати в розмірі 10–20 % від втрат напору в трубопроводі.</p>
 <p>Формули К.1–К.2 описують турбулентний режим. Калькулятор показує режим за числом Рейнольдса: до 2320 ламінарний, від 2320 до 4000 перехідний, від 4000 турбулентний. Це межі з навчальних посібників з гідравліки, а не з ДБН. Для Re &lt; 4000 результат позначено як орієнтовний; формулу калькулятор не змінює.</p>
 <p>Для не нових сталевих труб таблиця К.1 має окремі рядки для v &lt; 1,2 м/с і v ≥ 1,2 м/с. Тому біля 1,2 м/с втрати можуть змінитися стрибком: це властивість таблиці. За коефіцієнта 1 і температури 10 °C стрибок менший за 1 %, за коефіцієнта 2 — близько 10 %.</p>
@@ -228,7 +258,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 </details>
 <details><summary>Нормативні та довідкові джерела</summary><ul>
 <li><a href="https://e-construction.gov.ua/laws_detail/3873908776213940176" target="_blank" rel="noopener">ДБН В.2.5-74:2013 зі Зміною №1 — актуалізований текст (довідковий) ЄДЕССБ</a>: пп. 12.44–12.45, додаток К, формули К.1–К.3, таблиці К.1–К.2.</li>
-<li><a href="https://budstandart.ua/normativ-document.html?id_doc=77362" target="_blank" rel="noopener">ДСТУ EN 12201-2:2018</a> — стандарт на напірні поліетиленові труби PE. Розміри PE в калькуляторі взято з довідкової таблиці ІНФО_ТРУБИ.xlsx; їх слід звіряти з цим стандартом.</li>
+<li><a href="https://budstandart.ua/normativ-document.html?id_doc=77362" target="_blank" rel="noopener">ДСТУ EN 12201-2:2018</a> — стандарт на напірні поліетиленові труби PE. Розміри PE в калькуляторі взято з довідкової таблиці сайту; їх слід звіряти з цим стандартом.</li>
 <li>ДСТУ 8936:2019, таблиця 1 — товщини стінки сталевих водогазопровідних труб.</li>
 
 <li><a href="https://budstandart.ua/normativ-document.html?id_doc=86389" target="_blank" rel="noopener">ДСТУ 8943:2019</a> — електрозварні прямошовні труби; чинний з 01.01.2021, сфера охоплює водопроводи; враховувати Поправку №1.</li>
@@ -241,7 +271,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <li><a href="https://e-construction.gov.ua/laws_detail/3873908776213940176" target="_blank" rel="noopener">ДБН В.2.5-74:2013 зі Зміною №1 — реєстрова картка ЄДЕССБ</a>: п. 11.8, таблиця 36 для насосних станцій водопостачання. Межа 250 мм є в обох рядках таблиці, «до 250 включно» і «від 250 до 800 включно», тому для DN 250 калькулятор перевіряє обидва. Таблицю складено для умовних діаметрів, тому для труб PE умовний діаметр DN визначається за довідковою таблицею відповідності: наприклад, зовнішньому діаметру 280 мм відповідає DN 250. Так вирішив власник довідника; окремого правила для PE у ДБН немає.</li>
 
 </ul><p>Нормативні документи мають різне призначення: ДСТУ 8943:2019 охоплює електрозварні прямошовні труби, ДСТУ 9218:2023 — прямошовні зварні труби великого діаметра, ДСТУ EN 10224:2019 призначений безпосередньо для сталевих труб/фітингів для води, а ДСТУ EN 10217-1:2022 — загальний стандарт на зварні труби для роботи під тиском. Довідкова таблиця DN–OD не замінює перевірку сортаменту за застосовним стандартом та документацією на трубу. Відповідність DN–OD використовується як довідкова таблиця підбору. Внутрішній діаметр обчислюється за OD−2e або вводиться за паспортом.</p></details>
-<details><summary>Що варто знати про вихідні дані</summary><p>Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. Поліетиленову трубу обирають за зовнішнім діаметром і SDR, товщина стінки береться з аркуша «ПЕ труби». Для сталі DN зіставляється із зовнішнім діаметром за обраним рядом: DIN/EN, водогазопровідним або електрозварним. Для сталі товщину задають за підтвердженим сортаментом або документацією на трубу. Фактичний ID за документацією має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару. Метод гідравлічного розрахунку: ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2; місцеві опори враховуються за К.4. Витрата автоматично перераховується з л/с або м³/год у потрібні для обчислень одиниці.</p></details>
+<details><summary>Що варто знати про вихідні дані</summary><p>На схемі напорів трубу показано прямою між початком і кінцем ділянки, бо проміжних відміток калькулятор не запитує. Місцеві втрати на ній розподілено рівномірно.</p><p>Гідравлічний розрахунок використовує фактичний внутрішній діаметр ID. Поліетиленову трубу обирають за зовнішнім діаметром і SDR, товщина стінки береться з аркуша «ПЕ труби». Для сталі DN зіставляється із зовнішнім діаметром за обраним рядом: DIN/EN, водогазопровідним або електрозварним. Для сталі товщину задають за підтвердженим сортаментом або документацією на трубу. Фактичний ID за документацією має пріоритет. PN для PE довідковий і не замінює перевірку допустимого робочого тиску, температурного зниження та гідроудару. Метод гідравлічного розрахунку: ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2; місцеві опори враховуються за К.4. Витрата автоматично перераховується з л/с або м³/год у потрібні для обчислень одиниці.</p></details>
 </section>
 </main>
 <a class="quick" id="quick" href="#result" hidden></a>
@@ -364,14 +394,14 @@ function updatePipe(){
  const p=selectedPipe(),d=getSelectedDn(),pe=$("material").value==="pe";if(!p||!d){$("pipeDims").textContent="Типорозмір не вибрано.";return;}
  if(pe){
   const grade=$("peGrade").value,pn=pnFor(grade,p.sdr),id=p.id_mm??(p.od_mm-2*p.wall_mm);$("steelWallField").hidden=true;
-  $("pipeDims").innerHTML=`<span class="chip">${grade}</span><span class="chip">SDR ${p.sdr}</span><span class="chip">PN ${pn??"—"}</span><span class="chip">d ${fmt(p.od_mm,1)} мм</span><span class="chip">e ${fmt(p.wall_mm,1)} мм</span><span class="chip">ID ≈ ${fmt(id,1)} мм</span><span class="chip">Маса ${fmt(p.mass_kg_m,3)} кг/м</span>`;
-  $("pipeSource").dataset.tip="Діаметр і товщину стінки взято з "+PE_SOURCE+". Внутрішній діаметр ID розраховано як OD−2e. Розміри слід звірити з ДСТУ EN 12201-2:2018 і документацією виробника.";
+  $("pipeDims").innerHTML=`<span class="chip">e ${fmt(p.wall_mm,1)} мм</span><span class="chip">ID ≈ ${fmt(id,1)} мм</span><span class="chip">PN ${pn??"—"}</span><span class="chip">${fmt(p.mass_kg_m,3)} кг/м</span>`;
+  $("pipeSource").dataset.tip="Діаметр і товщину стінки взято з довідкової таблиці сайту. Внутрішній діаметр ID розраховано як OD−2e. Розміри слід звірити з ДСТУ EN 12201-2:2018 і документацією виробника.";
  }else{
   const previousWall=Number($("steelWall").value);$("steelWallField").hidden=false;$("steelWall").innerHTML="";
   if(p.wall_options&&p.wall_options.length){p.wall_options.forEach(e=>{const o=document.createElement("option");o.value=String(e);o.textContent=fmt(e,2)+" мм"+(p.wall_labels&&p.wall_labels[e]?" — "+p.wall_labels[e]:"");$("steelWall").appendChild(o);});const def=p.wall_options.includes(previousWall)?previousWall:(p.wall_options.includes(6)?6:p.wall_options[Math.floor(p.wall_options.length/2)]);$("steelWall").value=String(def);$("steelWall").hidden=false;$("steelWallManual").hidden=true;$("steelWallHint").dataset.tip=p.source==="ДСТУ 8936:2019, таблиця 1"?"Товщини наведено за таблицею 1 ДСТУ 8936:2019. Виберіть легку, звичайну або посилену серію відповідно до замовлення; для фактичного виробу звірте позначення та паспорт.":"Доступні товщини з вибірки таблиці ДСТУ 8943:2019 для цього OD. Остаточно звірити з повним стандартом та паспортом.";
   }else{$("steelWall").hidden=true;$("steelWallManual").hidden=false;const wallKey=String(d.dn)+"-"+$("steelSeries").value;if($("steelWallManual").dataset.dn!==wallKey){$("steelWallManual").value="";$("steelWallManual").dataset.dn=wallKey;}if(p.wall_min!=null&&p.wall_max!=null){$("steelWallManual").min=p.wall_min;$("steelWallManual").max=p.wall_max;$("steelWallHint").dataset.tip=`Каталог містить діапазон e=${p.wall_min}…${p.wall_max} мм; точне значення введіть за паспортом.`;}else{$("steelWallManual").removeAttribute("min");$("steelWallManual").removeAttribute("max");$("steelWallHint").dataset.tip="Для цього OD у підключеній бібліотеці немає підтвердженого переліку товщин. Введіть e за повною таблицею стандарту або паспортом труби.";}}
   const e=$("steelWall").hidden?n("steelWallManual"):n("steelWall"),id=e>0?p.od_mm-2*e:null;
-  $("pipeDims").innerHTML=`<span class="chip">DN ${d.dn}</span><span class="chip">Сталь · ${$("steelSeries").selectedOptions[0].textContent}</span><span class="chip">OD ${fmt(p.od_mm,1)} мм</span>`+(e>0?`<span class="chip">e ${fmt(e,2)} мм</span><span class="chip">ID ≈ ${fmt(id,1)} мм</span>`:"");
+  $("pipeDims").innerHTML=`<span class="chip">OD ${fmt(p.od_mm,1)} мм</span>`+(e>0?`<span class="chip">e ${fmt(e,2)} мм</span><span class="chip">ID ≈ ${fmt(id,1)} мм</span>`:"");
   $("pipeSource").dataset.tip=(p.source||selectedSteelSource().label)+". "+(p.status||"OD підібрано за таблицею DN–OD; товщину вибрати за сортаментом.");
  }
  if($("idMode").value==="manual"&&n("manualId")>0){$("pipeDims").innerHTML+=`<span class="chip">ID для розрахунку ${fmt(n("manualId"),1)} мм · ручне</span>`;$("pipeSource").dataset.tip+=" У гідравлічному розрахунку використовується введений вручну ID.";}
@@ -409,7 +439,7 @@ function evaluateWaterVelocity(v){
  return {...main,checks:[main,{label:"Рекомендація довідника",cls:"info",title:"Межі "+usualVelocityText()+" тут не застосовуються",detail:"Вони стосуються звичайної зовнішньої мережі, а для насосної станції діє таблиця 36.",source:own}]};
 }
 function clearResults(){
- ["metrics","velocityCheck","warnings","infoNotes"].forEach(id=>$(id).innerHTML="");
+ ["metrics","restMetrics","velocityCheck","warnings","infoNotes"].forEach(id=>$(id).innerHTML="");
  $("warningDetails").hidden=true;$("infoDetails").hidden=true;
  $("intermediate").textContent="Поки немає розрахунку.";$("normative").textContent="";
  $("addRecord").disabled=true;lastResult=null;clearSheet();
@@ -420,9 +450,17 @@ function clearFieldErrors(){
 }
 // Результат завжди відповідає полям: кожна зміна одразу запускає розрахунок, а хибні дані прибирають старі числа.
 function recalculate(e){if(e.target.id!=="segment")run();else updateSchemeName();}
+// Згорнуті блоки показують свої значення в заголовку, щоб вони не впливали на результат непомітно.
+function showFoldedValues(){
+ const shown=id=>$(id).value.trim()||"не введено",picked=id=>$(id).selectedOptions[0].textContent,dz=n("elevationDifference"),mode=$("localMode").value;
+ const level=$("elevationDifference").value.trim()==="0"?"без перепаду":dz>0?"кінець "+($("elevationDirection").value==="rise"?"вище":"нижче")+" на "+fmt(dz,3)+" м":"різницю не введено";
+ $("levelNow").textContent=level+" · "+(mode==="none"?"місцеві опори не враховано":mode==="percent"?"місцеві втрати "+picked("localPercent"):"Σζ = "+shown("zeta").replace(".",","));
+ const steel=$("material").value==="steel",state={new_steel:"нова сталь",polycoat:"полімерне покриття",cement_spray:"цементне покриття, набризкування",cement_centrif:"цементне покриття, центрифугування",used_metal:"не нова сталь"}[$("steelState").value];
+ $("moreNow").textContent=[$("waterTemp").value==="manual"?"ν введено вручну":"вода "+picked("waterTemp"),$("idMode").value==="manual"?"ID "+shown("manualId").replace(".",",")+" мм вручну":"ID за розмірами труби",...(steel?[state]:[]),...(steel&&!$("conditionFactorField").hidden&&n("conditionFactor")!==1?["коефіцієнт "+shown("conditionFactor").replace(".",",")]:[])].join(" · ");
+}
 function isBlank(id){return $(id).value.trim()==="";}
 function run(){
- clearFieldErrors();
+ clearFieldErrors();showFoldedValues();
  for(const id of ["flow","length","nu","manualId","steelWallManual","conditionFactor","zeta","initialPressure","elevationDifference"]){
   if(!$(id).closest("[hidden]")&&$(id).validity.badInput){showError("Введіть число.",id);return;}
  }
@@ -469,24 +507,26 @@ function run(){
  if($("material").value==="steel"&&factor>1)warnings.push(`Для труби без захисного покриття враховано коефіцієнт збільшення опору ${fmt(factor,2)} за п. К.3. ${usedSteel?"Таблиця К.1 уже має окремі параметри для не нових труб, тому сам вік труби не є підставою для коефіцієнта понад 1. ":""}Підставу прийняття за умовами експлуатації або даними аналогічних трубопроводів потрібно зафіксувати в проєкті.`);
  if(usedSteel)infoNotes.push(`Застосовано рядок таблиці К.1 для не нових труб за ${row===DBN.used_metal_high?"v ≥ 1,2":"v < 1,2"} м/с. Для v < 1,2 і v ≥ 1,2 м/с таблиця має різні коефіцієнти, тому біля цієї межі втрати змінюються стрибком.`);
  if($("idMode").value==="calc")infoNotes.push("ID розраховано геометрично за формулою OD−2e. Для остаточного проєктного розрахунку звірте фактичний внутрішній діаметр за паспортом труби.");
- if($("localMode").value==="percent")warnings.push("Місцеві втрати оцінено додатковим відсотком за К.4, оскільки деталізовані дані про арматуру та фасонні частини не задані.");
+ if($("localMode").value==="percent")infoNotes.push("Місцеві втрати прийнято відсотком від втрат на тертя. П. К.4 допускає це, коли немає даних про фасонні частини та арматуру.");
+ if($("localMode").value==="none")warnings.push("Місцеві втрати не враховано, тому фактичні втрати будуть більшими за показані. За п. К.4 їх визначають за довідниками й паспортами арматури, а якщо даних немає, допускається додати 10–20 % від втрат на тертя.");
  if($("material").value==="steel"&&$("steelState").value==="new_steel"&&factor===1)infoNotes.push("Прийнято нову сталеву трубу. За п. К.3 додатка К ДБН В.2.5-74:2013 без захисного покриття та стабілізаційної обробки води такий розрахунок застосовують лише для перевірки початкового періоду експлуатації: з часом втрати напору зростають.");
  const pressureFail=outputRemain!==null&&outputRemain<0;
  if(pressureFail)critical.push("Розрахунковий надлишковий тиск у кінці ділянки від’ємний: початкового напору недостатньо для геодезичного підйому та гідравлічних втрат.");
  const mmName=$("material").value==="pe"?`${$("peGrade").value} SDR ${p.sdr}`:`Сталь · ${$("steelSeries").selectedOptions[0].textContent} · ${selectedSteelSource().label}`;
  const methodName="ДБН В.2.5-74:2013, додаток К, формули К.1–К.2";
- const hasIssues=warnings.length>0||critical.length>0;$("resultIntro").className="status "+(critical.length?"bad":warnings.length?"warn":"ok");$("resultIntro").textContent=pressureFail?"Розрахунок виконано, але виявлено недостатність напору. Перегляньте критичне зауваження.":!regime.confirmed?"Розрахунок виконано, але для такого малого числа Рейнольдса методика не підтверджена. Результат орієнтовний.":velocityBad?($("segmentUse").value==="external"?"Розрахунок виконано, але швидкість поза рекомендованими межами. Це не порушення ДБН.":"Розрахунок виконано, але швидкість не відповідає таблиці 36 ДБН."):velocityResult.cls==="warn"?"Розрахунок виконано, але висновок за таблицею 36 ДБН неоднозначний. Потрібне нормативне уточнення.":warnings.length?"Розрахунок виконано. Є застереження, які потрібно врахувати.":"Розрахунок виконано успішно.";
+ const hasIssues=warnings.length>0||critical.length>0;$("resultIntro").className="status "+(critical.length?"bad":warnings.length?"warn":"ok");$("resultIntro").textContent=pressureFail?"Розрахунок виконано, але виявлено недостатність напору. Перегляньте критичне зауваження.":!regime.confirmed?"Розрахунок виконано, але для такого малого числа Рейнольдса методика не підтверджена. Результат орієнтовний.":velocityBad?($("segmentUse").value==="external"?"Розрахунок виконано, але швидкість поза рекомендованими межами. Це не порушення ДБН.":"Розрахунок виконано, але швидкість не відповідає таблиці 36 ДБН."):velocityResult.cls==="warn"?"Розрахунок виконано, але висновок за таблицею 36 ДБН неоднозначний. Потрібне нормативне уточнення.":warnings.length?"Розрахунок виконано. Є застереження, які потрібно врахувати.":"Розрахунок виконано, застережень немає.";
  const approx=regime.confirmed?"":" · орієнтовно";
  const vMetric=metric("Швидкість v",fmt(v,3),"м/с",velocityResult.cls),iMetric=metric("Гідравлічний ухил i",fmt(outputI*1000,3),"м/км"+approx);
  const hMetric=metric("Сумарні втрати HΣ",fmt(outputHsum,3),"м"+approx);
  const endMetric=outputRemain===null?"":metric("Розрахунковий тиск у кінці ділянки",fmt(outputRemain,3),"м вод. ст."+approx,pressureFail?"bad":"");
- $("metrics").innerHTML=endMetric+hMetric+vMetric+iMetric+metric("Втрати на тертя Hтер",fmt(outputHf,3),"м"+approx)+metric("Місцеві втрати Hмісц",fmt(hl,3),"м"+($("localMode").value==="percent"?approx:""))+metric("Число Рейнольдса Re",fmt(r.Re,0),regime.label)+metric("Коефіцієнт опору λ",fmt(r.lambda,6),"за К.1–К.2");
+ $("metrics").innerHTML=endMetric+hMetric+vMetric;
+ $("restMetrics").innerHTML=iMetric+metric("Втрати на тертя Hтер",fmt(outputHf,3),"м"+approx)+metric("Місцеві втрати Hмісц",fmt(hl,3),"м"+($("localMode").value==="percent"?approx:""))+metric("Коефіцієнт опору λ",fmt(r.lambda,6),"за К.1–К.2")+metric("Число Рейнольдса Re",fmt(r.Re,0),regime.label);
  $("velocityCheck").innerHTML=velocityResult.checks.map(x=>'<details class="velocity-check '+x.cls+'"><summary>'+x.label+': '+x.title.charAt(0).toLowerCase()+x.title.slice(1)+'</summary>'+x.detail+'<br><span>Джерело: '+x.source+'.</span></details>').join("");
  const allWarnings=[...critical,...warnings];$("warnings").innerHTML=allWarnings.map(x=>`<div class="status ${critical.includes(x)?"bad":"warn"}">${x}</div>`).join("");$("warningDetails").hidden=allWarnings.length===0;$("warningSummary").textContent=critical.length?`${pressureFail?"Критичні зауваження":"Зауваження"} та застереження (${allWarnings.length})`:`Застереження (${warnings.length})`;$("infoNotes").innerHTML=infoNotes.map(x=>`<div class="status info">${x}</div>`).join("");$("infoDetails").hidden=infoNotes.length===0;$("infoSummary").textContent=`Інформаційні примітки (${infoNotes.length})`;
- let rows=[["Призначення ділянки",$("segmentUse").selectedOptions[0].dataset.full],...($("material").value==="pe"?[]:[["Умовний прохід DN",String(dn.dn)+" мм"]]),...velocityResult.checks.map(x=>["Швидкість: "+x.label.charAt(0).toLowerCase()+x.label.slice(1),x.title+". "+x.detail]),["Матеріал / серія",mmName],["Джерело типорозміру",$("material").value==="steel"?(p.source||p.status||"Довідкова таблиця DN–OD"):"Довідкова таблиця ІНФО_ТРУБИ.xlsx, аркуш «ПЕ труби»"],["Стандарт / специфікація труби",$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)"],["Тип труби",$("material").value==="steel"?"Сталь · "+$("steelSeries").selectedOptions[0].textContent:"Поліетилен PE"],["OD",fmt(OD,1)+" мм"],["Товщина стінки e",fmt(e,2)+" мм"],["ID для розрахунку",fmt(IDmm,2)+" мм"],["Витрата Q (введено)",fmt(rawFlow,3)+(flowUnit==="m3h"?" м³/год":" л/с")],["Витрата Q (для розрахунку)",fmt(Ql,3)+" л/с"],["Еквівалент Q",fmt(Ql*3.6,3)+" м³/год"],["Довжина L",fmt(L,2)+" м"],["Температура води",$("waterTemp").value==="manual"?"ν введено вручну":$("waterTemp").value+" °C"],["Кінематична в'язкість ν",fmtNu(nu)+" м²/с"],["Параметри ДБН",row.label],["m",fmt(row.m,3)],["A₀",fmt(row.A0,3)],["A₁",fmt(row.A1*factor,6)],["C з температурною поправкою",fmt(r.C,6)],["Re",fmt(r.Re,0)],["Режим течії",regime.label+(regime.confirmed?"":" (застосовність К.1–К.2 не підтверджена)")],["λ",fmt(r.lambda,6)],["Метод",methodName],["Коефіцієнт місцевих опорів",localText],["Гідравлічний ухил i",fmt(outputI,7)+" м/м"],["Втрати на тертя",fmt(outputHf,3)+" м"],["Місцеві втрати",fmt(hl,3)+" м"],["Сумарні втрати",fmt(outputHsum,3)+" м"],["Початковий надлишковий тиск",initialPressureText===""?"Не задано":fmt(n("initialPressure"),3)+" м вод. ст."],["Геодезична різниця відміток",fmt(elevationSigned,3)+" м ("+($( "elevationDirection").value==="rise"?"підйом":"спуск")+")"],["Розрахунковий надлишковий тиск у кінці ділянки",outputRemain===null?"Не розраховано — не задано початковий тиск":fmt(outputRemain,3)+" м вод. ст."],];
+ let rows=[["Призначення ділянки",$("segmentUse").selectedOptions[0].dataset.full],...($("material").value==="pe"?[]:[["Умовний прохід DN",String(dn.dn)+" мм"]]),...velocityResult.checks.map(x=>["Швидкість: "+x.label.charAt(0).toLowerCase()+x.label.slice(1),x.title+". "+x.detail]),["Матеріал / серія",mmName],["Джерело типорозміру",$("material").value==="steel"?(p.source||p.status||"Довідкова таблиця DN–OD"):"Довідкова таблиця труб PE цього сайту"],["Стандарт / специфікація труби",$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)"],["Тип труби",$("material").value==="steel"?"Сталь · "+$("steelSeries").selectedOptions[0].textContent:"Поліетилен PE"],["OD",fmt(OD,1)+" мм"],["Товщина стінки e",fmt(e,2)+" мм"],["ID для розрахунку",fmt(IDmm,2)+" мм"],["Витрата Q (введено)",fmt(rawFlow,3)+(flowUnit==="m3h"?" м³/год":" л/с")],["Витрата Q (для розрахунку)",fmt(Ql,3)+" л/с"],["Еквівалент Q",fmt(Ql*3.6,3)+" м³/год"],["Довжина L",fmt(L,2)+" м"],["Температура води",$("waterTemp").value==="manual"?"ν введено вручну":$("waterTemp").value+" °C"],["Кінематична в'язкість ν",fmtNu(nu)+" м²/с"],["Параметри ДБН",row.label],["m",fmt(row.m,3)],["A₀",fmt(row.A0,3)],["A₁",fmt(row.A1*factor,6)],["C з температурною поправкою",fmt(r.C,6)],["Re",fmt(r.Re,0)],["Режим течії",regime.label+(regime.confirmed?"":" (застосовність К.1–К.2 не підтверджена)")],["λ",fmt(r.lambda,6)],["Метод",methodName],["Коефіцієнт місцевих опорів",localText],["Гідравлічний ухил i",fmt(outputI,7)+" м/м"],["Втрати на тертя",fmt(outputHf,3)+" м"],["Місцеві втрати",fmt(hl,3)+" м"],["Сумарні втрати",fmt(outputHsum,3)+" м"],["Початковий надлишковий тиск",initialPressureText===""?"Не задано":fmt(n("initialPressure"),3)+" м вод. ст."],["Геодезична різниця відміток",fmt(elevationSigned,3)+" м ("+($( "elevationDirection").value==="rise"?"підйом":"спуск")+")"],["Розрахунковий надлишковий тиск у кінці ділянки",outputRemain===null?"Не розраховано — не задано початковий тиск":fmt(outputRemain,3)+" м вод. ст."],];
  $("intermediate").innerHTML=`<table>${rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table>`;
- $("normative").innerHTML=`<p>Джерело гідравлічних параметрів: ДБН В.2.5-74:2013 зі Зміною №1, додаток К, таблиця К.1, рядок: ${row.label}.</p><p>К.1–К.2: Re=v·d/ν; λ=A₁(A₀+C/v)^m/d^m; i=(λ/d)·v²/(2g).</p><p>Режим урахування місцевих опорів: ${localText}. Якщо місцеві опори не враховуються, до сумарних втрат включено лише втрати на тертя.</p><p>Баланс надлишкового тиску (якщо задано початковий тиск): Hкін = Hпоч − Δz − hтер − hмісц, де Δz додатна для підйому та від’ємна для спуску. Від’ємний Hкін означає недостатність початкового напору. Початковий тиск вводиться як надлишковий, не абсолютний.</p><p>Введену витрату ${flowUnit==="m3h"?"у м³/год":"у л/с"} автоматично переведено в л/с та м³/с.${$("segmentUse").value==="external"?"":" Швидкість перевірено за п. 11.8, таблиця 36."}</p>`;
- lastResult={id:Date.now(),calcVersion:CALC_VERSION,methodVersion:METHOD_VERSION,initialPressure:initialPressureText===""?null:fmt(n("initialPressure"),3),elevationDifference:fmt(elevationSigned,3),endPressure:outputRemain===null?null:fmt(outputRemain,3),segment:$("segment").value.trim(),segmentUse:$("segmentUse").value,velocityBad,velocityNote:velocityResult.title+"; "+velocityResult.detail+"; "+velocityResult.source,pipe:mmName,source:p.source||"Таблиця DN–OD",steelStandard:$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)",DN:$("material").value==="pe"?null:dn.dn,L:fmt(L,2),OD:fmt(OD,1),e:fmt(e,2),ID:fmt(IDmm,2),Q:fmt(Ql,3),flowInput:fmt(rawFlow,3),flowUnit:flowUnit,v:fmt(v,3),i:fmt(outputI*1000,3),Hf:fmt(outputHf,3),Hl:fmt(hl,3),H:fmt(outputHsum,3),notes:[...(["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.note]:[]),...((velocityResult.cls==="warn"||velocityResult.cls==="bad")&&!["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.title]:[]),...(regimeNote?["Re = "+fmt(r.Re,0)+": застосовність К.1–К.2 не підтверджена, втрати орієнтовні."]:[]),...($("material").value==="pe"?["PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися."]:[]),...($("localMode").value==="percent"?["Місцеві втрати оцінено за К.4."]:[]),...(pressureFail?["Недостатній напір: кінцевий тиск від’ємний."]:[]),...(warnings.some(x=>x.includes("коефіцієнт збільшення опору"))?["Враховано поправку опору сталі за К.3."]:[])].join(" · ")||"—",reportData:{calc:{Q,d,A,v,nu,m:row.m,A0:row.A0,A1:r.A1,C:r.C,lambda:r.lambda,i:outputI,L,Hf:outputHf,Hl:hl,H:outputHsum,localMode:$("localMode").value,zeta:n("zeta"),percent:n("localPercent"),initial:initialPressureText===""?null:n("initialPressure"),dz:elevationSigned,end:outputRemain},velocity:{cls:velocityResult.cls,title:velocityResult.title,detail:velocityResult.detail,source:velocityResult.source,checks:velocityResult.checks},intermediateRows:rows,normative:$("normative").innerHTML,status:$("resultIntro").innerText,warning:$("warnings").innerHTML,info:$("infoNotes").innerHTML},method:methodName};
+ $("normative").innerHTML=`<p>Гідравлічні параметри: ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули (К.1) і (К.2), таблиця К.1, рядок «${row.label}».</p><p>${$("localMode").value==="none"?"Місцеві опори не враховано: сумарні втрати дорівнюють втратам на тертя.":"Місцеві опори: "+localText+"."}</p>${$("segmentUse").value==="external"?"":"<p>Швидкість перевірено за п. 11.8, таблиця 36.</p>"}${flowUnit==="m3h"?"<p>Введену витрату переведено з м³/год у л/с та м³/с.</p>":""}`;
+ lastResult={id:Date.now(),calcVersion:CALC_VERSION,methodVersion:METHOD_VERSION,initialPressure:initialPressureText===""?null:fmt(n("initialPressure"),3),elevationDifference:fmt(elevationSigned,3),endPressure:outputRemain===null?null:fmt(outputRemain,3),segment:$("segment").value.trim(),segmentUse:$("segmentUse").value,velocityBad,velocityNote:velocityResult.title+"; "+velocityResult.detail+"; "+velocityResult.source,pipe:mmName,source:p.source||"Таблиця DN–OD",steelStandard:$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)",DN:$("material").value==="pe"?null:dn.dn,L:fmt(L,2),OD:fmt(OD,1),e:fmt(e,2),ID:fmt(IDmm,2),Q:fmt(Ql,3),flowInput:fmt(rawFlow,3),flowUnit:flowUnit,v:fmt(v,3),i:fmt(outputI*1000,3),Hf:fmt(outputHf,3),Hl:fmt(hl,3),H:fmt(outputHsum,3),notes:[...(["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.note]:[]),...((velocityResult.cls==="warn"||velocityResult.cls==="bad")&&!["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.title]:[]),...(regimeNote?["Re = "+fmt(r.Re,0)+": застосовність К.1–К.2 не підтверджена, втрати орієнтовні."]:[]),...($("material").value==="pe"?["PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися."]:[]),...($("localMode").value==="percent"?["Місцеві втрати оцінено за К.4."]:$("localMode").value==="none"?["Місцеві втрати не враховано."]:[]),...(pressureFail?["Недостатній напір: кінцевий тиск від’ємний."]:[]),...(warnings.some(x=>x.includes("коефіцієнт збільшення опору"))?["Враховано поправку опору сталі за К.3."]:[])].join(" · ")||"—",reportData:{calc:{Q,d,A,v,nu,m:row.m,A0:row.A0,A1:r.A1,C:r.C,lambda:r.lambda,i:outputI,L,Hf:outputHf,Hl:hl,H:outputHsum,localMode:$("localMode").value,zeta:n("zeta"),percent:n("localPercent"),initial:initialPressureText===""?null:n("initialPressure"),dz:elevationSigned,end:outputRemain},velocity:{cls:velocityResult.cls,title:velocityResult.title,detail:velocityResult.detail,source:velocityResult.source,checks:velocityResult.checks},intermediateRows:rows,normative:$("normative").innerHTML,status:$("resultIntro").innerText,warning:$("warnings").innerHTML,info:$("infoNotes").innerHTML},method:methodName};
  $("addRecord").disabled=false;showSheet();
 }
 function metric(k,v,u,cls){return `<div class="metric${cls==="bad"||cls==="warn"?" "+cls:""}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u||""}</div></div>`}
@@ -552,7 +592,7 @@ document.querySelectorAll(".info-tip").forEach(t=>t.addEventListener("click",e=>
 ["input","change"].forEach(type=>document.querySelector(".input-panel").addEventListener(type,recalculate));
 (function init(){
  setVelocityFields();updateSegmentUseTip();
- for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent="SDR "+v;$("peSdr").appendChild(o)}
+ for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent=v;$("peSdr").appendChild(o)}
  $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=true;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();renderHistory();
 })();
 
@@ -590,8 +630,8 @@ function niceStep(range){
 }
 function drawScheme(){
  const c=lastResult.reportData.calc,H=c.H,known=c.initial!==null,dz=known?c.dz:0;
- const p0=known?c.initial:0,end=p0-H,W=Math.max(280,$("scheme").clientWidth-20),small=W<520,h=small?290:330;
- const x0=small?50:58,x1=W-(small?114:122),top=34,bottom=h-34;
+ const p0=known?c.initial:0,end=p0-H,W=Math.max(280,$("scheme").clientWidth),small=W<520,h=!small?300:matchMedia("(min-width:1241px)").matches?280:236;
+ const x0=small?50:58,x1=W-(small?120:128),top=small?28:34,bottom=h-34;
  let lo=known?Math.min(0,dz,end):end,hi=known?Math.max(p0,dz,0):0;
  const step=niceStep(Math.max(hi-lo,0.01));lo=Math.floor(lo/step+1e-9)*step;hi=Math.ceil(hi/step-1e-9)*step;if(hi-lo<step)lo=hi-step;
  const y=m=>bottom-(m-lo)/(hi-lo)*(bottom-top),o=[],f=v=>v.toFixed(1);
@@ -615,7 +655,7 @@ function drawScheme(){
   if(!small)dim(x0-14,y(p0),y(0));
   // Підпис усередині показуємо, лише коли він уміщується між п'єзометричною лінією і трубою.
   const right=x0+122,above=Math.max(hglY(right),y(p0)),below=Math.min(y(0),pipeY(right));
-  if(p0>0&&below-above>58){const ym=(above+below)/2-2;start={x:right,top:ym-20,bottom:ym+24};text(x0+14,ym,fmt(p0,2)+" м","num big on-tint");text(x0+14,ym+18,"тиск на початку","on-tint");}
+  if(p0>0&&below-above>(small?46:58)){const ym=(above+below)/2-2;start={x:right,top:ym-20,bottom:ym+24};text(x0+14,ym,fmt(p0,3)+" м","num big on-tint");text(x0+14,ym+18,"тиск на початку","on-tint");}
  }
  if(!known)text(x1-6,y(p0)+18,"рівень без втрат","","end");
  else if(y(p0)-top>12)text(x0+(small?8:(x1-x0)*0.25),y(p0)-8,"рівень без втрат");
@@ -627,22 +667,22 @@ function drawScheme(){
   if(over-14>y(p0)+(known?4:22)){text(x,over,"п’єзометрична лінія","loss-t");break;}
  }
  // Підписи праворуч: якщо відрізки короткі, розсуваємо їх, щоб текст не накладався.
- const labels=[{a:p0,b:end,value:fmt(H,2)+" м",name:"втрати HΣ",cls:"loss",t:"loss-t"}];
+ const labels=[{a:p0,b:end,value:fmt(H,3)+" м",name:"втрати HΣ",cls:"loss",t:"loss-t"}];
  if(known){
-  const e=c.end,bad=e<0;labels.push({a:end,b:dz,value:fmt(e,2)+" м",name:bad?"тиску бракує":"тиск у кінці",cls:bad?"bad":"",t:bad?"bad-t":"big"});
-  if(dz)labels.push({a:Math.max(0,dz),b:Math.min(0,dz),value:fmt(Math.abs(dz),2)+" м",name:dz>0?"підйом":"спуск",cls:"rise",t:""});
+  const e=c.end,bad=e<0;labels.push({a:end,b:dz,value:fmt(Math.abs(e),3)+" м",name:bad?"тиску бракує":"тиск у кінці",cls:bad?"bad":"",t:bad?"bad-t":"big"});
+  if(dz)labels.push({a:Math.max(0,dz),b:Math.min(0,dz),value:fmt(Math.abs(dz),3)+" м",name:dz>0?"підйом":"спуск",cls:"rise",t:""});
  }
- const gap=38,shift=known&&dz&&(dz<0||c.end<0)?8:0,tx=x1+(small?24:28)+(shift?5:0);
- labels.forEach((l,k)=>{const x=x1+14+(l.cls==="rise"?shift:0);dim(x,y(l.a),y(l.b),l.cls);l.y=(y(l.a)+y(l.b))/2;});
+ const gap=36,shift=known&&(dz<0||c.end<0)?8:0,tx=x1+(small?24:28)+(shift?5:0);
+ labels.forEach((l,k)=>{const x=x1+14+(l.cls==="rise"||l.cls==="bad"?shift:0);dim(x,y(l.a),y(l.b),l.cls);l.y=(y(l.a)+y(l.b))/2;});
  labels.sort((a,b)=>a.y-b.y);
  for(let k=1;k<labels.length;k++)labels[k].y=Math.max(labels[k].y,labels[k-1].y+gap);
  let limit=h-24;for(let k=labels.length-1;k>=0;k--){labels[k].y=Math.min(labels[k].y,limit);limit=labels[k].y-gap;}
  for(const l of labels){text(tx,l.y,l.value,"num "+l.t);text(tx,l.y+16,l.name);}
  text(x0,h-8,names[0],"num","middle");text(x1,h-8,names[1],"num","middle");
  text((x0+x1)/2,h-8,"L = "+lastResult.L+" м","tick","middle");
- const pressure=known?(c.end<0?", тиску в кінці бракує "+fmt(-c.end,2)+" м":", тиск у кінці "+fmt(c.end,2)+" м"):"";
- $("scheme").innerHTML=`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Схема напорів: ${known?"тиск на початку "+fmt(p0,2)+" м, ":""}втрати ${fmt(H,2)} м${pressure}">${o.join("")}</svg>`;
- $("schemeNote").textContent=known?"Трубу показано прямою, бо проміжних відміток не введено."+(c.localMode==="none"?"":" Місцеві втрати на схемі розподілено рівномірно вздовж ділянки."):"Введіть тиск на початку, і схема покаже трубу та тиск у кінці ділянки.";
+ const pressure=known?(c.end<0?", тиску в кінці бракує "+fmt(-c.end,3)+" м":", тиск у кінці "+fmt(c.end,3)+" м"):"";
+ $("scheme").innerHTML=`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Схема напорів: ${known?"тиск на початку "+fmt(p0,3)+" м, ":""}втрати ${fmt(H,3)} м${pressure}">${o.join("")}</svg>`;
+ $("schemeNote").textContent=known?"":"Введіть тиск на початку, і схема покаже трубу та тиск у кінці ділянки.";
 }
 let schemeWidth=0;
 new ResizeObserver(()=>{const w=$("scheme").clientWidth;if(w!==schemeWidth){schemeWidth=w;if(lastResult)drawScheme();}}).observe($("scheme"));
@@ -651,6 +691,38 @@ new ResizeObserver(()=>{const w=$("scheme").clientWidth;if(w!==schemeWidth){sche
 
 <div id="printReportRoot" aria-hidden="true"></div>
 <script>
+// Формули методики: ті самі на сторінці та в пояснювальній записці. Номери (К.1), (К.2) з ДБН, решта власні.
+const M={
+ i:x=>'<mi>'+x+'</mi>',t:(a,b)=>'<msub><mi>'+a+'</mi><mtext>'+b+'</mtext></msub>',n:(a,b)=>'<msub><mi>'+a+'</mi><mn>'+b+'</mn></msub>',o:x=>'<mo>'+x+'</mo>',
+ f:(a,b)=>'<mfrac><mrow>'+a+'</mrow><mrow>'+b+'</mrow></mfrac>',p:(a,b)=>'<msup><mrow>'+a+'</mrow><mrow>'+b+'</mrow></msup>',
+ of:(a,b)=>'<mi>'+a+'</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>'+b+'</mi><mo stretchy="false" lspace="0" rspace="0">)</mo>'
+};
+const DZ='<mrow><mi mathvariant="normal">Δ</mi><mi>z</mi></mrow>',V2G=M.f(M.p(M.i('v'),'<mn>2</mn>'),'<mn>2</mn><mi>g</mi>'),RE='<mi mathvariant="normal">Re</mi>';
+const LOCAL_PERCENT=M.t('H','тер')+M.o('·')+M.f(M.i('p'),'<mn>100</mn>'),LOCAL_ZETA=M.o('∑')+M.i('ζ')+M.o('·')+V2G;
+const FORMULAS=[
+ {no:'К.1',eq:M.i('i')+M.o('=')+M.f(M.i('λ'),M.i('d'))+M.o('·')+V2G,where:[['i','гідравлічний ухил, м/м'],['λ','коефіцієнт гідравлічного опору'],['d','внутрішній діаметр труби, м'],['v','середня швидкість руху води, м/с'],['g','прискорення вільного падіння, 9,80665 м/с²']]},
+ {no:'К.2',eq:M.i('λ')+M.o('=')+M.n('A',1)+M.o('·')+M.f(M.p(M.o('(')+M.n('A',0)+M.o('+')+M.i('C')+M.o('/')+M.i('v')+M.o(')'),M.i('m')),M.p(M.i('d'),M.i('m'))),where:[[M.n('A',0)+M.o(',')+M.n('A',1)+M.o(',')+M.i('C'),'коефіцієнти за таблицею К.1 або документацією на трубу'],['m','показник ступеня за таблицею К.1']]},
+ {no:'1',eq:RE+M.o('=')+M.f(M.i('v')+M.o('·')+M.i('d'),M.i('ν')),where:[[RE,'число Рейнольдса'],['ν','кінематична в’язкість води, м²/с']]},
+ {no:'2',eq:M.t('H','тер')+M.o('=')+M.i('i')+M.o('·')+M.i('L'),where:[[M.t('H','тер'),'втрати напору на тертя, м'],['L','довжина ділянки, м']]},
+ {no:'3',eq:M.of('C','T')+M.o('=')+M.n('C',10)+M.o('·')+M.f(M.of('ν','T'),'<mn>1,3</mn><mo>·</mo>'+M.p('<mn>10</mn>','<mo>−</mo><mn>6</mn>')),where:[[M.n('C',10),'значення C за таблицею К.1 для води при 10 °C'],[M.of('ν','T'),'в’язкість води за заданої температури, м²/с']]},
+ {no:'4',percent:M.t('H','місц')+M.o('=')+LOCAL_PERCENT,zeta:M.t('H','місц')+M.o('=')+LOCAL_ZETA,none:M.t('H','місц')+M.o('=')+'<mn>0</mn>',
+  where:[[M.t('H','місц'),'втрати напору в місцевих опорах, м'],['p','відсоток за п. К.4, %','percent'],[M.o('∑')+M.i('ζ'),'сума коефіцієнтів місцевих опорів','zeta']]},
+ {no:'5',eq:M.t('H','Σ')+M.o('=')+M.t('H','тер')+M.o('+')+M.t('H','місц'),where:[[M.t('H','Σ'),'сумарні втрати напору, м']]},
+ {no:'6',eq:M.t('H','кін')+M.o('=')+M.t('H','поч')+M.o('−')+DZ+M.o('−')+M.t('H','Σ'),where:[[M.t('H','кін')+M.o(',')+M.t('H','поч'),'надлишковий тиск у кінці та на початку ділянки, м вод. ст.'],[DZ,'різниця відміток, м: підйом із плюсом, спуск із мінусом']]}
+];
+const formulaMath=(eq,end)=>'<math display="block">'+eq+end+'</math>';
+const formulaEq=(f,eq)=>'<div class="eq">'+formulaMath(eq,M.o(','))+'<span class="no">('+f.no+')</span></div>';
+// Формула (4) має два варіанти під одним номером.
+const formulaPage=f=>f.eq?formulaEq(f,f.eq):'<div class="eq two">'+formulaMath(f.percent,'<mtext> або</mtext>')+formulaMath(f.zeta,M.o(','))+'<span class="no">('+f.no+')</span></div>';
+const formulaWhere=list=>'<dl class="where">'+list.map(([sym,text],i)=>'<div>'+(i?'':'<span class="de">де</span>')+'<dt><math><mrow>'+(sym.includes('<')?sym:M.i(sym))+'</mrow></math></dt><dd>— '+text+(i<list.length-1?';':'.')+'</dd></div>').join('')+'</dl>';
+document.getElementById('book').innerHTML=FORMULAS.map(f=>formulaPage(f)+formulaWhere(f.where)).join('')+'<p class="no-note">Формули (К.1) і (К.2) мають номери з ДБН, решта пронумеровані в цьому калькуляторі.</p>';
+// У записці показуємо лише формули, за якими пораховано саме цю ділянку: усі рядом, а пояснення літер під ними.
+function reportFormulas(c){
+ const used=FORMULAS.filter(f=>f.no!=='6'||c.end!==null);
+ return '<div class="report-book"><div class="report-eqs">'+used.map(f=>formulaEq(f,f.eq||f[c.localMode])).join('')+'</div>'+formulaWhere(used.flatMap(f=>f.where).filter(x=>!x[2]||x[2]===c.localMode))+'</div>';
+}
+// Шрифт формул завантажуємо заздалегідь, щоб він був готовий до друку.
+document.fonts.load('16px "STIX Two Math"','iλ');
 function reportBrand(title){return '<div class="report-brand"><div class="report-brand-main"><img src="../assets/brand-mark.svg" alt="" class="report-logo"><div><strong>ВК / ЗВК Довідник</strong><div class="report-sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div></div><div class="report-sub report-meta">Калькулятор: версія '+CALC_VERSION+'<br>Методика: версія '+METHOD_VERSION+'<br>Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</div></div><h1>'+title+'</h1>'}
 const reportSig=v=>Number.isFinite(v)?Number(v.toPrecision(5)).toLocaleString('uk-UA',{maximumFractionDigits:10}).replace('-','−'):'—';
 const reportSafe=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -699,24 +771,29 @@ function reportSteps(r){
 }
 function reportNotePage(r,index){
  const data=r.reportData,c=reportCalc(r),safe=reportSafe,num=reportSig,val=k=>safe(reportValue(r,k));
- const inputKeys=['Призначення ділянки','Умовний прохід DN','Матеріал / серія','Джерело типорозміру','Стандарт / специфікація труби','Тип труби','OD','Товщина стінки e','ID для розрахунку','Витрата Q (введено)','Витрата Q (для розрахунку)','Еквівалент Q','Довжина L','Температура води',"Кінематична в'язкість ν",'Параметри ДБН','m','A₀','A₁','C з температурною поправкою','Коефіцієнт місцевих опорів','Початковий надлишковий тиск','Геодезична різниця відміток'];
- const inputs=data.intermediateRows.filter(x=>inputKeys.includes(x[0])).map(x=>'<p><b>'+safe(x[0])+':</b> '+safe(reportText(x[1]))+'</p>').join('');
- const list=reportSteps(r),steps=list.steps.map((x,i)=>'<p><b>'+(i+1)+'.</b> '+x+'</p>').join('');
- const balance=list.balance===null?'<p>Кінцевий тиск не визначався, оскільки початковий тиск не задано.</p>':'<p><b>Баланс тиску:</b> '+list.balance+'</p>';
+ const inputKeys=['Призначення ділянки','Умовний прохід DN','Матеріал / серія','Джерело типорозміру','Стандарт / специфікація труби','Тип труби','OD','Товщина стінки e','ID для розрахунку','Витрата Q (введено)','Витрата Q (для розрахунку)','Еквівалент Q','Довжина L','Температура води',"Кінематична в'язкість ν",'Параметри ДБН','Коефіцієнт місцевих опорів','Початковий надлишковий тиск','Геодезична різниця відміток'];
+ // Витрату, введену одразу в л/с, не повторюємо двічі. Назву внутрішнього файла у старих записах замінюємо.
+ const sameFlow=reportValue(r,'Витрата Q (введено)')===reportValue(r,'Витрата Q (для розрахунку)');
+ const inputs=data.intermediateRows.filter(x=>inputKeys.includes(x[0])&&!(sameFlow&&x[0]==='Витрата Q (введено)')).map(x=>/ІНФО_ТРУБИ/.test(x[1])?[x[0],'Довідкова таблиця труб PE цього сайту']:x).map(x=>'<p><b>'+safe(x[0])+':</b> '+safe(reportText(x[1]))+'</p>'+(x[0]==='Параметри ДБН'?'<p><b>Коефіцієнти:</b> '+['m','A₀','A₁'].map(k=>k+' = '+val(k)).join('; ')+'; C(T) = '+val('C з температурною поправкою')+'</p>':'')).join('');
+ const list=reportSteps(r),steps=list.steps.map((x,i)=>{const k=x.indexOf(': ')+2;return '<p><b>'+(i+1)+'.</b> '+x.slice(0,k)+'<span class="fx">'+x.slice(k)+'</span></p>';}).join('');
+ const balance=list.balance===null?'<p>Кінцевий тиск не визначався, оскільки початковий тиск не задано.</p>':'<p class="wide"><b>Баланс тиску:</b> <span class="fx">'+list.balance+'</span></p>';
  const outdated=historyOutdated(r)?'<p class="bad-value">'+OUTDATED_NOTE+'</p>':'';
  const velocity=outdated+(data.velocity?.checks?data.velocity.checks.map(x=>'<p'+(x.cls==='bad'||x.cls==='warn'?' class="'+x.cls+'-value"':'')+'><b>'+safe(x.label)+':</b> '+safe(x.title)+'. '+safe(x.detail)+' Джерело: '+safe(x.source)+'.</p>').join('')
   :'<p'+(historyVelocityBad(r)?' class="bad-value"':'')+'><b>Перевірка швидкості:</b> '+(data.velocity?safe(data.velocity.title)+'. '+safe(data.velocity.detail)+' Джерело: '+safe(data.velocity.source):safe(r.velocityNote))+'</p>');
  const warnings=(data.warning||'').replace(data.velocity?'<div class="status '+data.velocity.cls+'">'+data.velocity.detail+'</div>':'','');
- const normative=data.normative.replace(/\s*Для всмоктувальної\/напірної лінії[^<]*36\./,'');
- const conclusion=(data.warning?'Зафіксовано застереження, наведені вище. ':'')+(c.end!==null&&c.end<0?'Кінцевий надлишковий тиск від’ємний — початкового напору недостатньо. ':'')+'Результати наведено для інженерної перевірки; остаточне проєктне рішення приймається з урахуванням умов об’єкта та чинних нормативних вимог.';
+ // Формули й баланс уже є в розділі 3, тому зі старих збережених записів ці повтори прибираємо.
+ const normative=data.normative.replace(/\s*Для всмоктувальної\/напірної лінії[^<]*36\./,'').replace(/<p>(К\.1–К\.2: Re=|Баланс надлишкового тиску)[\s\S]*?<\/p>/g,'').replace(/<p>Введену витрату у л\/с автоматично переведено в л\/с та м³\/с\.\s*/,'<p>').replace(/<p>\s*<\/p>/g,'');
+ // Висновок починається з отриманих чисел, а не з загальних слів.
+ const results='<b>Ділянка '+safe(r.segment||index+1)+':</b> витрата '+safe(r.Q)+' л/с, швидкість '+safe(r.v)+' м/с, гідравлічний ухил '+safe(r.i)+' м/км, сумарні втрати '+safe(r.H)+' м'+(c.end===null?', тиск у кінці не визначався.':c.end<0?'. <b>Тиску в кінці ділянки бракує: '+safe(String(r.endPressure).replace(/^[-−]/,''))+' м вод. ст.</b>':', <b>тиск у кінці ділянки '+safe(r.endPressure)+' м вод. ст.</b>');
+ const conclusion=(data.warning?'Зауваження й застереження наведено в розділі 6. ':'')+'Результати потребують інженерної перевірки: остаточне рішення приймають з урахуванням умов об’єкта та чинних норм.';
  const sections=[
   ['Загальні відомості','<p>Гідравлічний розрахунок ділянки напірного водопроводу. <b>Позначення:</b> '+safe(r.segment||'не задано')+'. <b>Трубопровід:</b> '+safe(r.pipe)+'. <b>Метод:</b> '+safe(r.method)+'. <b>Розраховано у версії:</b> '+(r.calcVersion?safe(r.calcVersion)+', методика '+safe(r.methodVersion):'до 0.4.0, точну версію не збережено')+'.</p>'],
   ['Вихідні дані та прийняті параметри','<div class="report-data report-grid">'+inputs+'</div>'],
-  ['Методика та розрахункові залежності','<p>Розрахунок виконано за ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули К.1–К.2 та параметрами відповідного рядка таблиці К.1.</p><div class="report-formula">Re = v·d/ν<br>λ = A₁·(A₀ + C/v)ᵐ / dᵐ<br>i = (λ/d)·v²/(2g)<br>Hтер = i·L<br>HΣ = Hтер + Hмісц<br>Hкін = Hпоч − Δz − HΣ</div>'],
+  ['Методика та розрахункові залежності','<p>Розрахунок виконано за додатком К ДБН В.2.5-74:2013 зі Зміною №1. Номери (К.1) і (К.2) з ДБН, решта власні.</p>'+reportFormulas(c)],
   ['Хід розрахунку','<div class="report-calculation report-steps">'+steps+balance+'</div>'],
   ['Нормативні та довідкові джерела',normative],
   ['Перевірки та застереження',velocity+warnings+(data.info||'')],
-  ['Висновок','<div class="report-status">'+safe(data.status)+' '+conclusion+'</div>']
+  ['Висновок','<div class="report-status"><p>'+results+'</p><p>'+safe(data.status)+' '+conclusion+'</p></div>']
  ].map((x,i)=>'<div class="report-section"><h2>'+(i+1)+'. '+x[0]+'</h2>'+x[1]+'</div>').join('');
  return '<section class="report-page note-page">'+reportBrand('Пояснювальна записка · Ділянка '+(index+1))+sections+'</section>';
 }

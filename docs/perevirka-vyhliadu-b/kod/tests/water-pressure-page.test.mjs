@@ -35,7 +35,7 @@ async function calculate(fields) {
     status: document.getElementById("resultIntro").textContent,
     statusClass: document.getElementById("resultIntro").className,
     checks: [...document.querySelectorAll("#velocityCheck .velocity-check")].map((x) => ({ cls: x.classList[1], text: x.textContent })),
-    metrics: Object.fromEntries([...document.querySelectorAll("#metrics .metric")].map((x) => [
+    metrics: Object.fromEntries([...document.querySelectorAll("#metrics .metric, #restMetrics .metric")].map((x) => [
       x.querySelector(".k").textContent,
       { value: Number(x.querySelector(".v").textContent.replace(/\s/g, "").replace(",", ".").replace("−", "-")), unit: x.querySelector(".u").textContent },
     ])),
@@ -94,7 +94,7 @@ test("DN 250: екран, відомість і PDF показують той с
     for (const [segmentUse, list] of Object.entries(cases)) {
       for (const [v, cls] of list) {
         const id = `${name}, ${segmentUse}, ${v} м/с`;
-        const r = await calculate({ ...fields, segmentUse, flow: flowFor(v, ID) });
+        const r = await calculate({ ...fields, segmentUse, flow: flowFor(v, ID), localMode: "percent" });
         assert.equal(r.metrics["Швидкість v"].value, v, id);
         assert.equal(r.checks[0].cls, cls, id);
         assert.ok(r.statusClass.endsWith(cls), id);
@@ -229,14 +229,14 @@ test("сторінка вміщується в екран телефона й к
 
 test("результат, схема і хід розрахунку оновлюються самі", async () => {
   await calculate(pe(125, "11", { segment: "В1–В2", flow: 12, length: 350, localMode: "percent", initialPressure: 45, elevationDifference: 6 }));
-  assert.match(await page.locator("#scheme svg").getAttribute("aria-label"), /тиск на початку 45 м, втрати 8,88 м, тиск у кінці 30,12 м/);
+  assert.match(await page.locator("#scheme svg").getAttribute("aria-label"), /тиск на початку 45 м, втрати 8,884 м, тиск у кінці 30,116 м/);
   const texts = await page.locator("#scheme text").allTextContents();
   for (const x of ["В1", "В2", "L = 350 м", "підйом"]) assert.ok(texts.includes(x), x);
   assert.equal(await page.locator("#steps li").count(), 11);
   assert.match(await page.textContent("#steps"), /30,116 м вод\. ст\./);
 
   await page.fill("#flow", "40");
-  assert.match(await page.locator("#scheme svg").getAttribute("aria-label"), /тиску в кінці бракує 36,19 м/);
+  assert.match(await page.locator("#scheme svg").getAttribute("aria-label"), /тиску в кінці бракує 36,195 м/);
   await page.fill("#flow", "");
   assert.equal(await page.locator("#scheme svg").count(), 0);
   assert.equal(await page.locator("#metrics .metric").count(), 0);
@@ -271,8 +271,8 @@ test("приклад, рядок результату на телефоні та
   await page.click("#example");
   await page.evaluate(() => scrollTo(0, 0));
   assert.match(await page.textContent("#metrics"), /30,116/);
-  const bottom = await page.evaluate(() => document.querySelector("#metrics").getBoundingClientRect().bottom);
-  assert.ok(bottom < 768, "на ноутбуці всі числа видно без прокручування");
+  const bottom = await page.evaluate(() => document.querySelector("#scheme svg").getBoundingClientRect().bottom);
+  assert.ok(bottom < 768, "на ноутбуці головні числа й схему видно без прокручування");
   assert.ok(await page.isHidden("#quick"));
 
   const report = await page.evaluate(() => {
@@ -304,11 +304,134 @@ test("приклад, рядок результату на телефоні та
 
 test("методика: формули з номерами й поясненням кожної літери", async () => {
   await page.evaluate(() => document.querySelectorAll(".docs details").forEach((d) => { d.open = true; }));
-  assert.deepEqual(await page.locator(".eq .no").allTextContents(), ["(К.1)", "(К.2)", "(1)", "(2)", "(3)"]);
+  assert.deepEqual(await page.locator(".eq .no").allTextContents(), ["(К.1)", "(К.2)", "(1)", "(2)", "(3)", "(4)", "(5)", "(6)"]);
   for (const width of [360, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     const wide = await page.evaluate(() => [...document.querySelectorAll(".eq")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
     assert.equal(wide, 0, `${width} пікселів`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+});
+
+test("місцеві втрати: застереження, коли їх пропущено, а не коли їх враховано за К.4", async () => {
+  const skipped = await calculate(pe(125, "11", { flow: 12, localMode: "none" }));
+  assert.match(skipped.statusClass, /warn/);
+  assert.match(skipped.warnings, /Місцеві втрати не враховано/);
+  const percent = await calculate({ localMode: "percent" });
+  assert.match(percent.statusClass, /ok/);
+  assert.equal(percent.warnings, "");
+  assert.match(percent.info, /П\. К\.4 допускає/);
+  const zeta = await calculate({ localMode: "zeta", zeta: 3 });
+  assert.match(zeta.statusClass, /ok/);
+});
+
+test("на телефоні нижня панель не накриває поле, на яке перейшли клавіатурою", async () => {
+  for (const [width, height] of [[360, 640], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.click("#example");
+    await page.evaluate(() => { document.querySelectorAll(".more").forEach((d) => { d.open = true; }); scrollTo(0, 0); });
+    await page.waitForSelector("#quick:not([hidden])");
+    await page.locator("#segment").focus();
+    const seen = new Set();
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(40);
+      const [id, covered] = await page.evaluate(() => {
+        const field = document.activeElement, quick = document.getElementById("quick");
+        return [field.id, field !== quick && !quick.hidden && field.getBoundingClientRect().bottom > quick.getBoundingClientRect().top];
+      });
+      seen.add(id);
+      assert.equal(covered, false, `${width}×${height}: ${id}`);
+      await page.keyboard.press("Tab");
+    }
+    assert.ok(seen.has("material") && seen.has("localMode"));
+  }
+});
+
+test("записка: книжкові формули цієї ділянки, пояснення літер і результати у висновку", async () => {
+  const note = () => page.evaluate(() => {
+    fillReport("current");
+    const root = document.getElementById("printReportRoot");
+    return { text: root.textContent, numbers: [...root.querySelectorAll(".eq .no")].map((x) => x.textContent), equations: [...root.querySelectorAll(".eq math")].map((x) => x.textContent), end: root.querySelector(".report-status").textContent };
+  });
+  const base = pe(125, "11", { segment: "В1–В2", flow: 12, length: 350, initialPressure: 45, elevationDifference: 6 });
+  await calculate({ ...base, localMode: "percent" });
+  let r = await note();
+  assert.deepEqual(r.numbers, ["(К.1)", "(К.2)", "(1)", "(2)", "(3)", "(4)", "(5)", "(6)"]);
+  assert.match(r.equations[5], /100/);
+  assert.match(r.text, /відсоток за п\. К\.4/);
+  assert.doesNotMatch(r.text, /сума коефіцієнтів місцевих опорів/);
+  assert.doesNotMatch(r.text, /ІНФО_ТРУБИ|у л\/с автоматично|\^m/);
+  for (const x of ["1,463 м/с", "22,072 м/км", "8,884 м", "30,116 м вод. ст."]) assert.ok(r.end.includes(x), x);
+  await page.evaluate(() => document.fonts.ready);
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+  assert.equal(pdf.match(/\/Type\s*\/Page\b/g).length, 1, "типова ділянка вміщується на одну сторінку");
+  await calculate({ ...base, localMode: "zeta", zeta: 4 });
+  r = await note();
+  assert.match(r.equations[5], /ζ/);
+  assert.match(r.text, /сума коефіцієнтів місцевих опорів/);
+  await calculate({ ...base, initialPressure: "" });
+  r = await note();
+  assert.ok(!r.numbers.includes("(6)"));
+  assert.match(r.end, /тиск у кінці не визначався/);
+  await calculate({ ...base, flow: 40, localMode: "percent" });
+  assert.match((await note()).end, /бракує: 36,195 м/);
+});
+
+test("записка зі старого збереженого запису не повторює формул і внутрішніх назв", async () => {
+  await calculate(pe(125, "11", { flow: 12, localMode: "percent" }));
+  await page.click("#addRecord");
+  const text = await page.evaluate(() => {
+    const history = getHistory(), d = history[0].reportData;
+    history[0].calcVersion = "0.4.1";
+    d.intermediateRows.find((x) => x[0] === "Джерело типорозміру")[1] = "Довідкова таблиця ІНФО_ТРУБИ.xlsx, аркуш «ПЕ труби»";
+    d.normative = "<p>Джерело гідравлічних параметрів: ДБН, рядок: Пластмасові.</p><p>К.1–К.2: Re=v·d/ν; λ=A₁(A₀+C/v)^m/d^m; i=(λ/d)·v²/(2g).</p><p>Баланс надлишкового тиску (якщо задано початковий тиск): Hкін.</p><p>Введену витрату у л/с автоматично переведено в л/с та м³/с. Швидкість перевірено за п. 11.8, таблиця 36.</p>";
+    saveHistory(history);
+    fillReport("note");
+    return document.getElementById("printReportRoot").textContent;
+  });
+  assert.doesNotMatch(text, /ІНФО_ТРУБИ|\^m|Баланс надлишкового|автоматично переведено/);
+  assert.match(text, /рядок: Пластмасові\.Швидкість перевірено за п\. 11\.8/);
+});
+
+test("статус пояснює, що звірено, а що ні", async () => {
+  assert.ok(await page.isHidden(".mark-more div"));
+  for (const width of [360, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.click(".mark-more summary");
+    const box = await page.locator(".mark-more div").boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, `${width} пікселів`);
+    assert.match(await page.textContent(".mark-more div"), /Ще не звірено: розміри труб/);
+    await page.click(".mark-more summary");
+  }
+});
+
+test("згорнуті блоки показують значення, що впливають на результат", async () => {
+  const now = () => page.locator(".more .now").allTextContents();
+  await calculate(pe(125, "11", { flow: 12 }));
+  assert.deepEqual(await now(), ["без перепаду · місцеві опори не враховано", "вода 10 °C · ID за розмірами труби"]);
+  await calculate({ elevationDirection: "drop", elevationDifference: 2.5, localMode: "zeta", zeta: 1.5, waterTemp: "20", idMode: "manual", manualId: 100 });
+  assert.deepEqual(await now(), ["кінець нижче на 2,5 м · Σζ = 1,5", "вода 20 °C · ID 100 мм вручну"]);
+  await calculate(steel({ idMode: "calc", localMode: "percent", steelState: "used_metal", conditionFactor: 1.4 }));
+  assert.deepEqual(await now(), ["кінець нижче на 2,5 м · місцеві втрати 15 %", "вода 20 °C · ID за розмірами труби · не нова сталь · коефіцієнт 1,4"]);
+  await page.click("#reset");
+  assert.deepEqual(await now(), ["без перепаду · місцеві опори не враховано", "вода 10 °C · ID за розмірами труби"]);
+});
+
+test("помилка у згорнутому блоці розкриває його", async () => {
+  assert.equal(await page.locator("#levelDetails").getAttribute("open"), null);
+  const r = await calculate({ elevationDifference: "" , localMode: "zeta", zeta: -1 });
+  assert.match(r.statusClass, /bad/);
+  assert.ok(await page.isVisible("#zetaError"));
+});
+
+test("поля компактні на комп'ютері й зручні для пальця на телефоні", async () => {
+  const heights = () => page.evaluate(() => [...document.querySelectorAll(".input-panel :is(input,select), #result .btn")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().height));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.click("#example");
+  assert.ok(Math.max(...(await heights())) <= 38);
+  const bottom = await page.evaluate(() => { scrollTo(0, 0); return document.querySelector(".input-panel").getBoundingClientRect().bottom; });
+  assert.ok(bottom < 600, "усі основні поля вміщуються на перший екран ноутбука");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(Math.min(...(await heights())) >= 44);
+  assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("flow")).fontSize)) >= 16);
 });

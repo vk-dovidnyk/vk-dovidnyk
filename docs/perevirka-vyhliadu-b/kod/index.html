@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/site.css">
 <style>
 main{gap:30px}
+.lead{margin:6px 0 0;font-size:18px;color:var(--muted)}
 .search{display:flex;flex-direction:column;gap:7px;margin-top:18px;max-width:640px}
 .search input{height:54px;padding:0 18px;border-radius:10px;font:400 17px var(--sans)}
 .search label,.search p{margin:0;font-size:15px;color:var(--muted)}
@@ -24,6 +25,8 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:20px}
 .list a:focus-visible{outline-offset:-3px}
 .list strong{flex:1 1 240px;font-weight:600}.list span{flex:2 1 300px;font-size:15px;color:var(--muted)}
 #about p{margin:0;max-width:72ch}
+.levels{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;max-width:80ch}
+.levels .mark{margin-right:8px}
 </style>
 <script>document.documentElement.classList.add("js")</script>
 <meta name="google-site-verification" content="W5UfkC5juYYldKp-mINbMmID_AFOfRq7z8mQGCG05gU" />
@@ -64,6 +67,7 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:20px}
 <main id="main">
 <div>
 <h1>Що потрібно порахувати?</h1>
+<p class="lead">Проєктування зовнішніх мереж і споруд ВК</p>
 <div class="search" id="search" hidden>
 <label for="find">Назва або величина, наприклад «втрати напору» чи «наповнення»</label>
 <input id="find" type="search" autocomplete="off">
@@ -73,7 +77,7 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:20px}
 <section id="tools" data-group>
 <h2>Калькулятори</h2>
 <div class="cards">
-<a class="card" href="calculators/water-pressure.html" data-find="водопостачання труба діаметр витрата гідравлічний ухил рейнольдс п’єзометрична місцеві опори сталь поліетилен пе sdr насосна станція дбн в.2.5-74"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 16h6l3-4h8l3 4h6M16 12V6M12 6h8"/></svg><h3>Напірний водопровід</h3><p>Швидкість, втрати напору й тиск у кінці ділянки</p><span class="mark checked">Формули звірено з ДБН</span></a>
+<a class="card" href="calculators/water-pressure.html" data-find="водопостачання труба діаметр витрата гідравлічний ухил рейнольдс п’єзометрична місцеві опори сталь поліетилен пе sdr насосна станція дбн в.2.5-74"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 16h6l3-4h8l3 4h6M16 12V6M12 6h8"/></svg><h3>Напірний водопровід</h3><p>Швидкість, втрати напору й тиск у кінці ділянки</p><span class="mark formulas">Формули звірено з ДБН, таблиці труб ще ні</span></a>
 <a class="card" href="calculators/sewer-hydraulics.html" data-find="водовідведення стоки дощова побутова гідравлічний радіус ухил діаметр колектор пропускна здатність дбн в.2.5-75"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M16 4a12 12 0 1 0 .01 0M5 19h22"/></svg><h3>Самопливна каналізація</h3><p>Наповнення, швидкість і витрата в круглій трубі</p><span class="mark">Тестова версія</span></a>
 <a class="card" href="calculators/water-consumption-dbn-64.html" data-find="норми витрата добова годинна секундна будинок споживачі гаряча холодна вода дбн в.2.5-64"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M7 27V9h12a5 5 0 0 1 5 5v2M20 16h8M24 21v3"/></svg><h3>Водоспоживання</h3><p>Витрати води для різних споживачів і зведена відомість</p><span class="mark">Тестова версія</span></a>
 <a class="card" href="calculators/pe-pipe-bending.html" data-find="поліетилен згин пе 100 дсту-н б в.2.5-40"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M5 27C5 14 14 5 27 5M12 27c0-9 6-15 15-15"/></svg><h3>Радіус вигину ПЕ-труб</h3><p>Найменший допустимий радіус вигину труби</p><span class="mark">Тестова версія</span></a>
@@ -92,7 +96,12 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:20px}
 <section id="about">
 <h2>Про довідник</h2>
 <p>Калькулятори й довідкові матеріали для проєктування зовнішніх мереж водопостачання та каналізації.</p>
-<p>Позначка «Формули звірено з ДБН» означає, що формули й коефіцієнти порівняно з офіційним текстом норми. «Тестова версія» означає, що такого порівняння ще не завершено.</p>
+<p>Біля кожного калькулятора вказано, наскільки його перевірено:</p>
+<ul class="levels">
+<li><span class="mark">Тестова версія</span> Формули ще не порівняно з нормою повністю.</li>
+<li><span class="mark formulas">Формули звірено з ДБН</span> Формули й коефіцієнти порівняно з офіційним текстом. Поруч написано, чого ще не звірено.</li>
+<li><span class="mark checked">Перевірено на реальних прикладах</span> Результати збіглися з перевіреними розрахунками об’єктів. Таких калькуляторів поки немає.</li>
+</ul>
 <p>Результати є допоміжними. Перевіряйте їх за чинними нормами, вихідними даними й умовами конкретного об’єкта.</p>
 </section>
 </main>
