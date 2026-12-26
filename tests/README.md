@@ -7,6 +7,7 @@ GitHub запускає їх сам для кожного Pull Request і піс
 | `library.test.mjs` | Бібліотеку `data/library/`: каталог, наявність файлів, кількість рядків, посилання сторінок і збіг усіх вбудованих таблиць з бібліотекою | Node.js 22 |
 | `water-pressure-core.test.mjs` | Коефіцієнти К.1, 192 контрольні випадки, межу 1,2 м/с, режими течії, таблицю 36 із DN 249, 250 і 251, однакову версію в усіх місцях | Node.js 22 |
 | `water-pressure-page.test.mjs` | Сторінку в браузері: умовний діаметр для всіх PE, DN 250 на екрані, у відомості та PDF, попередження, помилкове введення, PDF-звіти, ширину екрана | Node.js 22 і Playwright із Chromium |
+| `site-pages.test.mjs` | Самопливна каналізація: після зміни даних старий результат зникає. Таблиці труб: сторінка не ширша за екран | Node.js 22 і Playwright із Chromium |
 
 Запуск із кореня репозиторію:
 
@@ -14,6 +15,7 @@ GitHub запускає їх сам для кожного Pull Request і піс
 node --test tests/library.test.mjs
 node --test tests/water-pressure-core.test.mjs
 node --test tests/water-pressure-page.test.mjs
+node --test tests/site-pages.test.mjs
 ```
 
 ## Звідки очікувані числа

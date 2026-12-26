@@ -23,3 +23,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Сторінка і звіти
         run: node --test tests/water-pressure-page.test.mjs
+      - name: Самопливна каналізація і таблиці труб
+        run: node --test tests/site-pages.test.mjs
