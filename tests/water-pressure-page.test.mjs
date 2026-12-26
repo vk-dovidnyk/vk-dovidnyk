@@ -54,8 +54,9 @@ test("PE: DN/OD у таблиці 36 дорівнює зовнішньому д�
   assert.equal(sizes.length, 130);
   for (const [od, sdr] of sizes) {
     const r = await calculate({ ...pe(od, sdr), segmentUse: "pumpDischarge" });
-    const band = od <= 250 ? "до 250 включно" : od <= 800 ? "понад 250 до 800 включно" : "понад 800";
-    assert.ok(r.checks[0].text.includes(`DN ${band}:`), `PE ${od} SDR ${sdr}`);
+    const bands = ["DN до 250 включно:", "DN від 250 до 800 включно:", "DN понад 800:"];
+    const expected = [od <= 250, od >= 250 && od <= 800, od > 800];
+    assert.deepEqual(bands.map((band) => r.checks[0].text.includes(band)), expected, `PE ${od} SDR ${sdr}`);
     assert.ok(r.checks[0].text.includes(`DN/OD ${od},`), `PE ${od} SDR ${sdr}`);
   }
 });
@@ -68,6 +69,48 @@ test("PE 280: випадки, у яких старе правило DN 250 да�
     const r = await calculate({ ...pe(280, "17"), segmentUse, flow: flowFor(v, ID) });
     assert.equal(r.metrics["Швидкість v"].value, v);
     assert.equal(r.checks[0].cls, cls, `${segmentUse} ${v} м/с`);
+  }
+});
+
+test("DN 250: екран, відомість і PDF показують той самий із трьох висновків", async () => {
+  const pipes = [
+    ["PE 250", pe(250, "17"), 250 - 2 * 14.8],
+    ["сталь DN 250", { material: "steel", steelSeries: "electric", pipeSize: 250, steelWall: 6 }, 273 - 2 * 6],
+  ];
+  const titles = {
+    ok: "Швидкість у межах таблиці 36 за обома трактуваннями",
+    warn: "Неоднозначний результат за таблицею 36 для DN 250",
+    bad: "Швидкість поза діапазоном таблиці 36 за обома трактуваннями",
+  };
+  const cases = {
+    pumpSuction: [[0.5, "bad"], [0.7, "warn"], [0.9, "ok"], [1.2, "warn"], [1.6, "bad"]],
+    pumpDischarge: [[0.7, "bad"], [0.9, "warn"], [1.5, "ok"], [2.5, "warn"], [3.1, "bad"]],
+  };
+  const explanation = "не дозволяє зробити однозначний висновок для DN 250 мм, потрібне нормативне уточнення";
+  for (const [name, fields, ID] of pipes) {
+    for (const [segmentUse, list] of Object.entries(cases)) {
+      for (const [v, cls] of list) {
+        const id = `${name}, ${segmentUse}, ${v} м/с`;
+        const r = await calculate({ ...fields, segmentUse, flow: flowFor(v, ID) });
+        assert.equal(r.metrics["Швидкість v"].value, v, id);
+        assert.equal(r.checks[0].cls, cls, id);
+        assert.ok(r.statusClass.endsWith(cls), id);
+        await page.click("#addRecord");
+        const [row, cell, table, note] = await page.evaluate(() => {
+          const tr = document.querySelector("#historyBody tr");
+          const report = (mode) => { fillReport(mode); return document.getElementById("printReportRoot").textContent; };
+          const result = [tr.textContent, tr.cells[6].className, report("table"), report("note")];
+          saveHistory([]);
+          return result;
+        });
+        assert.equal(cell, { ok: "", warn: "warn-value", bad: "bad-value" }[cls], id);
+        const screen = r.checks[0].text.toLowerCase();
+        for (const text of [screen, row.toLowerCase(), table.toLowerCase(), note.toLowerCase()]) {
+          for (const [key, title] of Object.entries(titles)) assert.equal(text.includes(title.toLowerCase()), key === cls, `${id}: ${title}`);
+          assert.equal(text.includes(explanation.toLowerCase()), cls === "warn", id);
+        }
+      }
+    }
   }
 });
 
@@ -134,6 +177,8 @@ test("PDF-звіт містить версії, дату й обидві пер�
   await calculate(pe(110, "11", { segment: "Тест", flow: flowFor(3000 * 1.307e-6 / 0.09, 90) }));
   await page.click("#addRecord");
   const version = await page.textContent("#calcVersion");
+  assert.ok((await page.title()).includes(` v${version} `));
+  assert.equal(await page.evaluate(() => CALC_VERSION), version);
   for (const mode of ["table", "note", "full"]) {
     const text = await page.evaluate((m) => { fillReport(m); return document.getElementById("printReportRoot").textContent; }, mode);
     assert.ok(text.includes(`Калькулятор: версія ${version}`), mode);
@@ -148,8 +193,9 @@ test("PDF-звіт містить версії, дату й обидві пер�
   }
 });
 
-test("старий запис PE 280 із насосної станції просить перерахунку", async () => {
-  await calculate({ ...pe(280, "17"), segmentUse: "pumpSuction", flow: flowFor(0.7, 246.8) });
+for (const [name, fields] of [["PE 280", pe(280, "17")], ["PE 250", pe(250, "17")], ["сталь DN 250", { material: "steel", pipeSize: 250 }]])
+test(`старий запис насосної станції просить перерахунку: ${name}`, async () => {
+  await calculate({ ...fields, segmentUse: "pumpSuction", flow: 33 });
   await page.click("#addRecord");
   const notes = await page.evaluate(() => {
     const history = getHistory();
@@ -159,7 +205,7 @@ test("старий запис PE 280 із насосної станції про
     fillReport("full");
     return [document.getElementById("historyBody").textContent, document.getElementById("printReportRoot").textContent];
   });
-  for (const text of notes) assert.match(text, /за старим правилом DN для PE/);
+  for (const text of notes) assert.match(text, /за старим правилом для DN 250 і PE 280/);
 });
 
 test("сторінка вміщується в екран телефона й комп'ютера", async () => {

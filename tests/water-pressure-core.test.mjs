@@ -78,18 +78,39 @@ test("режим течії точно на межах 2320 і 4000", () => {
   assert.deepEqual(at(4000), ["turbulent", true]);
 });
 
-test("таблиця 36: межі DN 250 і 800 та межі швидкості", () => {
+test("таблиця 36: сусідні з межами DN і межі швидкості", () => {
   // DN, лінія, нижня й верхня межа, м/с. ДБН В.2.5-74:2013 зі Зміною №1, п. 11.8.
   const cases = [
-    [250, "pumpSuction", 0.6, 1.0], [250, "pumpDischarge", 0.8, 2.0],
+    [249, "pumpSuction", 0.6, 1.0], [249, "pumpDischarge", 0.8, 2.0],
     [251, "pumpSuction", 0.8, 1.5], [251, "pumpDischarge", 1.0, 3.0],
     [800, "pumpSuction", 0.8, 1.5], [800, "pumpDischarge", 1.0, 3.0],
     [801, "pumpSuction", 1.2, 2.0], [801, "pumpDischarge", 1.5, 4.0],
   ];
   for (const [dn, use, lo, hi] of cases) {
-    const pass = (v) => core.table36Check(use, dn, v).pass;
-    assert.deepEqual([pass(lo - 0.001), pass(lo), pass(hi), pass(hi + 0.001)], [false, true, true, false], `${use} DN ${dn}`);
+    const status = (v) => core.table36Check(use, dn, v).status;
+    assert.equal(core.table36Check(use, dn, lo).variants.length, 1, `${use} DN ${dn}`);
+    assert.deepEqual([status(lo - 0.001), status(lo), status(hi), status(hi + 0.001)], ["fail", "pass", "pass", "fail"], `${use} DN ${dn}`);
   }
+});
+
+test("таблиця 36: для DN 250 перевіряються обидва рядки", () => {
+  // Швидкість, м/с, і висновок. Рядки: 0,6–1,0 та 0,8–1,5 (всмоктувальна); 0,8–2,0 та 1,0–3,0 (напірна).
+  const cases = {
+    pumpSuction: [[0.599, "fail"], [0.6, "ambiguous"], [0.799, "ambiguous"], [0.8, "pass"], [1, "pass"], [1.001, "ambiguous"], [1.5, "ambiguous"], [1.501, "fail"]],
+    pumpDischarge: [[0.799, "fail"], [0.8, "ambiguous"], [0.999, "ambiguous"], [1, "pass"], [2, "pass"], [2.001, "ambiguous"], [3, "ambiguous"], [3.001, "fail"]],
+  };
+  for (const [use, list] of Object.entries(cases)) {
+    for (const [v, status] of list) assert.equal(core.table36Check(use, 250, v).status, status, `${use} ${v} м/с`);
+    assert.equal(core.table36Check(use, 250, 1).variants.length, 2);
+  }
+});
+
+test("версія однакова в заголовку вкладки, на сторінці та в README", () => {
+  const shown = page.match(/<span id="calcVersion">([^<]+)<\/span>/)[1];
+  assert.match(shown, /^\d+\.\d+\.\d+$/);
+  assert.equal(page.match(/<title>[^<]* v(\S+) [^<]*<\/title>/)?.[1], shown);
+  assert.equal(read("calculators/data/water-pressure/README.txt").match(/^Версія (\d+\.\d+\.\d+)/m)?.[1], shown);
+  assert.match(page, /CALC_VERSION=\$\("calcVersion"\)\.textContent/);
 });
 
 test("рекомендація 0,6–3 м/с: обидві межі включно", () => {
