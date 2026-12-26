@@ -29,7 +29,6 @@ async function calculate(fields) {
       field.dispatchEvent(new Event("input", { bubbles: true }));
       field.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    document.getElementById("calculate").click();
   }, fields);
   assert.deepEqual(errors, []);
   return page.evaluate(() => ({
@@ -226,4 +225,43 @@ test("сторінка вміщується в екран телефона й к
     await calculate(pe(280, "17", { segmentUse: "pumpSuction" }));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} пікселів`);
   }
+});
+
+test("результат, схема і хід розрахунку оновлюються самі", async () => {
+  await calculate(pe(125, "11", { segment: "В1–В2", flow: 12, length: 350, localMode: "percent", initialPressure: 45, elevationDifference: 6 }));
+  assert.match(await page.locator("#scheme svg").getAttribute("aria-label"), /тиск на початку 45 м, втрати 8,88 м, тиск у кінці 30,12 м/);
+  const texts = await page.locator("#scheme text").allTextContents();
+  for (const x of ["В1", "В2", "L = 350 м", "підйом"]) assert.ok(texts.includes(x), x);
+  assert.equal(await page.locator("#steps li").count(), 11);
+  assert.match(await page.textContent("#steps"), /30,116 м вод\. ст\./);
+
+  await page.fill("#flow", "40");
+  assert.match(await page.locator("#scheme svg").getAttribute("aria-label"), /тиску в кінці бракує 36,19 м/);
+  await page.fill("#flow", "");
+  assert.equal(await page.locator("#scheme svg").count(), 0);
+  assert.equal(await page.locator("#metrics .metric").count(), 0);
+  assert.ok(!/Q =/.test(await page.textContent("#steps")), "старий хід розрахунку має зникнути");
+  assert.ok(await page.isDisabled("#addRecord"));
+  assert.deepEqual(errors, []);
+});
+
+test("підписи схеми не виходять за її межі", async () => {
+  for (const width of [360, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const extra of [{}, { flow: 40 }, { elevationDirection: "drop", elevationDifference: 20 }, { initialPressure: "" }, { initialPressure: 10, length: 900 }]) {
+      await calculate(pe(125, "11", { flow: 12, length: 350, elevationDirection: "rise", initialPressure: 45, elevationDifference: 6, ...extra }));
+      const out = await page.evaluate(() => {
+        const box = document.querySelector("#scheme svg").getBoundingClientRect();
+        return [...document.querySelectorAll("#scheme text")].filter((t) => { const r = t.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1; }).map((t) => t.textContent);
+      });
+      assert.deepEqual(out, [], `${width}: ${JSON.stringify(extra)}`);
+    }
+  }
+});
+
+test("у звіті лишається повна назва призначення ділянки", async () => {
+  await calculate(pe(125, "11", { segmentUse: "pumpSuction", flow: 12 }));
+  await page.click("#addRecord");
+  const text = await page.evaluate(() => { fillReport("note"); return document.getElementById("printReportRoot").textContent; });
+  assert.ok(text.includes("Насосна станція водопостачання — всмоктувальна лінія (табл. 36)"));
 });

@@ -1,8 +1,10 @@
-// Перевірка сторінок у справжньому браузері: самопливна каналізація і таблиці труб.
+// Перевірка сторінок у справжньому браузері: головна, самопливна каналізація і таблиці труб.
 // Потрібен Playwright із Chromium. Запуск: node --test tests/site-pages.test.mjs
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const url = (path) => new URL(`../${path}`, import.meta.url).href;
@@ -81,3 +83,45 @@ for (const width of [390, 768, 1366]) {
     await context.close();
   });
 }
+
+test("головна: усі посилання ведуть на наявні сторінки", async () => {
+  const { context, page, errors } = await open("index.html");
+  const links = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href));
+  assert.ok(links.length > 15);
+  for (const link of new Set(links)) {
+    const { pathname, hash } = new URL(link);
+    assert.ok(existsSync(fileURLToPath("file://" + pathname)), link);
+    if (hash && pathname.endsWith("/index.html")) assert.equal(await page.locator(hash).count(), 1, link);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("головна: пошук знаходить потрібний розрахунок", async () => {
+  const { context, page, errors } = await open("index.html");
+  const shown = () => page.locator("[data-find]:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  const all = (await shown()).length;
+  await page.fill("#find", "втрата напору");
+  assert.deepEqual(await shown(), ["calculators/water-pressure.html"]);
+  await page.fill("#find", "ДБН В.2.5-74");
+  assert.deepEqual(await shown(), ["calculators/water-pressure.html"]);
+  await page.fill("#find", "щось інше");
+  assert.deepEqual(await shown(), []);
+  assert.match(await page.textContent("#found"), /Нічого не знайдено/);
+  await page.fill("#find", "");
+  assert.equal((await shown()).length, all);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("головна: меню на телефоні відкривається й закривається", async () => {
+  const { context, page, errors } = await open("index.html", 390);
+  assert.ok(await page.isHidden("#menu"));
+  await page.click(".menu-toggle");
+  assert.ok(await page.isVisible("#menu"));
+  await page.keyboard.press("Escape");
+  assert.ok(await page.isHidden("#menu"));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
