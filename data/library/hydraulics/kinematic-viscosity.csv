@@ -1,0 +1,16 @@
+set,temperature_c,nu_mm2_s,source
+water_pressure,0,1.792,Джерело на сторінці не вказано
+water_pressure,5,1.519,Джерело на сторінці не вказано
+water_pressure,10,1.307,Джерело на сторінці не вказано
+water_pressure,15,1.139,Джерело на сторінці не вказано
+water_pressure,20,1.004,Джерело на сторінці не вказано
+water_pressure,25,0.893,Джерело на сторінці не вказано
+reference_tables,0,1.791,"IEC 63461:2024, таблиця B.3"
+reference_tables,5,1.52,"IEC 63461:2024, таблиця B.3"
+reference_tables,10,1.308,"IEC 63461:2024, таблиця B.3"
+reference_tables,15,1.14,"IEC 63461:2024, таблиця B.3"
+reference_tables,20,1.004,"IEC 63461:2024, таблиця B.3"
+reference_tables,25,0.892,"IEC 63461:2024, таблиця B.3"
+reference_tables,30,0.8,"IEC 63461:2024, таблиця B.3"
+sewer_clean_water,10,1.308,"IEC 63461:2024, таблиця B.3"
+sewer_domestic,,1.49,"ДСТУ-Н Б В.2.5-40:2009, п. 6.5.5"
