@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#12334b"><link rel="icon" type="image/svg+xml" href="../assets/brand-mark.svg">
-<title>Гідравлічний розрахунок напірного водопроводу v0.4.0 — ВК / ЗВК Довідник</title>
+<title>Гідравлічний розрахунок напірного водопроводу v0.4.1 — ВК / ЗВК Довідник</title>
 <style>
 :root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--ok:#18794e;--warn:#946200;--bad:#b42318}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}.wrap{max-width:1240px;margin:auto;padding:0 22px}.top{background:var(--navy);color:#fff}.nav{height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:800;font-size:18px;color:#fff;text-decoration:none}.back{font-size:13px;color:#d6e4ec}.hero{background:linear-gradient(115deg,#12334b 0%,#175d82 65%,#1b8587 100%);color:#fff;padding:32px 0 36px}.eyebrow{text-transform:uppercase;letter-spacing:1.5px;font-size:10px;font-weight:750;color:#b8dce5}h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:10px 0 8px}.hero p{margin:0;color:#e0edf2}main{padding:26px 0 54px}.layout{display:grid;grid-template-columns:minmax(540px,1.07fr) minmax(390px,.93fr);gap:18px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:19px;box-shadow:0 4px 14px #16364b08}.result-panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;min-height:560px}h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:0 0 10px}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.tab{border:0;border-radius:8px;background:#edf3f5;color:#345366;padding:9px 13px;font-size:12px;font-weight:750;cursor:pointer}.tab[aria-pressed=true]{background:var(--navy);color:#fff}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}.field[hidden]{display:none!important}label{font-size:12px;font-weight:700;color:#405767}input,select{width:100%;padding:10px 11px;border:1px solid #cbd7de;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:14px}input:focus,select:focus{outline:2px solid #8bc7d0;outline-offset:1px}.hint{font-size:11px;color:var(--muted)}.mutedbox{background:#f2f6f8;border:1px solid #e1e9ed;border-radius:8px;padding:10px 11px;font-size:12px;color:#4b6271}.chips{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}.chip{font-size:11px;color:#536b79;background:#e5edf1;border-radius:5px;padding:3px 7px}.notice{border-left:3px solid var(--teal);padding:9px 12px;background:#f0f7f7;font-size:12px;margin:12px 0}.warnbox{border-left:3px solid #d5a12a;padding:9px 12px;background:#fff8e9;color:#745200;font-size:12px;margin:12px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}button{border:0;border-radius:8px;padding:10px 14px;font-weight:750;font-size:12px;cursor:pointer}.primary{background:var(--navy);color:#fff}.secondary{background:#eaf2f6;color:#174b68}.print{background:#e8f4f1;color:#17665f}.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.metric{background:#f4f8fa;border:1px solid #e3edf1;border-radius:10px;padding:11px}.metric .k{font-size:11px;color:var(--muted)}.metric .v{font-size:21px;font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums}.metric .u{font-size:11px;color:var(--muted)}.status{padding:10px 12px;border-radius:9px;margin-top:10px;font-size:12px}.velocity-check{padding:11px 13px;border-radius:9px;margin:10px 0;font-size:12px}.velocity-check.ok{background:#eaf5ef;color:var(--ok)}.velocity-check.warn{background:#fff6df;color:var(--warn)}.velocity-check.bad{background:#fff0ef;color:var(--bad)}.velocity-check.info{background:#edf5f8;color:#24536b}.status.info{background:#edf5f8;color:#24536b}.status.ok{background:#eaf5ef;color:var(--ok)}.status.warn{background:#fff6df;color:var(--warn)}.status.bad{background:#fff0ef;color:var(--bad)}details{border-top:1px solid var(--line);padding-top:11px;margin-top:13px}summary{font-size:13px;font-weight:750;cursor:pointer}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f7fafb;color:#526979}.small{font-size:11px;color:var(--muted)}.history-table{min-width:1050px}.side-history{border-top:1px solid var(--line);margin-top:15px;padding-top:11px}.side-list{display:grid;gap:7px}.side-item{background:#f7fafb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11px}.side-item strong{display:block;color:var(--navy)}.side-item span{display:block;color:var(--muted)}.section{margin-top:18px}.formula{font-family:ui-monospace,Consolas,monospace;background:#f4f7f9;padding:9px;border-radius:7px;font-size:12px;overflow-wrap:anywhere}footer{background:#102b3e;color:#d0dce3;padding:20px 0;font-size:11px}
@@ -133,7 +133,7 @@ input[aria-invalid],select[aria-invalid]{border-color:var(--bad)}
 .info-tip:focus-visible{outline:2px solid #55a9c1;outline-offset:2px}
 </style></head><body>
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
-<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія <span id="calcVersion">0.4.0</span></div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
+<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія <span id="calcVersion">0.4.1</span></div><h1>Гідравлічний розрахунок напірного водопроводу</h1><p>Зовнішні напірні мережі водопостачання · ДБН В.2.5-74:2013 зі Зміною №1</p></div></header>
 <main class="wrap"><div class="layout">
 <section class="panel input-panel"><h2>Вихідні дані ділянки</h2>
 <div class="fields">
@@ -206,7 +206,7 @@ input[aria-invalid],select[aria-invalid]{border-color:var(--bad)}
 <li><a href="https://budstandart.ua/normativ-document.html?id_doc=119693" target="_blank" rel="noopener">ДСТУ EN 10217-1:2022</a> — зварні сталеві труби для роботи під тиском; чинний з 23.10.2023.</li>
 <li><a href="https://budstandart.ua/normativ-document.html?id_doc=76993&minregion=852" target="_blank" rel="noopener">ДСТУ EN 10220:2007</a> — розмірний ряд зовнішніх діаметрів і товщин стінок безшовних/зварних труб.</li>
 
-<li><a href="https://e-construction.gov.ua/laws_detail/3873908776213940176" target="_blank" rel="noopener">ДБН В.2.5-74:2013 зі Зміною №1 — реєстрова картка ЄДЕССБ</a>: п. 11.8, таблиця 36 для насосних станцій водопостачання. Межа 250 мм є в обох рядках таблиці, «до 250 включно» і «від 250 до 800 включно», тому для DN 250 калькулятор перевіряє обидва. Для труб PE номінальний розмір DN/OD дорівнює зовнішньому діаметру (ДСТУ EN 12201-2).</li>
+<li><a href="https://e-construction.gov.ua/laws_detail/3873908776213940176" target="_blank" rel="noopener">ДБН В.2.5-74:2013 зі Зміною №1 — реєстрова картка ЄДЕССБ</a>: п. 11.8, таблиця 36 для насосних станцій водопостачання. Межа 250 мм є в обох рядках таблиці, «до 250 включно» і «від 250 до 800 включно», тому для DN 250 калькулятор перевіряє обидва. Таблицю складено для умовних діаметрів, тому для труб PE умовний діаметр DN визначається за довідковою таблицею відповідності: наприклад, зовнішньому діаметру 280 мм відповідає DN 250. Так вирішив власник довідника; окремого правила для PE у ДБН немає.</li>
 
 </ul><p class="small">Нормативні документи мають різне призначення: ДСТУ 8943:2019 охоплює електрозварні прямошовні труби, ДСТУ 9218:2023 — прямошовні зварні труби великого діаметра, ДСТУ EN 10224:2019 призначений безпосередньо для сталевих труб/фітингів для води, а ДСТУ EN 10217-1:2022 — загальний стандарт на зварні труби для роботи під тиском. Довідкова таблиця DN–OD не замінює перевірку сортаменту за застосовним стандартом та документацією на трубу. Відповідність DN–OD використовується як довідкова таблиця підбору. Внутрішній діаметр обчислюється за OD−2e або вводиться за паспортом.</p></section>
 </main><footer><div class="wrap">ВК / ЗВК Довідник · Допоміжний розрахунковий інструмент. Перевіряйте фактичні характеристики труб, умови води, арматуру та нормативні обмеження конкретного проєкту.</div></footer>
@@ -282,7 +282,7 @@ const outsideUsualVelocity=v=>v<USUAL_VELOCITY.min-1e-9||v>USUAL_VELOCITY.max+1e
 // ЯДРО: кінець.
 const $=id=>document.getElementById(id);
 const STORAGE="vk-water-pressure-history-v1";
-const CALC_VERSION=$("calcVersion").textContent,METHOD_VERSION="1.0";
+const CALC_VERSION=$("calcVersion").textContent,METHOD_VERSION="1.1";
 let lastResult=null, historyMemory=[];
 const reportNumber=v=>parseFloat(String(v??'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace('−','-'));
 const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("uk-UA",{minimumFractionDigits:0,maximumFractionDigits:d}).replace("-","−"):"—";
@@ -291,8 +291,10 @@ const fmtNu=v=>{const [m,p]=v.toExponential(3).split("e");return m.replace(".","
 function getSelectedDn(){
  const v=Number($("pipeSize").value);if(!(v>0))return null;
  if($("material").value!=="pe")return DN_MAP.find(x=>x.dn===v)||null;
- // Номінальний розмір труби PE — DN/OD, тобто зовнішній діаметр (ДСТУ EN 12201-2).
- return {dn:v,pe:v};
+ // PE обирають за зовнішнім діаметром. Таблиця 36 складена для умовних діаметрів, тому DN беремо з таблиці
+ // відповідності (рішення власника 26.12.2026). Якщо розміру в ній немає, рядок визначаємо за зовнішнім діаметром.
+ const mapped=DN_MAP.find(x=>x.pe===v);
+ return {dn:mapped?mapped.dn:v,pe:v,dnMapped:!!mapped};
 }
 function steelOdFor(d){const s=$("steelSeries")?.value||"electric",key=s==="din"?"en":s;return d?.[key]??null;}
 function selectedSteelSource(){const d=getSelectedDn(),od=steelOdFor(d),series=$("steelSeries").value;if(!d)return STEEL_STANDARD_META.dstu8943;if(series==="din")return {label:"Довідковий ряд DIN / EN",hint:"Зовнішній діаметр взято з наданої таблиці відповідності. Товщину стінки потрібно підтвердити за застосовним стандартом або документацією на трубу."};if(series==="waterGas")return {label:"ДСТУ 8936:2019, таблиця 1",hint:"Товщини стінки наведено за таблицею 1 ДСТУ 8936:2019; вибір серії (легка, звичайна, посилена) має відповідати замовленню та документації на трубу."};if(od>530)return STEEL_STANDARD_META.dstu9218;if(STEEL_D8943.some(x=>Math.abs(x.od_mm-od)<0.01))return STEEL_STANDARD_META.dstu8943;return {label:"Довідковий електрозварний ряд DN–OD",hint:"Зовнішній діаметр взято з наданої таблиці відповідності. Для цього OD точний типорозмір не знайдено в таблиці 1 ДСТУ 8943:2019; товщину введіть за відповідним стандартом або документацією на трубу."};}
@@ -346,7 +348,7 @@ function getNu(){
  return WATER_NU[t];
 }
 function getDbnRow(v){return dbnRowFor($("material").value,$("steelState").value,v);}
-function updateSegmentUseTip(){const v=$("segmentUse").value;const tips={external:"Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Швидкість поза рекомендованими межами 0,6–3 м/с калькулятор підсвічує червоним; це рекомендація довідника, а не порушення ДБН.",pumpSuction:"Для всмоктувального трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від DN; для труб PE це зовнішній діаметр (DN/OD). Рекомендація 0,6–3 м/с тут не застосовується.",pumpDischarge:"Для напірного трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від DN; для труб PE це зовнішній діаметр (DN/OD). Рекомендація 0,6–3 м/с тут не застосовується."};$("segmentUseTip").dataset.tip=tips[v]||tips.external;}
+function updateSegmentUseTip(){const v=$("segmentUse").value;const tips={external:"Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Швидкість поза рекомендованими межами 0,6–3 м/с калькулятор підсвічує червоним; це рекомендація довідника, а не порушення ДБН.",pumpSuction:"Для всмоктувального трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від DN; для труб PE його визначають за таблицею відповідності із зовнішнім діаметром. Рекомендація 0,6–3 м/с тут не застосовується.",pumpDischarge:"Для напірного трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від DN; для труб PE його визначають за таблицею відповідності із зовнішнім діаметром. Рекомендація 0,6–3 м/с тут не застосовується."};$("segmentUseTip").dataset.tip=tips[v]||tips.external;}
 function setVelocityFields(){}
 const usualVelocityText=()=>fmt(USUAL_VELOCITY.min,2)+"–"+fmt(USUAL_VELOCITY.max,2)+" м/с";
 // Нормативний критерій і рекомендація довідника — дві окремі перевірки; main визначає колір результату.
@@ -358,7 +360,7 @@ function evaluateWaterVelocity(v){
    :{label:"Рекомендація довідника",cls:"info",title:"Швидкість у рекомендованих межах "+usualVelocityText(),detail:"Фактична швидкість "+fmt(v,3)+" м/с.",source:own};
   return {...main,checks:[{label:"Норма ДБН",cls:"info",title:"Універсального інтервалу швидкості для зовнішньої мережі не встановлено",detail:"Діаметр обирають техніко-економічно з урахуванням втрат напору, енерговитрат та режимів роботи.",source:dbn},main]};
  }
- const dn=getSelectedDn().dn,t=table36Check(use,dn,v),two=t.variants.length>1,pe=$("material").value==="pe";
+ const size=getSelectedDn(),dn=size.dn,t=table36Check(use,dn,v),two=t.variants.length>1,pe=$("material").value==="pe";
  const range=x=>fmt(x.lo,2)+"–"+fmt(x.hi,2)+" м/с",unclear="Формулювання таблиці 36 не дозволяє зробити однозначний висновок для DN 250 мм, потрібне нормативне уточнення.";
  const kind={
   pass:{cls:"ok",title:"Швидкість у межах таблиці 36"+(two?" за обома трактуваннями":""),end:two?"Критерій виконано за обома можливими трактуваннями.":"Критерій виконано."},
@@ -366,7 +368,7 @@ function evaluateWaterVelocity(v){
   fail:{cls:"bad",title:"Швидкість поза діапазоном таблиці 36"+(two?" за обома трактуваннями":""),end:(two?"Критерій не виконано за обома варіантами. ":"")+"Перевірте DN, фактичний ID та техніко-економічний вибір."}
  }[t.status];
  const main={label:"Норма ДБН",cls:kind.cls,title:kind.title,note:kind.title+(t.status==="ambiguous"?". "+unclear:""),
-  detail:"Для "+(use==="pumpSuction"?"всмоктувального":"напірного")+" трубопроводу насосної станції водопостачання "+(two?"DN 250 мм належить до двох рядків таблиці. "+t.variants.map((x,i)=>"Варіант "+(i+1)+", "+x.band+": "+range(x)+" — "+(x.pass?"виконано":"не виконано")+".").join(" "):"діє рядок "+t.variants[0].band+": "+range(t.variants[0])+".")+" Фактична швидкість "+fmt(v,3)+" м/с. "+kind.end+(pe?" Для труби PE прийнято DN/OD "+dn+", тобто зовнішній діаметр.":""),source:dbn+", п. 11.8, таблиця 36"};
+  detail:"Для "+(use==="pumpSuction"?"всмоктувального":"напірного")+" трубопроводу насосної станції водопостачання "+(two?"DN 250 мм належить до двох рядків таблиці. "+t.variants.map((x,i)=>"Варіант "+(i+1)+", "+x.band+": "+range(x)+" — "+(x.pass?"виконано":"не виконано")+".").join(" "):"діє рядок "+t.variants[0].band+": "+range(t.variants[0])+".")+" Фактична швидкість "+fmt(v,3)+" м/с. "+kind.end+(!pe?"":size.dnMapped?" Для труби PE "+size.pe+" мм прийнято умовний діаметр DN "+dn+" за таблицею відповідності.":" Для труби PE "+size.pe+" мм умовного діаметра в таблиці відповідності немає, рядок визначено за зовнішнім діаметром."),source:dbn+", п. 11.8, таблиця 36"};
  return {...main,checks:[main,{label:"Рекомендація довідника",cls:"info",title:"Межі "+usualVelocityText()+" тут не застосовуються",detail:"Вони стосуються звичайної зовнішньої мережі, а для насосної станції діє таблиця 36.",source:own}]};
 }
 function clearResults(){
@@ -463,9 +465,14 @@ function showError(t,fieldId){
 }
 function getHistory(){try{const v=localStorage.getItem(STORAGE);return v?JSON.parse(v):historyMemory}catch(e){return historyMemory}}
 function saveHistory(v){historyMemory=v;try{localStorage.setItem(STORAGE,JSON.stringify(v))}catch(e){}renderHistory()}
-// До версії 0.4.0 для PE 280 мм брали DN 250, а для DN 250 перевіряли лише один із двох рядків таблиці 36.
-const OUTDATED_NOTE="Перевірку за таблицею 36 виконано за старим правилом для DN 250 і PE 280. Повторіть розрахунок ділянки.";
-function historyOutdated(x){return !x.calcVersion&&["pumpSuction","pumpDischarge"].includes(x.segmentUse)&&(x.DN===250||/^PE/.test(x.pipe||"")&&[250,280].includes(reportNumber(x.OD)));}
+// До 0.4.0 для DN 250 перевіряли лише один із двох рядків таблиці 36, а у 0.4.0 для PE брали зовнішній діаметр замість умовного.
+const OUTDATED_NOTE="Перевірку за таблицею 36 виконано за старим правилом. Повторіть розрахунок ділянки.";
+function historyOutdated(x){
+ if(!["pumpSuction","pumpDischarge"].includes(x.segmentUse))return false;
+ const pe=/^PE/.test(x.pipe||"")?reportNumber(x.OD):0;
+ if(!x.calcVersion)return pe?pe===280:x.DN===250;
+ return x.calcVersion==="0.4.0"&&(pe===250||pe===280);
+}
 function historyVelocityClass(x){return historyVelocityBad(x)?"bad-value":x.reportData?.velocity?.cls==="warn"?"warn-value":"";}
 function compactHistoryNotes(x){return (historyOutdated(x)?OUTDATED_NOTE+" · ":"")+storedNotes(x);}
 function storedNotes(x){if(x.notes&&x.notes!=="—"&&!x.notes.includes("Показаний PN для PE")&&!x.notes.includes("ID розраховано за OD")&&!x.notes.includes("ID розраховано геометрично")&&!x.notes.includes("Місцеві втрати враховані додатковим відсотком"))return x.notes;const n=[];if(x.velocityNote){const t=x.velocityNote.split(";")[0];if(t&&t!=="Швидкісний критерій — техніко-економічний")n.push(t);else if(t)n.push("Швидкість: техніко-економічна оцінка.");}const old=x.notes||"";if(old.includes("Показаний PN для PE"))n.push("PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися.");if(old.includes("Місцеві втрати враховані додатковим відсотком"))n.push("Місцеві втрати оцінено за К.4.");if(old.includes("від’ємний")||old.includes("недостатньо для геодезичного"))n.push("Недостатній напір: кінцевий тиск від’ємний.");if(old.includes("коефіцієнт збільшення опору"))n.push("Враховано поправку опору сталі за К.3.");return n.join(" · ")||"—";}
@@ -560,8 +567,9 @@ function reportNotePage(r,index){
   'Сумарні втрати: HΣ = Hтер + Hмісц = '+safe(r.Hf)+' + '+safe(r.Hl)+' = '+safe(r.H)+' м.'
  ].map((x,i)=>'<p><b>'+(i+1)+'.</b> '+x+'</p>').join('');
  const balance=c.end===null?'<p>Кінцевий тиск не визначався, оскільки початковий тиск не задано.</p>':'<p><b>Баланс тиску:</b> Hкін = Hпоч − Δz − HΣ = '+num(c.initial)+' − '+(c.dz<0?'('+num(c.dz)+')':num(c.dz))+' − '+safe(r.H)+' = <b>'+safe(minus(r.endPressure))+' м вод. ст.</b></p>';
- const velocity=data.velocity?.checks?data.velocity.checks.map(x=>'<p'+(x.cls==='bad'||x.cls==='warn'?' class="'+x.cls+'-value"':'')+'><b>'+safe(x.label)+':</b> '+safe(x.title)+'. '+safe(x.detail)+' Джерело: '+safe(x.source)+'.</p>').join('')
-  :'<p'+(historyVelocityBad(r)?' class="bad-value"':'')+'><b>Перевірка швидкості:</b> '+(data.velocity?safe(data.velocity.title)+'. '+safe(data.velocity.detail)+' Джерело: '+safe(data.velocity.source):safe(r.velocityNote))+'</p>'+(historyOutdated(r)?'<p class="bad-value">'+OUTDATED_NOTE+'</p>':'');
+ const outdated=historyOutdated(r)?'<p class="bad-value">'+OUTDATED_NOTE+'</p>':'';
+ const velocity=outdated+(data.velocity?.checks?data.velocity.checks.map(x=>'<p'+(x.cls==='bad'||x.cls==='warn'?' class="'+x.cls+'-value"':'')+'><b>'+safe(x.label)+':</b> '+safe(x.title)+'. '+safe(x.detail)+' Джерело: '+safe(x.source)+'.</p>').join('')
+  :'<p'+(historyVelocityBad(r)?' class="bad-value"':'')+'><b>Перевірка швидкості:</b> '+(data.velocity?safe(data.velocity.title)+'. '+safe(data.velocity.detail)+' Джерело: '+safe(data.velocity.source):safe(r.velocityNote))+'</p>');
  const warnings=(data.warning||'').replace(data.velocity?'<div class="status '+data.velocity.cls+'">'+data.velocity.detail+'</div>':'','');
  const normative=data.normative.replace(/\s*Для всмоктувальної\/напірної лінії[^<]*36\./,'');
  const conclusion=(data.warning?'Зафіксовано застереження, наведені вище. ':'')+(c.end!==null&&c.end<0?'Кінцевий надлишковий тиск від’ємний — початкового напору недостатньо. ':'')+'Результати наведено для інженерної перевірки; остаточне проєктне рішення приймається з урахуванням умов об’єкта та чинних нормативних вимог.';
