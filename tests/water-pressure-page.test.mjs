@@ -265,3 +265,35 @@ test("у звіті лишається повна назва призначен�
   const text = await page.evaluate(() => { fillReport("note"); return document.getElementById("printReportRoot").textContent; });
   assert.ok(text.includes("Насосна станція водопостачання — всмоктувальна лінія (табл. 36)"));
 });
+
+test("приклад, рядок результату на телефоні та звіт без відомості", async () => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.click("#example");
+  await page.evaluate(() => scrollTo(0, 0));
+  assert.match(await page.textContent("#metrics"), /30,116/);
+  const bottom = await page.evaluate(() => document.querySelector("#metrics").getBoundingClientRect().bottom);
+  assert.ok(bottom < 768, "на ноутбуці всі числа видно без прокручування");
+  assert.ok(await page.isHidden("#quick"));
+
+  const report = await page.evaluate(() => {
+    let html = "";
+    window.print = () => { html = document.getElementById("printReportRoot").textContent; };
+    document.getElementById("currentReport").click();
+    return html;
+  });
+  assert.match(report, /Позначення: В1–В2[\s\S]*30,116 м вод\. ст\./);
+  assert.equal(await page.evaluate(() => getHistory().length), 0, "звіт не має додавати ділянку до відомості");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForSelector("#quick:not([hidden])");
+  assert.match(await page.textContent("#quick"), /Тиск у кінці 30,116 м/);
+  await page.fill("#flow", "40");
+  assert.match(await page.textContent("#quick"), /−36,195 м/);
+  await page.fill("#flow", "");
+  assert.doesNotMatch(await page.textContent("#quick"), /\d/);
+  assert.ok(await page.isDisabled("#currentReport"));
+  await page.fill("#flow", "12");
+  await page.locator("#metrics").scrollIntoViewIfNeeded();
+  await page.waitForSelector("#quick", { state: "hidden" });
+  assert.deepEqual(errors, []);
+});
