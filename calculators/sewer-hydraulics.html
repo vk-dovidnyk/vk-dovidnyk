@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12334b">
-<title>Гідравлічний розрахунок самопливної каналізації v0.6.2 — ВК / ЗВК Довідник</title>
+<title>Гідравлічний розрахунок самопливної каналізації v0.6.3 — ВК / ЗВК Довідник</title>
 <style>
 :root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--white:#fff;--ok:#18794e;--warn:#946200;--bad:#b42318}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}
@@ -274,7 +274,7 @@ main.wrap {
 </head>
 <body class="calc-page">
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
-<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.6.2</div><h1>Гідравлічний розрахунок самопливної каналізації</h1><p>Круглі трубопроводи · господарсько-побутові та дощові стоки</p></div></header>
+<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.6.3</div><h1>Гідравлічний розрахунок самопливної каналізації</h1><p>Круглі трубопроводи · господарсько-побутові та дощові стоки</p></div></header>
 <main class="wrap">
 <div class="layout">
 <section class="panel input-panel">
@@ -529,7 +529,16 @@ function maxVelocity(material,network){
 }
 function metric(k,v,u){return `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u||""}</div></div>`;}
 function status(msg,kind="warn"){return `<div class="status ${kind}">${msg}</div>`;}
-function showError(msg){$("resultIntro").className="status bad";$("resultIntro").textContent=msg;$("metrics").innerHTML="";$("checks").innerHTML="";$("intermediate").textContent="Перевірте введені дані.";lastResult=null;}
+function showError(msg){$("resultIntro").className="status bad";$("resultIntro").textContent=msg;$("metrics").innerHTML="";$("checks").innerHTML="";$("intermediate").textContent="Перевірте введені дані.";$("normative").textContent="";lastResult=null;$("addSegment").disabled=true;}
+// Після зміни вихідних даних попередній результат прибирається, щоб його не можна було прийняти за новий.
+function invalidateResult(){
+ if(!lastResult)return;
+ lastResult=null;$("addSegment").disabled=true;
+ $("resultIntro").className="status warn";
+ $("resultIntro").textContent="Вихідні дані змінено. Натисніть «Розрахувати», щоб отримати новий результат.";
+ $("metrics").innerHTML="";$("checks").innerHTML="";$("normative").textContent="";
+ $("intermediate").textContent="Дані змінено. Потрібен новий розрахунок.";
+}
 function renderPipeInfo(){
  const m=$("material").value, data=pipeData[m], selector=$("pipeSize");
  $("pipeClassField").hidden=!(data&&data.kind==="polymer");
@@ -703,10 +712,10 @@ function run(){
  $("addSegment").disabled=false;
 }
 function row(k,v){return `<tr><td>${k}</td><td>${v}</td></tr>`;}
-$("domesticTab").addEventListener("click",()=>setNetwork("domestic"));
-$("stormTab").addEventListener("click",()=>setNetwork("storm"));
-$("solveMode").addEventListener("click",()=>setMode("solve"));
-$("capacityMode").addEventListener("click",()=>setMode("capacity"));
+$("domesticTab").addEventListener("click",()=>{setNetwork("domestic");invalidateResult();});
+$("stormTab").addEventListener("click",()=>{setNetwork("storm");invalidateResult();});
+$("solveMode").addEventListener("click",()=>{setMode("solve");invalidateResult();});
+$("capacityMode").addEventListener("click",()=>{setMode("capacity");invalidateResult();});
 function setMode(mode){$("mode").value=mode;$("solveMode").setAttribute("aria-pressed",String(mode==="solve"));$("capacityMode").setAttribute("aria-pressed",String(mode==="capacity"));$("fillField").hidden=mode!=="capacity";}
 $("material").addEventListener("change",()=>{$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;renderPipeInfo();updateMethodControls();});
 $("pipeClass").addEventListener("change",renderPipeInfo);
@@ -717,9 +726,15 @@ $("roughness").addEventListener("input",()=>{});
 $("deltaValue").addEventListener("input",()=>{});
 $("a2Value").addEventListener("input",()=>{});
 $("diameter").addEventListener("input",()=>{$("diameterSource").textContent="ID задано вручну; саме це значення використовується в розрахунку.";});
+// Назва й позначення ділянки не впливають на розрахунок, тому результат не скидають.
+document.querySelectorAll(".input-panel input,.input-panel select").forEach(el=>{
+ if(["segmentName","designation"].includes(el.id))return;
+ el.addEventListener("input",invalidateResult);el.addEventListener("change",invalidateResult);
+});
 $("calculate").addEventListener("click",run);
 $("addSegment").addEventListener("click",()=>{
  if(!lastResult)return;
+ lastResult.segment=$("segmentName").value.trim();lastResult.designation=$("designation").value;
  const items=getHistory();items.push(lastResult);saveHistory(items);$("addSegment").disabled=true;
 });
 $("clearHistory").addEventListener("click",()=>{if(confirm("Очистити всю історію розрахунків на цьому пристрої?"))saveHistory([]);});
