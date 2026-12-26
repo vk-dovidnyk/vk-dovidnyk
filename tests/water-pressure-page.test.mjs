@@ -1,0 +1,171 @@
+// Перевірка сторінки калькулятора напірного водопроводу у справжньому браузері.
+// Потрібен Playwright із Chromium. Запуск: node --test tests/water-pressure-page.test.mjs
+import test, { after, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const file = new URL("../calculators/water-pressure.html", import.meta.url);
+let browser, context, page, errors;
+
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+beforeEach(async () => {
+  await context?.close();
+  context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  page = await context.newPage();
+  errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(file.href);
+});
+
+// Заповнює поля так само, як користувач, і повертає показаний результат.
+async function calculate(fields) {
+  await page.evaluate((values) => {
+    for (const [id, value] of Object.entries(values)) {
+      const field = document.getElementById(id);
+      field.value = String(value);
+      if (field.value !== String(value)) throw new Error(`Немає значення ${value} у полі ${id}`);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    document.getElementById("calculate").click();
+  }, fields);
+  assert.deepEqual(errors, []);
+  return page.evaluate(() => ({
+    status: document.getElementById("resultIntro").textContent,
+    statusClass: document.getElementById("resultIntro").className,
+    checks: [...document.querySelectorAll("#velocityCheck .velocity-check")].map((x) => ({ cls: x.classList[1], text: x.textContent })),
+    metrics: Object.fromEntries([...document.querySelectorAll("#metrics .metric")].map((x) => [
+      x.querySelector(".k").textContent,
+      { value: Number(x.querySelector(".v").textContent.replace(/\s/g, "").replace(",", ".").replace("−", "-")), unit: x.querySelector(".u").textContent },
+    ])),
+    warnings: document.getElementById("warnings").textContent,
+    info: document.getElementById("infoNotes").textContent,
+  }));
+}
+// Витрата, л/с, для потрібної швидкості в трубі з внутрішнім діаметром ID, мм.
+const flowFor = (v, ID) => (v * Math.PI * (ID / 1000) ** 2 / 4) * 1000;
+const pe = (od, sdr, extra) => ({ material: "pe", peSdr: sdr, pipeSize: od, ...extra });
+const steel = (extra) => ({ material: "steel", steelSeries: "electric", pipeSize: 200, steelWall: 6, ...extra });
+
+test("PE: DN/OD у таблиці 36 дорівнює зовнішньому діаметру для всіх розмірів", async () => {
+  const sizes = await page.evaluate(() => PE_DATA.map((x) => [x.od_mm, x.sdr]));
+  assert.equal(sizes.length, 130);
+  for (const [od, sdr] of sizes) {
+    const r = await calculate({ ...pe(od, sdr), segmentUse: "pumpDischarge" });
+    const band = od <= 250 ? "до 250 включно" : od <= 800 ? "понад 250 до 800 включно" : "понад 800";
+    assert.ok(r.checks[0].text.includes(`DN ${band}:`), `PE ${od} SDR ${sdr}`);
+    assert.ok(r.checks[0].text.includes(`DN/OD ${od},`), `PE ${od} SDR ${sdr}`);
+  }
+});
+
+test("PE 280: випадки, у яких старе правило DN 250 давало протилежний висновок", async () => {
+  const ID = 280 - 2 * 16.6;
+  // лінія, швидкість, правильний висновок для DN/OD 280 (для DN 250 він був би протилежним)
+  const cases = [["pumpSuction", 0.7, "bad"], ["pumpSuction", 1.2, "ok"], ["pumpDischarge", 0.9, "bad"], ["pumpDischarge", 2.5, "ok"]];
+  for (const [segmentUse, v, cls] of cases) {
+    const r = await calculate({ ...pe(280, "17"), segmentUse, flow: flowFor(v, ID) });
+    assert.equal(r.metrics["Швидкість v"].value, v);
+    assert.equal(r.checks[0].cls, cls, `${segmentUse} ${v} м/с`);
+  }
+});
+
+test("насосна станція: вирішує лише таблиця 36, рекомендація не застосовується", async () => {
+  const ID = 1020 - 2 * 10;
+  const r = await calculate({ material: "steel", steelSeries: "electric", pipeSize: 1000, steelWallManual: 10, segmentUse: "pumpDischarge", flow: flowFor(3.5, ID) });
+  assert.deepEqual(r.checks.map((x) => x.cls), ["ok", "info"]);
+  assert.match(r.checks[1].text, /не застосовуються/);
+});
+
+test("звичайна мережа: рекомендація червона, але відокремлена від норми", async () => {
+  for (const [v, cls] of [[0.59, "bad"], [1.5, "info"], [3.01, "bad"]]) {
+    const r = await calculate(pe(110, "11", { flow: flowFor(v, 90) }));
+    assert.match(r.checks[0].text, /^Норма ДБН: універсального інтервалу/);
+    assert.match(r.checks[1].text, /^Рекомендація довідника/);
+    assert.deepEqual(r.checks.map((x) => x.cls), ["info", cls], `${v} м/с`);
+    if (cls === "bad") assert.match(r.status, /не порушення ДБН/);
+  }
+});
+
+test("малі Re: попередження і позначка «орієнтовно», формула та сама", async () => {
+  // Re, чи підтверджено застосовність, назва режиму
+  for (const [Re, confirmed, label] of [[2000, false, "ламінарний"], [3000, false, "перехідний"], [5000, true, "турбулентний"]]) {
+    const v = (Re * 1.307e-6) / 0.09;
+    const r = await calculate(pe(110, "11", { flow: flowFor(v, 90) }));
+    assert.equal(r.metrics["Число Рейнольдса Re"].unit, `${label} режим`);
+    assert.equal(r.warnings.includes("не підтверджена"), !confirmed);
+    assert.equal(r.metrics["Втрати на тертя Hтер"].unit.includes("орієнтовно"), !confirmed);
+    if (!confirmed) assert.match(r.status, /орієнтовний/);
+    const lambda = 0.01344 / (v * 0.09) ** 0.226 * (1.307 / 1.3) ** 0.226;
+    assert.ok(Math.abs(r.metrics["Коефіцієнт опору λ"].value - lambda) < 1e-6);
+  }
+});
+
+test("не нова сталь: типовий коефіцієнт 1, пояснення межі 1,2 м/с", async () => {
+  for (const [v, row] of [[1.19, "v < 1,2"], [1.21, "v ≥ 1,2"]]) {
+    const r = await calculate(steel({ steelState: "used_metal", flow: flowFor(v, 207) }));
+    assert.equal(await page.inputValue("#conditionFactor"), "1");
+    assert.ok(r.info.includes(`не нових труб за ${row} м/с`), row);
+    assert.ok(!r.warnings.includes("коефіцієнт збільшення опору"));
+  }
+  const r = await calculate(steel({ steelState: "used_metal", conditionFactor: 1.5, flow: flowFor(1.1, 207) }));
+  assert.match(r.warnings, /сам вік труби не є підставою/);
+});
+
+test("помилкові дані відхиляються", async () => {
+  const cases = [{ flow: "" }, { flow: -1 }, { length: 0 }, { localMode: "zeta", zeta: -5 }, { idMode: "manual", manualId: 200 }, { idMode: "manual", manualId: "" },
+    steel({ conditionFactor: 5 }), steel({ conditionFactor: 0.9 })];
+  for (const fields of cases) {
+    await page.reload();
+    const r = await calculate(fields);
+    assert.match(r.statusClass, /bad/, JSON.stringify(fields));
+    assert.deepEqual(r.metrics, {}, JSON.stringify(fields));
+  }
+});
+
+test("36 м³/год і 10 л/с дають однаковий результат", async () => {
+  const a = await calculate({ flow: 10, flowUnit: "ls" });
+  const b = await calculate({ flow: 36, flowUnit: "m3h" });
+  assert.deepEqual(a.metrics, b.metrics);
+});
+
+test("PDF-звіт містить версії, дату й обидві перевірки швидкості", async () => {
+  await calculate(pe(110, "11", { segment: "Тест", flow: flowFor(3000 * 1.307e-6 / 0.09, 90) }));
+  await page.click("#addRecord");
+  const version = await page.textContent("#calcVersion");
+  for (const mode of ["table", "note", "full"]) {
+    const text = await page.evaluate((m) => { fillReport(m); return document.getElementById("printReportRoot").textContent; }, mode);
+    assert.ok(text.includes(`Калькулятор: версія ${version}`), mode);
+    assert.match(text, /Методика: версія \d/);
+    assert.match(text, /Сформовано: \d\d\.\d\d\.\d{4}/);
+    assert.ok(!/undefined|NaN/.test(text), mode);
+    assert.match(text, /застосовність К\.1–К\.2/, mode);
+    if (mode !== "table") {
+      assert.ok(text.includes(`Розраховано у версії: ${version}`));
+      assert.match(text, /Норма ДБН:[\s\S]*Рекомендація довідника:/);
+    }
+  }
+});
+
+test("старий запис PE 280 із насосної станції просить перерахунку", async () => {
+  await calculate({ ...pe(280, "17"), segmentUse: "pumpSuction", flow: flowFor(0.7, 246.8) });
+  await page.click("#addRecord");
+  const notes = await page.evaluate(() => {
+    const history = getHistory();
+    delete history[0].calcVersion;
+    delete history[0].reportData.velocity.checks;
+    saveHistory(history);
+    fillReport("full");
+    return [document.getElementById("historyBody").textContent, document.getElementById("printReportRoot").textContent];
+  });
+  for (const text of notes) assert.match(text, /за старим правилом DN для PE/);
+});
+
+test("сторінка вміщується в екран телефона й комп'ютера", async () => {
+  for (const width of [390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await calculate(pe(280, "17", { segmentUse: "pumpSuction" }));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} пікселів`);
+  }
+});

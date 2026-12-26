@@ -1,0 +1,23 @@
+name: Перевірка калькуляторів
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  water-pressure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Розрахункове ядро
+        run: node --test tests/water-pressure-core.test.mjs
+      - name: Браузер для перевірки сторінки
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Сторінка і звіти
+        run: node --test tests/water-pressure-page.test.mjs
