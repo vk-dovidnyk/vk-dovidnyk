@@ -329,7 +329,7 @@ test("на телефоні нижня панель не накриває пол
   for (const [width, height] of [[360, 640], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await page.click("#example");
-    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => { document.querySelectorAll(".more").forEach((d) => { d.open = true; }); scrollTo(0, 0); });
     await page.waitForSelector("#quick:not([hidden])");
     await page.locator("#segment").focus();
     const seen = new Set();
@@ -403,4 +403,35 @@ test("статус пояснює, що звірено, а що ні", async () 
     assert.match(await page.textContent(".mark-more div"), /Ще не звірено: розміри труб/);
     await page.click(".mark-more summary");
   }
+});
+
+test("згорнуті блоки показують значення, що впливають на результат", async () => {
+  const now = () => page.locator(".more .now").allTextContents();
+  await calculate(pe(125, "11", { flow: 12 }));
+  assert.deepEqual(await now(), ["без перепаду · місцеві опори не враховано", "вода 10 °C · ID за розмірами труби"]);
+  await calculate({ elevationDirection: "drop", elevationDifference: 2.5, localMode: "zeta", zeta: 1.5, waterTemp: "20", idMode: "manual", manualId: 100 });
+  assert.deepEqual(await now(), ["кінець нижче на 2,5 м · Σζ = 1,5", "вода 20 °C · ID 100 мм вручну"]);
+  await calculate(steel({ idMode: "calc", localMode: "percent", steelState: "used_metal", conditionFactor: 1.4 }));
+  assert.deepEqual(await now(), ["кінець нижче на 2,5 м · місцеві втрати 15 %", "вода 20 °C · ID за розмірами труби · не нова сталь · коефіцієнт 1,4"]);
+  await page.click("#reset");
+  assert.deepEqual(await now(), ["без перепаду · місцеві опори не враховано", "вода 10 °C · ID за розмірами труби"]);
+});
+
+test("помилка у згорнутому блоці розкриває його", async () => {
+  assert.equal(await page.locator("#levelDetails").getAttribute("open"), null);
+  const r = await calculate({ elevationDifference: "" , localMode: "zeta", zeta: -1 });
+  assert.match(r.statusClass, /bad/);
+  assert.ok(await page.isVisible("#zetaError"));
+});
+
+test("поля компактні на комп'ютері й зручні для пальця на телефоні", async () => {
+  const heights = () => page.evaluate(() => [...document.querySelectorAll(".input-panel :is(input,select), #result .btn")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().height));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.click("#example");
+  assert.ok(Math.max(...(await heights())) <= 38);
+  const bottom = await page.evaluate(() => { scrollTo(0, 0); return document.querySelector(".input-panel").getBoundingClientRect().bottom; });
+  assert.ok(bottom < 600, "усі основні поля вміщуються на перший екран ноутбука");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(Math.min(...(await heights())) >= 44);
+  assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("flow")).fontSize)) >= 16);
 });
