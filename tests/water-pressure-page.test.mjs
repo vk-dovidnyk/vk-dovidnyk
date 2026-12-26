@@ -295,5 +295,20 @@ test("приклад, рядок результату на телефоні та
   await page.fill("#flow", "12");
   await page.locator("#metrics").scrollIntoViewIfNeeded();
   await page.waitForSelector("#quick", { state: "hidden" });
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForSelector("#quick:not([hidden])");
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.waitForSelector("#quick", { state: "hidden" });
   assert.deepEqual(errors, []);
+});
+
+test("методика: формули з номерами й поясненням кожної літери", async () => {
+  await page.evaluate(() => document.querySelectorAll(".docs details").forEach((d) => { d.open = true; }));
+  assert.deepEqual(await page.locator(".eq .no").allTextContents(), ["(К.1)", "(К.2)", "(1)", "(2)", "(3)"]);
+  for (const width of [360, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wide = await page.evaluate(() => [...document.querySelectorAll(".eq")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+    assert.equal(wide, 0, `${width} пікселів`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
 });

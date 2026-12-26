@@ -78,7 +78,13 @@
 .docs details[open]{padding-bottom:12px}
 .docs p,.docs li{max-width:90ch}.docs table{border-collapse:collapse;width:100%}
 .docs td{padding:6px 12px 6px 0;border-bottom:1px solid var(--soft);vertical-align:top}
-.formula{font-size:16px;line-height:1.7;padding:12px 16px;background:var(--bg);border-radius:8px;overflow-wrap:anywhere}
+.book{max-width:760px;font-family:"STIX Two Math",Cambria,"Times New Roman",serif;font-size:18px;line-height:1.45}
+math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
+.eq{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;align-items:center;margin:14px 0 8px}
+.eq math{grid-column:2;font-size:22px}.eq .no{text-align:right}
+.where{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:3px 10px;margin:0 0 18px}
+.where dt{grid-column:2}.where .de{grid-column:1}.where dd{grid-column:3;margin:0}
+.docs .no-note{font:400 14px/1.4 var(--sans);color:var(--muted)}
 .quick{display:none}
 @media(max-width:1100px){
  .work{grid-template-columns:minmax(0,1fr)}
@@ -92,6 +98,7 @@
  .steps li{grid-template-columns:1fr}
 }
 @media(max-width:560px){
+ .eq{grid-template-columns:0 minmax(0,1fr) 2.4em}.eq math{font-size:20px}
  .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
@@ -207,20 +214,19 @@
 <details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap">Поки немає розрахунку.</div></details>
 <details><summary>Нормативні перевірки та джерела</summary><div id="normative"></div></details>
 <details><summary>Методика та параметри ДБН</summary>
-<p>Основний алгоритм реалізовано за додатком К ДБН В.2.5-74:2013 зі Зміною №1: гідравлічний ухил визначається за формулою К.2 із використанням коефіцієнтів таблиці К.1. Для вибраного матеріалу та виду труби приймається відповідний рядок таблиці. Табличне значення C наведено для кінематичної в'язкості води ν = 1,3×10⁻⁶ м²/с (вода приблизно при 10 °C).</p>
-<div class="formula">Re = v·d/ν<br>λ = A₁·(A₀ + C/v)<sup>m</sup> / d<sup>m</sup><br>i = (λ/d)·v²/(2g)<br>H<sub>тер</sub> = i·L</div>
-<p>Позначення: v — середня швидкість води, м/с; d — внутрішній діаметр труби, м; ν — кінематична в'язкість, м²/с; Re — число Рейнольдса; λ — коефіцієнт гідравлічного тертя; i — гідравлічний ухил; L — довжина ділянки, м; A₀, A₁, C та m — коефіцієнти й показник ступеня за таблицею К.1 або документацією на трубу.</p>
-<p>Якщо температура води відрізняється від 10 °C, у формулі застосовується температурно скориговане значення C: C(T) = C₁₀·ν(T)/(1,3×10⁻⁶), де ν(T) — кінематична в'язкість води за заданої температури. Це перерахунок через співвідношення B₀ = C/ν; табличне значення C відповідає ν = 1,3×10⁻⁶ м²/с.</p>
+<p>Основний алгоритм реалізовано за додатком К ДБН В.2.5-74:2013 зі Зміною №1: гідравлічний ухил визначається за пунктом К.2, формули (К.1) і (К.2), із використанням коефіцієнтів таблиці К.1. Для вибраного матеріалу та виду труби приймається відповідний рядок таблиці. Табличне значення C наведено для кінематичної в'язкості води ν = 1,3×10⁻⁶ м²/с (вода приблизно при 10 °C).</p>
+<div class="book"><div class="eq"><math display="block"><mi>i</mi><mo>=</mo><mfrac><mi>λ</mi><mi>d</mi></mfrac><mo>·</mo><mfrac><msup><mi>v</mi><mn>2</mn></msup><mrow><mn>2</mn><mi>g</mi></mrow></mfrac><mo>,</mo></math><span class="no">(К.1)</span></div><dl class="where"><dt class="de">де</dt><dt><math><mi>i</mi></math></dt><dd>— гідравлічний ухил, м/м;</dd><dt><math><mi>λ</mi></math></dt><dd>— коефіцієнт гідравлічного опору, формула (К.2);</dd><dt><math><mi>d</mi></math></dt><dd>— внутрішній діаметр труби, м;</dd><dt><math><mi>v</mi></math></dt><dd>— середня швидкість руху води, м/с;</dd><dt><math><mi>g</mi></math></dt><dd>— прискорення вільного падіння, 9,80665 м/с².</dd></dl><div class="eq"><math display="block"><mi>λ</mi><mo>=</mo><msub><mi>A</mi><mn>1</mn></msub><mo>·</mo><mfrac><msup><mrow><mo>(</mo><msub><mi>A</mi><mn>0</mn></msub><mo>+</mo><mi>C</mi><mo>/</mo><mi>v</mi><mo>)</mo></mrow><mi>m</mi></msup><msup><mi>d</mi><mi>m</mi></msup></mfrac><mo>,</mo></math><span class="no">(К.2)</span></div><dl class="where"><dt class="de">де</dt><dt><math><mrow><msub><mi>A</mi><mn>0</mn></msub><mo>,</mo><msub><mi>A</mi><mn>1</mn></msub><mo>,</mo><mi>C</mi></mrow></math></dt><dd>— коефіцієнти за таблицею К.1 або документацією на трубу;</dd><dt><math><mi>m</mi></math></dt><dd>— показник ступеня за таблицею К.1.</dd></dl><div class="eq"><math display="block"><mi mathvariant="normal">Re</mi><mo>=</mo><mfrac><mrow><mi>v</mi><mo>·</mo><mi>d</mi></mrow><mi>ν</mi></mfrac><mo>,</mo></math><span class="no">(1)</span></div><dl class="where"><dt class="de">де</dt><dt><math><mi mathvariant="normal">Re</mi></math></dt><dd>— число Рейнольдса;</dd><dt><math><mi>ν</mi></math></dt><dd>— кінематична в’язкість води, м²/с.</dd></dl><div class="eq"><math display="block"><msub><mi>H</mi><mtext>тер</mtext></msub><mo>=</mo><mi>i</mi><mo>·</mo><mi>L</mi><mo>,</mo></math><span class="no">(2)</span></div><dl class="where"><dt class="de">де</dt><dt><math><msub><mi>H</mi><mtext>тер</mtext></msub></math></dt><dd>— втрати напору на тертя, м;</dd><dt><math><mi>L</mi></math></dt><dd>— довжина ділянки, м.</dd></dl><p class="no-note">Формули (К.1) і (К.2) мають номери з ДБН, решта пронумеровані на цій сторінці.</p></div>
+<p>Якщо температура води відрізняється від 10 °C, у формулі (К.2) застосовується температурно скориговане значення <math><mi>C</mi></math>:</p><div class="book"><div class="eq"><math display="block"><mi>C</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>T</mi><mo stretchy="false" lspace="0" rspace="0">)</mo><mo>=</mo><msub><mi>C</mi><mn>10</mn></msub><mo>·</mo><mfrac><mrow><mi>ν</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>T</mi><mo stretchy="false" lspace="0" rspace="0">)</mo></mrow><mrow><mn>1,3</mn><mo>·</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></mfrac><mo>,</mo></math><span class="no">(3)</span></div><dl class="where"><dt class="de">де</dt><dt><math><msub><mi>C</mi><mn>10</mn></msub></math></dt><dd>— табличне значення для води при 10 °C;</dd><dt><math><mrow><mi>ν</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>T</mi><mo stretchy="false" lspace="0" rspace="0">)</mo></mrow></math></dt><dd>— кінематична в’язкість води за заданої температури, м²/с.</dd></dl></div><p>Це перерахунок через співвідношення <math><msub><mi>B</mi><mn>0</mn></msub><mo>=</mo><mi>C</mi><mo>/</mo><mi>ν</mi></math>; табличне значення <math><mi>C</mi></math> відповідає <math><mi>ν</mi><mo>=</mo><mn>1,3</mn><mo>·</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></math> м²/с.</p>
 <p>Місцеві опори за К.4: опір з'єднувальних частин і фасонних елементів визначають за довідниками, арматури — за паспортами виробників. Якщо немає даних про кількість з'єднувальних частин, фасонних елементів та арматури на трубопроводі, втрати напору в них допускається додатково враховувати в розмірі 10–20 % від втрат напору в трубопроводі.</p>
 <p>Формули К.1–К.2 описують турбулентний режим. Калькулятор показує режим за числом Рейнольдса: до 2320 ламінарний, від 2320 до 4000 перехідний, від 4000 турбулентний. Це межі з навчальних посібників з гідравліки, а не з ДБН. Для Re &lt; 4000 результат позначено як орієнтовний; формулу калькулятор не змінює.</p>
 <p>Для не нових сталевих труб таблиця К.1 має окремі рядки для v &lt; 1,2 м/с і v ≥ 1,2 м/с. Тому біля 1,2 м/с втрати можуть змінитися стрибком: це властивість таблиці. За коефіцієнта 1 і температури 10 °C стрибок менший за 1 %, за коефіцієнта 2 — близько 10 %.</p>
-<p>Додаток К містить також спрощену формулу К.3: i = K·qⁿ/dᵖ з коефіцієнтами таблиці К.2. Це інша емпірична залежність, а не перетворення К.1–К.2, тому її результати відрізняються. Калькулятор її не використовує.</p>
+<p>Додаток К містить також спрощену формулу К.3: <math><mi>i</mi><mo>=</mo><mi>K</mi><mo>·</mo><msup><mi>q</mi><mi>n</mi></msup><mo>/</mo><msup><mi>d</mi><mi>p</mi></msup></math> з коефіцієнтами таблиці К.2. Це інша емпірична залежність, а не перетворення К.1–К.2, тому її результати відрізняються. Калькулятор її не використовує.</p>
 <p>Пункт К.3 — окреме положення про труби без захисту. Він попереджає про швидке зростання гідравлічного опору нових сталевих і чавунних труб за відсутності стабілізаційної обробки води або ефективного внутрішнього захисного покриття.</p>
 <p>Для сталевих і чавунних труб ДБН рекомендує внутрішні полімерцементні, цементно-піщані або поліетиленові захисні покриття. Якщо труби застосовуються без таких покриттів і без стабілізаційної обробки води, до значень A₁ та C за таблицею К.1 і коефіцієнта K за таблицею К.2 вводять коефіцієнт не більше 2; його значення рекомендується обґрунтовувати даними про зростання втрат напору в трубопроводах, що працюють в аналогічних умовах.</p>
 <p>Для PE значення PN у селекторі є довідковим для PE 80/PE 100 та SDR. Воно не замінює перевірку допустимого робочого тиску з урахуванням температури, коефіцієнта запасу та гідроудару. Каталоги типорозмірів PE і сталі ще не звірено зі стандартами повністю, рядок за рядком. Розміри слід звіряти з ДСТУ EN 12201-2:2018, стандартом на сталеву трубу та документацією виробника.</p>
 </details>
 <details><summary>Нормативні та довідкові джерела</summary><ul>
-<li><a href="https://e-construction.gov.ua/files-token/ac756dcbe6bedd910c1940e9d8ad306c#page=1" target="_blank" rel="noopener">ДБН В.2.5-74:2013 зі Зміною №1 — актуалізований текст (довідковий) ЄДЕССБ</a>: пп. 12.44–12.45, додаток К, формули К.1–К.3, таблиці К.1–К.2.</li>
+<li><a href="https://e-construction.gov.ua/laws_detail/3873908776213940176" target="_blank" rel="noopener">ДБН В.2.5-74:2013 зі Зміною №1 — актуалізований текст (довідковий) ЄДЕССБ</a>: пп. 12.44–12.45, додаток К, формули К.1–К.3, таблиці К.1–К.2.</li>
 <li><a href="https://budstandart.ua/normativ-document.html?id_doc=77362" target="_blank" rel="noopener">ДСТУ EN 12201-2:2018</a> — стандарт на напірні поліетиленові труби PE. Розміри PE в калькуляторі взято з довідкової таблиці ІНФО_ТРУБИ.xlsx; їх слід звіряти з цим стандартом.</li>
 <li>ДСТУ 8936:2019, таблиця 1 — товщини стінки сталевих водогазопровідних труб.</li>
 
@@ -558,7 +564,7 @@ function clearSheet(){
 // Рядок із головними числами внизу екрана: видно, поки сам результат за межами екрана (на телефоні та вузькому вікні).
 let resultSeen=true;
 function showQuick(){$("quick").hidden=resultSeen;}
-new IntersectionObserver(([x])=>{resultSeen=x.isIntersecting||x.boundingClientRect.top<0;showQuick();},{rootMargin:"0px 0px -120px"}).observe($("result"));
+new IntersectionObserver(([x])=>{resultSeen=x.isIntersecting;showQuick();},{rootMargin:"100000px 0px -120px"}).observe($("result"));
 function showSheet(){
  drawScheme();
  const list=reportSteps(lastResult);
