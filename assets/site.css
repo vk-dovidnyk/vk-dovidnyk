@@ -36,8 +36,9 @@ footer{border-top:1px solid var(--line);padding:20px clamp(16px,3vw,36px);color:
 .crumbs{font-size:14px;color:var(--muted)}
 .page-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 24px}
 .mark{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--warn)}
-.mark::before{content:"";width:9px;height:9px;border:2px solid;border-radius:50%}
-.mark.checked{color:var(--ok)}.mark.checked::before{background:currentColor}
+.mark::before{content:"";flex:none;width:9px;height:9px;border:2px solid;border-radius:50%}
+/* Рівні перевірки: порожнє коло — тестова версія, половина — звірено формули, повне — перевірено на реальних прикладах */
+.mark.formulas,.mark.checked{color:var(--ok)}.mark.formulas::before{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}.mark.checked::before{background:currentColor}
 .mark.plain{color:var(--muted)}
 
 /* Блоки, поля, кнопки */
