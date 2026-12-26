@@ -290,7 +290,6 @@ function calcK12(v,d,nu,row,factor=1){
  const i=(lambda/d)*(v*v/(2*g));
  return {v,d,nu,C,A1,Re,lambda,i};
 }
-function updateFlowUnitHint(){$("flowUnitHint").textContent=($("flowUnit").value==="m3h"?"Витрата м³/год автоматично переводиться у л/с та м³/с для обчислень. ":"Витрата л/с автоматично переводиться у м³/с для обчислень. ")+"Примітка: у формулі К.3 додатка К одиницю q зазначено як л/с; формула К.3 не використовується в цьому калькуляторі.";}
 function updateSegmentUseTip(){const v=$("segmentUse").value;const tips={external:"Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно.",pumpSuction:"Для всмоктувального трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від діаметра трубопроводу.",pumpDischarge:"Для напірного трубопроводу насосної станції водопостачання швидкість перевіряють за п. 11.8 і таблицею 36 ДБН В.2.5-74:2013 зі Зміною №1. Значення залежать від діаметра трубопроводу."};$("segmentUseTip").dataset.tip=tips[v]||tips.external;}
 function setVelocityFields(){}
 function evaluateWaterVelocity(v){
@@ -362,7 +361,7 @@ function renderHistory(){const a=getHistory();$("historyBody").innerHTML=a.lengt
 
 }
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function setNetworkFields(){const pe=$("material").value==="pe";document.body.classList.toggle("steel-mode",!pe);$("steelSeriesField").hidden=pe;$("peGradeField").hidden=!pe;$("peSdrField").hidden=!pe;$("steelDataDetails").hidden=pe;$("steelStandardField").hidden=true;$("steelProcessField").hidden=true;$("steelStateField").hidden=pe;$("conditionFactorField").hidden=pe||!["new_steel","used_metal"].includes($("steelState").value);if(pe){$("steelWallField").hidden=true;}else updateSteelStandardUI();}
+function setNetworkFields(){const pe=$("material").value==="pe";document.body.classList.toggle("steel-mode",!pe);$("steelSeriesField").hidden=pe;$("peGradeField").hidden=!pe;$("peSdrField").hidden=!pe;$("steelStandardField").hidden=true;$("steelProcessField").hidden=true;$("steelStateField").hidden=pe;$("conditionFactorField").hidden=pe||!["new_steel","used_metal"].includes($("steelState").value);if(pe){$("steelWallField").hidden=true;}else updateSteelStandardUI();}
 $("material").addEventListener("change",()=>{$("steelWallManual").value="";$("steelWallManual").dataset.dn="";setNetworkFields();populateSizes();});
 $("steelSeries").addEventListener("change",populateSizes);
 $("peGrade").addEventListener("change",updatePipe);
@@ -370,7 +369,6 @@ $("peSdr").addEventListener("change",populateSizes);
 $("pipeSize").addEventListener("change",()=>{setVelocityFields();updatePipe();});
 $("steelWall").addEventListener("change",updatePipe);
 $("steelWallManual").addEventListener("input",updatePipe);
-$("flowUnit").addEventListener("change",updateFlowUnitHint);
 $("segmentUse").addEventListener("change",updateSegmentUseTip);
 $("steelState").addEventListener("change",()=>{$("conditionFactorField").hidden=!["new_steel","used_metal"].includes($("steelState").value)});
 $("idMode").addEventListener("change",()=>{$("manualIdField").hidden=$("idMode").value!=="manual";document.body.classList.toggle("manual-id",$("idMode").value==="manual");updatePipe();});
@@ -384,7 +382,7 @@ $("reset").addEventListener("click",()=>{["flow","length"].forEach(x=>$(x).value
 (function init(){
  setVelocityFields();updateSegmentUseTip();
  for(const v of [...new Set(PE_DATA.map(x=>x.sdr))].sort((a,b)=>Number(a)-Number(b))){const o=document.createElement("option");o.value=v;o.textContent="SDR "+v;$("peSdr").appendChild(o)}
- $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=true;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();updateFlowUnitHint();renderHistory();
+ $("peSdr").value="11";$("steelStandard").value="dstu8943";updateSteelStandardUI();setNetworkFields();populateSizes();$("steelWallField").hidden=true;$("steelWallManual").hidden=true;$("manualNuField").hidden=true;$("manualIdField").hidden=true;$("localPercentField").hidden=true;$("zetaField").hidden=true;$("conditionFactorField").hidden=true;setVelocityFields();renderHistory();
 })();
 </script>
 <!-- Native browser scrolling: expansion of detail blocks must not trigger forced jumps. -->
