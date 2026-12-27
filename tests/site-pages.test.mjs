@@ -97,6 +97,30 @@ test("головна: усі посилання ведуть на наявні �
   await context.close();
 });
 
+test("про довідник: посилання, пункт меню та ширина екрана", async () => {
+  for (const width of [390, 1366]) {
+    const { context, page, errors } = await open("about.html", width);
+    for (const link of new Set(await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href)))) {
+      const { protocol, pathname, hash } = new URL(link);
+      if (protocol !== "file:") { assert.ok(["https://github.com/vk-dovidnyk/vk-dovidnyk/issues", "mailto:info.vk.dovidnyk@gmail.com"].includes(link), link); continue; }
+      assert.ok(existsSync(fileURLToPath("file://" + pathname)), link);
+      if (hash && pathname.endsWith("/about.html")) assert.equal(await page.locator(hash).count(), 1, link);
+    }
+    assert.equal(await page.locator("#menu [aria-current=page]").textContent(), "Про довідник");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  for (const from of ["index.html", "calculators/water-pressure.html"]) {
+    const { context, page } = await open(from);
+    await page.click("#menu >> text=Про довідник");
+    assert.match(page.url(), /\/about\.html$/, from);
+    await page.click(".crumbs a");
+    assert.match(page.url(), /\/index\.html$/);
+    await context.close();
+  }
+});
+
 test("головна: пошук знаходить потрібний розрахунок", async () => {
   const { context, page, errors } = await open("index.html");
   const shown = () => page.locator("[data-find]:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
