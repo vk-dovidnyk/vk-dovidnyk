@@ -24,9 +24,9 @@ async function open(path, width = 1366) {
 
 async function calculatedSewer() {
   const s = await open("calculators/sewer-hydraulics.html");
+  await s.page.click("#methodDetails summary");
   await s.page.selectOption("#material", "pvc");
   await s.page.selectOption("#pipeSize", { index: 5 });
-  await s.page.click("#calculate");
   assert.ok(await s.page.locator("#metrics .metric").count(), "розрахунок має дати результат");
   assert.ok(await s.page.isEnabled("#addSegment"));
   return s;
@@ -44,29 +44,69 @@ const changes = {
   "режим": (p) => p.click("#capacityMode"),
 };
 
+// Після кожної зміни на екрані має бути розрахунок саме з новими даними, а коли даних бракує, жодного старого числа.
+const sewerState = (page) => page.evaluate(() => ["metrics", "restMetrics", "checks", "steps", "intermediate"].map((id) => document.getElementById(id).textContent).join("|"));
 for (const [name, change] of Object.entries(changes)) {
-  test(`самопливна каналізація: зміна «${name}» прибирає старий результат`, async () => {
+  test(`самопливна каналізація: зміна «${name}» одразу оновлює результат`, async () => {
     const { context, page, errors } = await calculatedSewer();
+    const before = await sewerState(page);
     await change(page);
-    assert.equal(await page.locator("#metrics .metric").count(), 0);
-    assert.equal(await page.locator("#checks .status").count(), 0);
-    assert.equal(await page.isDisabled("#addSegment"), true);
-    assert.match(await page.textContent("#resultIntro"), /дані змінено/i);
+    const after = await sewerState(page);
+    assert.notEqual(after, before, "на екрані лишився старий результат");
+    if (name === "матеріал") {
+      assert.equal(await page.locator("#metrics .metric").count(), 0, "розмір нової труби ще не вибрано");
+      assert.equal(await page.isDisabled("#addSegment"), true);
+    } else {
+      // Повторний розрахунок з тими самими полями нічого не змінює.
+      await page.dispatchEvent("#slope", "input");
+      assert.equal(await sewerState(page), after);
+      assert.ok(await page.isEnabled("#addSegment"));
+    }
     assert.deepEqual(errors, []);
     await context.close();
   });
 }
 
+for (const [name, field, value] of [["порожня витрата", "#flow", ""], ["нульовий ухил", "#slope", "0"], ["завелика витрата", "#flow", "5000"]]) {
+  test(`самопливна каналізація: ${name} прибирає числа`, async () => {
+    const { context, page, errors } = await calculatedSewer();
+    await page.fill(field, value);
+    for (const id of ["#metrics", "#restMetrics", "#checks", "#steps"]) assert.equal(await page.textContent(id), "", id);
+    assert.equal(await page.isDisabled("#addSegment"), true);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+test("самопливна каналізація: приклад збігається з незалежним розрахунком", async () => {
+  const { context, page, errors } = await open("calculators/sewer-hydraulics.html");
+  await page.click("#example");
+  // Окремий розв’язок формул (10), (14), (15) ДБН В.2.5-75: ПВХ DN/OD 315 SN 8, Q = 25 л/с, i = 0,005.
+  const D = 0.315 - 2 * 0.0092, area = (t) => (D * D / 8) * (t - Math.sin(t));
+  const speed = (t) => {
+    const R = area(t) / (D * t / 2);
+    let v = 1;
+    for (let k = 0; k < 200; k++) v = -2 * Math.log10(0.006 / (13.68 * R * 100) + 20 / (v * 4 * R / 1.49e-6)) * Math.sqrt(8 * R * 9.80665 * 0.005);
+    return v;
+  };
+  let a = 0.5, b = Math.PI * 1.4;
+  for (let k = 0; k < 80; k++) { const t = (a + b) / 2; if (area(t) * speed(t) < 0.025) a = t; else b = t; }
+  const show = (x, d) => x.toLocaleString("uk-UA", { maximumFractionDigits: d });
+  const text = (await page.locator("#metrics .v").allTextContents()).slice(0, 2);
+  assert.deepEqual(text, [show(50 * (1 - Math.cos(a / 2)), 2), show(speed(a), 3)]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("самопливна каналізація: у відомість потрапляє новий розрахунок і поточна назва", async () => {
   const { context, page, errors } = await calculatedSewer();
   await page.fill("#flow", "40");
-  await page.click("#calculate");
   await page.fill("#segmentName", "К1–К2");
   assert.ok(await page.isEnabled("#addSegment"), "назва не має скидати результат");
   await page.click("#addSegment");
   const cells = await page.locator("#historyBody tr").first().locator("td").allTextContents();
   assert.equal(cells[1], "К1–К2");
-  assert.match(cells[5], /^40([.,]0+)?$/);
+  assert.match(cells[6], /^40([.,]0+)?$/);
   assert.deepEqual(errors, []);
   await context.close();
 });
