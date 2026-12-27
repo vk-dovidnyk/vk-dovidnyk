@@ -1,36 +1,32 @@
-<!DOCTYPE html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="assets/brand-mark.svg">
-<title>Методика та застереження — карта дощових характеристик | ВК / ЗВК Довідник</title>
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<title>Методика карти дощових характеристик — ВК / ЗВК Довідник</title>
+<link rel="stylesheet" href="assets/site.css">
 <style>
-body{margin:0;background:#f5f8fa;color:#203241;font-family:Segoe UI,Arial,sans-serif;line-height:1.65}.wrap{max-width:850px;margin:0 auto;padding:32px 22px}a{color:#176d9d}header{background:#12334b;color:white;padding:24px}header a{color:#fff;text-decoration:none;font-weight:700}h1{font-size:30px;margin:25px 0 8px}h2{font-size:19px;margin-top:30px}p,li{font-size:14px;color:#435766}.panel{background:#fff;border:1px solid #e0e8ed;border-radius:12px;padding:20px;margin:18px 0}.back{display:inline-block;margin-bottom:10px}
+.lead{margin:-8px 0 0;color:var(--muted)}.text h2{font-size:20px}.text p{max-width:80ch;margin:8px 0 0}.text ul{max-width:80ch;margin:8px 0 0;padding-left:22px}.text li{margin:6px 0}.go{display:inline-flex;align-items:center;margin-top:6px;text-decoration:none}
+</style>
+<script>document.documentElement.classList.add("js")</script></head><body>
+<a class="skip" href="#main">До вмісту</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="index.html"><img src="assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<div><p>Калькулятори</p><a href="calculators/water-pressure.html">Напірний водопровід</a><a href="calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="reference/pipe-tables.html">Гідравлічні таблиці</a><a href="map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="reference/normative.html">Нормативна база</a><a href="methodology.html" aria-current="page">Методика карти</a><a href="about.html">Про довідник</a></div>
+</nav></div></div>
 
-.site-top{height:72px;background:#12334b;color:#fff;padding:0}
-.site-nav{height:72px;max-width:1160px;margin:0 auto;padding:0 22px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.site-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-size:19px;font-weight:800;letter-spacing:.2px}
-.site-logo{width:42px;height:42px;border-radius:12px;display:block}
-.site-back{font-size:13px;color:#d6e4ec;text-decoration:none}
-@media(max-width:700px){.site-top,.site-nav{height:64px}.site-nav{padding:0 16px}.site-brand{font-size:16px}.site-logo{width:38px;height:38px}}
-
-
-.site-logo { width:38px !important; height:38px !important; flex:0 0 38px !important; border-radius:9px !important; border:1px solid #d7e9ec !important; background:#eaf4f7 !important; padding:3px !important; box-shadow:none !important; object-fit:contain; }
-.site-brand { gap:9px !important; align-items:center; }
-</style><meta name="description" content="Пояснення до інтерактивної карти дощових характеристик: нормативна основа, географічна прив’язка населених пунктів, джерела даних та обмеження використання.">
-<link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/methodology.html">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="uk_UA">
-<meta property="og:site_name" content="ВК / ЗВК Довідник">
-<meta property="og:title" content="Методика та застереження — карта дощових характеристик | ВК / ЗВК Довідник">
-<meta property="og:description" content="Пояснення до інтерактивної карти дощових характеристик: нормативна основа, географічна прив’язка населених пунктів, джерела даних та обмеження використання.">
-<meta property="og:url" content="https://vk-dovidnyk.github.io/vk-dovidnyk/methodology.html">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Методика та застереження — карта дощових характеристик | ВК / ЗВК Довідник">
-<meta name="twitter:description" content="Пояснення до інтерактивної карти дощових характеристик: нормативна основа, географічна прив’язка населених пунктів, джерела даних та обмеження використання.">
-</head><body>
-<header class="site-top"><div class="site-nav"><a class="site-brand" href="index.html"><img class="site-logo" src="assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="site-back" href="index.html">← На головну</a></div></header>
-<main class="wrap"><h1>Карта дощових характеристик</h1>
-<p>Довідкова сторінка до інтерактивної карти параметрів дощового стоку.</p>
-<div class="panel"><strong>Нормативна основа</strong><p>У карті наведено параметри, пов’язані з таблицями А.1 та А.9 ДБН В.2.5-75:2013. Перед використанням значень у проєкті необхідно звіряти їх із чинною редакцією нормативного документа та перевіряти застосовність до конкретної території.</p></div>
-<h2>Важливі застереження</h2>
-<ul><li>Карта є допоміжним інструментом для пошуку та візуального аналізу довідкових параметрів.</li><li>Позначки населених пунктів використовують географічну прив’язку для відображення на карті; вони не обов’язково є координатами фактичних метеорологічних станцій.</li><li>Для окремих записів прив’язка або відповідність назви може потребувати додаткового уточнення. Не слід сприймати автоматичну географічну прив’язку як підтвердження нормативного джерела.</li><li>Остаточний вибір параметрів, розрахункова методика та висновки залишаються відповідальністю проєктувальника.</li></ul>
-<h2>Використання</h2><p>Відкрийте карту, знайдіть потрібний населений пункт або перегляньте дані на карті. Для проєктного застосування перевірте вихідні дані за офіційним текстом ДБН.</p>
-<p><a href="map.html">Перейти до інтерактивної карти →</a></p></main></body></html>
+<div class="content">
+<main id="main">
+<nav class="crumbs" aria-label="Шлях"><a href="index.html">Головна</a> / Методика карти</nav>
+<div class="page-head"><h1>Методика карти</h1></div>
+<p class="lead">Пояснення до <a href="map.html">карти дощових характеристик</a>: звідки дані і як ними користуватися.</p>
+<section class="panel text"><h2>Нормативна основа</h2><p>У карті наведено параметри, пов’язані з таблицями А.1 та А.9 ДБН В.2.5-75:2013. Перед використанням значень у проєкті необхідно звіряти їх із чинною редакцією нормативного документа та перевіряти застосовність до конкретної території.</p></section>
+<section class="panel text"><h2>Важливі застереження</h2><ul><li>Карта є допоміжним інструментом для пошуку та візуального аналізу довідкових параметрів.</li><li>Позначки населених пунктів використовують географічну прив’язку для відображення на карті; вони не обов’язково є координатами фактичних метеорологічних станцій.</li><li>Для окремих записів прив’язка або відповідність назви може потребувати додаткового уточнення. Не слід сприймати автоматичну географічну прив’язку як підтвердження нормативного джерела.</li><li>Остаточний вибір параметрів, розрахункова методика та висновки залишаються відповідальністю проєктувальника.</li></ul></section>
+<section class="panel text"><h2>Використання</h2><p>Відкрийте карту, знайдіть потрібний населений пункт або перегляньте дані на карті. Для проєктного застосування перевірте вихідні дані за офіційним текстом ДБН.</p><p><a class="btn go" href="map.html">Відкрити карту</a></p></section>
+</main>
+<footer>Остаточний вибір параметрів залишається за проєктувальником.</footer>
+</div></div>
+<script src="assets/site.js"></script>
+</body></html>
