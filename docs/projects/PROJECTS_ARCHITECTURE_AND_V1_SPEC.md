@@ -363,21 +363,33 @@ Safari та інші середовища не позначати як пере�
 
 Перелік звірено з фактичним деревом репозиторію `main`. Позначення: **новий** — створити; **зміна** — оновити існуючий файл. Остаточний фактичний diff має залишатися в межах погоджених файлів; будь-яке відхилення Claude спершу пояснює й погоджує.
 
-### Етап 0 — безпека, Leaflet і формат даних
+### Етап 0а — безпека та Leaflet (вже виконано в main)
 
-| Статус | Файли | Призначення |
+Цей підетап уже злито в `main` у межах PR #20, commit `0d2de6472540f85c73358ac4d44d13a121aa05e9`. Нижче — фактичний перелік змінених/доданих файлів цього PR; повторно створювати їх не потрібно.
+
+| Статус | Файли | Що вже виконано |
 |---|---|---|
-| Зміна | `calculators/sewer-hydraulics.html` | Безпечне відображення назв/приміток без зміни гідравлічної логіки |
-| Зміна | `calculators/water-pressure.html` | Безпечне збереження/відображення структурованих попереджень; збереження наявного PDF |
-| Зміна | `calculators/data/water-pressure/README.txt` | Зафіксувати зміни збирання/збереження даних без зміни методики |
-| Зміна | `map.html` | Завантажувати Leaflet локально замість CDN |
-| Зміна | `README.txt` | Оновити інструкцію: Leaflet локальний, інтернет потрібен для тайлів/геопошуку |
-| Новий | `assets/vendor/leaflet-1.9.4/leaflet.js`, `leaflet.css`, `LICENSE`, `images/` | Зафіксована копія Leaflet 1.9.4 з ліцензією та потрібними зображеннями |
-| Новий | `tests/site-safety.test.mjs` | XSS, сторонні executable scripts і мережевий аудит |
-| Новий | `tests/data/water-pressure-old-records.json` | Синтетичні legacy-записи для сумісності; без даних замовників |
-| Зміна | `tests/water-pressure-page.test.mjs`, `tests/README.md`, `.github/workflows/tests.yml` | Нові перевірки та запуск у CI |
-| Новий | `docs/projects/DATA_FORMAT_V1.md` | Окремий документ формату даних; погодити до коду сховища |
+| Зміна | `.github/workflows/tests.yml` | Додано запуск перевірок безпеки |
+| Зміна | `README.txt` | Оновлено опис локальної бібліотеки карти |
+| Новий | `assets/vendor/leaflet-1.9.4/LICENSE`, `leaflet.css`, `leaflet.js`, `images/layers-2x.png`, `images/layers.png`, `images/marker-icon-2x.png`, `images/marker-icon.png`, `images/marker-shadow.png` | Локальна копія Leaflet 1.9.4, ліцензія й ресурси |
+| Зміна | `calculators/data/water-pressure/README.txt` | Уточнено опис збереження/показу |
+| Зміна | `calculators/sewer-hydraulics.html` | Виправлено небезпечне відображення назв/приміток |
+| Зміна | `calculators/water-pressure.html` | Виправлено безпечне відображення збережених даних без зміни інженерної методики |
+| Зміна | `map.html` | Leaflet завантажується локально |
+| Зміна | `tests/README.md` | Описано нові перевірки |
+| Новий | `tests/data/water-pressure-old-records.json` | Синтетичні legacy-записи |
+| Новий | `tests/site-safety.test.mjs` | Перевірки безпечного показу й зовнішніх executable scripts |
+| Зміна | `tests/water-pressure-page.test.mjs` | Додано регресійну перевірку |
 
+[Переглянути PR #20](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/20).
+
+### Етап 0б — формат даних (ще потрібно погодити)
+
+| Статус | Файл | Призначення |
+|---|---|---|
+| Новий | `docs/projects/DATA_FORMAT_V1.md` | Точні схеми записів IndexedDB, snapshot, чернеток, JSON-експорту, незалежних частин резервної копії, JCS checksum та міграцій |
+
+Цей документ потрібно створити й окремо погодити **до початку програмування IndexedDB та імпорту/експорту**. Він не створений на поточному main.
 ### Етап 1а — спільне сховище й файлові формати, без видимих змін
 
 | Статус | Файли | Призначення |
