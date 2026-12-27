@@ -102,7 +102,7 @@ test("про довідник: посилання, пункт меню та ши
     const { context, page, errors } = await open("about.html", width);
     for (const link of new Set(await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href)))) {
       const { protocol, pathname, hash } = new URL(link);
-      if (protocol !== "file:") { assert.equal(link, "https://github.com/vk-dovidnyk/vk-dovidnyk/issues"); continue; }
+      if (protocol !== "file:") { assert.ok(["https://github.com/vk-dovidnyk/vk-dovidnyk/issues", "mailto:info.vk.dovidnyk@gmail.com"].includes(link), link); continue; }
       assert.ok(existsSync(fileURLToPath("file://" + pathname)), link);
       if (hash && pathname.endsWith("/about.html")) assert.equal(await page.locator(hash).count(), 1, link);
     }
