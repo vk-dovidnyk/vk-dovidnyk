@@ -558,10 +558,10 @@ function showError(t,fieldId){
  input.setAttribute("aria-invalid","true");input.setAttribute("aria-describedby",note.id);(input.closest(".pair")||input).after(note);
 }
 // Відомість = збережене в браузері + unsaved: ділянки, які зберегти не вдалося (вони живуть до закриття сторінки).
-// saveFailed — у сховищі лишилися ділянки, які не вдалося видалити.
-let unsaved=[],damagedHistory=null,damagedFound=false,saveFailed=false;
+// saveFailed — у сховищі лишилися ділянки, які не вдалося видалити. readFailed — останнє читання сховища не вдалося.
+let unsaved=[],damagedHistory=null,damagedFound=false,saveFailed=false,readFailed=false;
 function readStored(){
- let raw;try{raw=localStorage.getItem(STORAGE)}catch(e){return []}
+ let raw;try{raw=localStorage.getItem(STORAGE);readFailed=false}catch(e){readFailed=true;return []}
  if(raw===null)return [];
  try{const v=JSON.parse(raw);if(Array.isArray(v)&&v.every(x=>x&&typeof x==="object"))return v}catch(e){}
  damagedHistory=raw;damagedFound=true;return [];
@@ -569,8 +569,10 @@ function readStored(){
 function getHistory(){return [...readStored(),...unsaved]}
 // Повертає true, лише якщо запис справді потрапив у сховище браузера.
 function saveHistory(v){
- const stored=readStored(),list=JSON.parse(JSON.stringify(v));let saved=false;
+ // Якщо список v складено без збережених ділянок, бо їх не вдалося прочитати, запис стер би їх. Тоді нічого не пишемо.
+ const incomplete=readFailed,stored=readStored(),list=JSON.parse(JSON.stringify(v));let saved=false;
  try{
+  if(incomplete||readFailed)throw new Error("Сховище не прочитано");
   // Пошкоджені дані спершу копіюємо, щоб новий запис їх не затер.
   if(damagedHistory!==null){localStorage.setItem(STORAGE+"-damaged-"+Date.now(),damagedHistory);damagedHistory=null;}
   localStorage.setItem(STORAGE,JSON.stringify(list));unsaved=[];saveFailed=false;saved=true;
@@ -579,10 +581,11 @@ function saveHistory(v){
 }
 function showHistoryState(){
  const text=[];
+ if(readFailed)text.push("Браузер не дав прочитати збережену відомість. Якщо в ній були ділянки, їх не показано, але й не видалено. Перевірте, чи дозволено цьому сайту зберігати дані, і перезавантажте сторінку.");
  if(damagedFound)text.push("Збережену раніше відомість не вдалося прочитати: її дані пошкоджено. Їх не видалено, вони лишилися в пам’яті цього браузера.");
  if(unsaved.length)text.push("Не вдалося зберегти відомість у браузері. Ділянки з позначкою «не збережено» доступні лише до закриття сторінки. Щоб не втратити їх, збережіть повний звіт у PDF.");
  else if(saveFailed)text.push("Не вдалося записати зміну відомості в браузері. Показано те, що збережено насправді.");
- $("historyState").textContent=text.join(" ");$("historyState").hidden=!text.length;$("historyStored").hidden=unsaved.length>0||saveFailed;
+ $("historyState").textContent=text.join(" ");$("historyState").hidden=!text.length;$("historyStored").hidden=unsaved.length>0||saveFailed||readFailed;
 }
 // До 0.4.0 для DN 250 перевіряли лише один із двох рядків таблиці 36, а у 0.4.0 для PE брали зовнішній діаметр замість умовного.
 // До методики 1.2 для PE 900 рядок таблиці теж визначали за зовнішнім діаметром, хоча DN невідомий.
@@ -600,7 +603,7 @@ function storedNotes(x){if(x.notes&&x.notes!=="—"&&!x.notes.includes("Пока
 function historyLength(x){if(x.L)return x.L;const row=x.reportData?.intermediateRows?.find(r=>r[0]==="Довжина L");return row?String(row[1]).replace(/\s*м$/,""):"—";}
 function historyVelocityBad(x){return x.velocityBad??(outsideUsualVelocity(reportNumber(x.v))&&!String(x.velocityNote||"").startsWith("Швидкість у межах таблиці 36"));}
 function minus(v){return String(v).replace(/^-/,"−");}
-function renderHistory(){const a=getHistory();$("historyBody").innerHTML=a.length?a.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.segment||"—")}${unsaved.includes(x)?'<span class="unsaved no-print">не збережено</span>':""}</td><td>${esc(x.pipe)}</td><td>${x.DN?`DN ${x.DN} · `:x.dnSource?"DN не визначено · ":""}${x.OD}×${x.e} / ${x.ID}</td><td>${historyLength(x)}</td><td>${x.Q}</td><td class="${historyVelocityClass(x)}">${x.v}</td><td>${x.i}</td><td>${x.Hf}</td><td>${x.Hl}</td><td>${x.H}</td><td>${x.endPressure==null?"—":minus(x.endPressure)}</td><td>${esc(compactHistoryNotes(x))}</td><td class="no-print"><button class="mini" data-del="${x.id}">Видалити</button></td></tr>`).join(""):'<tr><td colspan="14">Історія порожня.</td></tr>';
+function renderHistory(){const a=getHistory();$("historyBody").innerHTML=a.length?a.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.segment||"—")}${unsaved.includes(x)?'<span class="unsaved no-print">не збережено</span>':""}</td><td>${esc(x.pipe)}</td><td>${x.DN?`DN ${x.DN} · `:x.dnSource?"DN не визначено · ":""}${x.OD}×${x.e} / ${x.ID}</td><td>${historyLength(x)}</td><td>${x.Q}</td><td class="${historyVelocityClass(x)}">${x.v}</td><td>${x.i}</td><td>${x.Hf}</td><td>${x.Hl}</td><td>${x.H}</td><td>${x.endPressure==null?"—":minus(x.endPressure)}</td><td>${esc(compactHistoryNotes(x))}</td><td class="no-print"><button class="mini" data-del="${x.id}">Видалити</button></td></tr>`).join(""):'<tr><td colspan="14">'+(readFailed?'Збережену відомість не прочитано.':'Історія порожня.')+'</td></tr>';
  $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>saveHistory(getHistory().filter(x=>x.id!==Number(b.dataset.del)))));
  showHistoryState();
 }
@@ -621,7 +624,7 @@ $("localMode").addEventListener("change",()=>{$("localPercentField").hidden=$("l
 $("waterTemp").addEventListener("change",()=>{$("manualNuField").hidden=$("waterTemp").value!=="manual";});
 $("addRecord").addEventListener("click",()=>{if(!lastResult)return;lastResult.segment=$("segment").value.trim();const saved=saveHistory([...getHistory(),lastResult]);$("addRecord").disabled=true;
  $("addState").className="add-state "+(saved?"ok":"bad");$("addState").textContent=saved?"Ділянку додано, відомість збережено в браузері.":"Ділянку додано, але зберегти її в браузері не вдалося: вона зникне після закриття сторінки. Збережіть повний звіт у PDF.";});
-$("clearHistory").addEventListener("click",()=>{if(confirm("Очистити відомість у цьому браузері?")){try{localStorage.removeItem(STORAGE)}catch(e){}damagedHistory=null;damagedFound=false;$("addState").textContent="";saveHistory([])}});
+$("clearHistory").addEventListener("click",()=>{if(confirm("Очистити відомість у цьому браузері?")){getHistory();if(!readFailed)try{localStorage.removeItem(STORAGE)}catch(e){}damagedHistory=null;damagedFound=false;$("addState").textContent="";saveHistory([])}});
 
 const EXAMPLE_VALUES={segment:"В1–В2",flow:"12",length:"350",pipeSize:"125",initialPressure:"45",elevationDifference:"6",localMode:"percent"};
 $("example").addEventListener("click",()=>{
@@ -786,7 +789,7 @@ function reportCalc(r){
 }
 function reportProblem(mode){
  const history=getHistory();
- if(!history.length)return 'Спочатку виконайте розрахунок і додайте ділянку до відомості.';
+ if(!history.length)return readFailed?'Браузер не дав прочитати збережену відомість, тому звіт скласти не можна.':'Спочатку виконайте розрахунок і додайте ділянку до відомості.';
  if(mode==='table')return '';
  const missing=history.filter(x=>!x.reportData||!Array.isArray(x.reportData.intermediateRows)||!x.reportData.normative);
  return missing.length?'Для '+missing.length+' із '+history.length+' ділянок немає збереженої деталізації. Повторіть розрахунок кожної такої ділянки, видаліть старий запис і додайте новий.':'';
@@ -794,7 +797,7 @@ function reportProblem(mode){
 function reportTablePage(history){
  const table=document.querySelector('.history-table').cloneNode(true);
  table.querySelectorAll('.no-print').forEach(x=>x.remove());
- return '<section class="report-page table-page">'+reportBrand('Зведена відомість результатів гідравлічного розрахунку')+'<p>Напірний водопровід. У відомості наведено всі додані ділянки. <b>Кількість ділянок:</b> '+history.length+'.</p>'+table.outerHTML+'</section>';
+ return '<section class="report-page table-page">'+reportBrand('Зведена відомість результатів гідравлічного розрахунку')+'<p>Напірний водопровід. '+(readFailed?'Раніше збережені ділянки браузер не дав прочитати, тому їх тут може бракувати.':'У відомості наведено всі додані ділянки.')+' <b>Кількість ділянок:</b> '+history.length+'.</p>'+table.outerHTML+'</section>';
 }
 // Кроки розрахунку: ті самі для екрана й пояснювальної записки.
 function reportSteps(r){
