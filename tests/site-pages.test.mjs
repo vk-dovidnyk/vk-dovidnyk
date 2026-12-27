@@ -1,4 +1,4 @@
-// Перевірка сторінок у справжньому браузері: головна, самопливна каналізація і таблиці труб.
+// Перевірка сторінок у справжньому браузері: спільне меню, посилання, ширина екрана та кілька контрольних прикладів.
 // Потрібен Playwright із Chromium. Запуск: node --test tests/site-pages.test.mjs
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
@@ -187,5 +187,51 @@ test("головна: меню на телефоні відкривається 
   assert.ok(await page.isHidden("#menu"));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Карта дощів поки має власний вигляд, тому її тут немає.
+const pages = {
+  "calculators/sewer-hydraulics.html": "Самопливна каналізація",
+  "calculators/water-consumption-dbn-64.html": "Водоспоживання",
+  "calculators/pe-pipe-bending.html": "Радіус вигину ПЕ-труб",
+  "calculators/surface-drainage.html": "Рельєф і поверхневий стік",
+  "reference/pipe-tables.html": "Гідравлічні таблиці",
+  "reference/normative.html": "Нормативна база",
+  "methodology.html": "Методика карти",
+};
+for (const [path, name] of Object.entries(pages)) test(`${path}: меню, посилання та ширина екрана`, async () => {
+  for (const width of [390, 1366]) {
+    const { context, page, errors } = await open(path, width);
+    assert.equal(await page.locator("h1").count(), 1);
+    assert.equal(await page.locator("#menu [aria-current=page]").textContent(), name);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `ширина ${width}`);
+    for (const link of new Set(await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href)))) {
+      const { protocol, pathname } = new URL(link);
+      if (protocol === "file:") assert.ok(existsSync(fileURLToPath("file://" + pathname)), link);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("радіус вигину: приклад, порахований вручну за формулою (26)", async () => {
+  const { context, page, errors } = await open("calculators/pe-pipe-bending.html");
+  const radius = async () => (await page.textContent("#metrics")).replace(/\s/g, "");
+  await page.click("#example");
+  assert.match(await radius(), /2475мм/); // 900 · 110 / (2 · 20)
+  await page.selectOption("#materialPreset", "pe80");
+  await page.fill("#diameter", "225");
+  assert.match(await radius(), /6000мм/); // 800 · 225 / (2 · 15)
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("водоспоживання: середньодобові витрати прикладу за нормами А.1 і А.2", async () => {
+  const { context, page } = await open("calculators/water-consumption-dbn-64.html");
+  await page.click("#example");
+  const text = await page.evaluate(() => document.body.innerText);
+  assert.match(text, /мешканець\s+28,5\s+11,5\s+17\s/); // 100 · 285 / 1000, гаряча 100 · 115 / 1000
+  assert.match(text, /дитина\s+2\s+1\s+1\s/); // 50 · 40 / 1000, гаряча 50 · 20 / 1000
   await context.close();
 });
