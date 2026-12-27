@@ -575,3 +575,42 @@ test("відомість: порожнє сховище з помилкою і �
     assert.deepEqual(errors, []);
   }
 });
+
+test("відомість: помилка читання помітна, збережені ділянки не затираються", async () => {
+  await addSection("А", 10);
+  // Сторінка відкривається, коли браузер не дає читати сховище, хоча запис у нього працює.
+  await page.addInitScript(() => {
+    const real = Storage.prototype.getItem;
+    window.realGet = function (k) { return real.call(this, k); };
+    Storage.prototype.getItem = () => { throw new DOMException("заборонено", "SecurityError"); };
+  });
+  await page.reload();
+  const raw = () => page.evaluate((k) => JSON.parse(window.realGet.call(localStorage, k)).map((x) => x.segment), KEY);
+  assert.match(await page.textContent("#historyState"), /не дав прочитати збережену відомість/);
+  assert.ok(await page.isVisible("#historyState"));
+  assert.ok(await page.isHidden("#historyStored"));
+  assert.doesNotMatch(await page.textContent("#historyBody"), /Історія порожня/);
+  assert.match(await page.evaluate(() => reportProblem("full")), /не дав прочитати/);
+
+  await addSection("Б", 11);
+  assert.deepEqual([await names(), await raw()], [["Б"], ["А"]]);
+  assert.match(await page.textContent("#addState"), /не вдалося/);
+  assert.equal(await page.locator("#historyBody .unsaved").count(), 1);
+  const table = await page.evaluate(() => { fillReport("table"); const root = document.getElementById("printReportRoot"), t = root.textContent; root.innerHTML = ""; return t; });
+  assert.match(table, /не дав прочитати/);
+  assert.doesNotMatch(table, /наведено всі додані ділянки/);
+
+  // «Очистити» прибирає лише те, що видно, а не ділянки, яких не показано.
+  page.once("dialog", (d) => d.accept());
+  await page.click("#clearHistory");
+  assert.deepEqual([await names(), await raw()], [[], ["А"]]);
+
+  // Читання запрацювало саме між складанням списку й записом: старі ділянки все одно цілі.
+  await addSection("В", 12);
+  await page.evaluate(() => { const list = getHistory(); Storage.prototype.getItem = window.realGet; saveHistory(list); });
+  assert.deepEqual([await names(), await raw()], [["А", "В"], ["А"]]);
+  await addSection("Г", 13);
+  assert.deepEqual(await raw(), ["А", "В", "Г"]);
+  assert.ok(await page.isHidden("#historyState"));
+  assert.deepEqual(errors, []);
+});
