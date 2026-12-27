@@ -18,7 +18,8 @@
     "createdAt": "2026-12-28T10:00:00.000Z",
     "updatedAt": "2026-12-28T10:00:00.000Z",
     "trashedAt": null,
-    "origin": null
+    "originWorkspaceId": null,
+    "originProjectId": null
    }
   ],
   "calculations": [
@@ -62,18 +63,8 @@
        "embedded": true
       },
       {
-       "id": "PIPE-PE-PN",
-       "sourceVersion": null,
-       "embedded": true
-      },
-      {
-       "id": "PIPE-STEEL-8943",
-       "sourceVersion": "2019",
-       "embedded": true
-      },
-      {
        "id": "HYD-VISCOSITY",
-       "sourceVersion": "2024; 2009",
+       "sourceVersion": null,
        "embedded": true
       },
       {
@@ -197,6 +188,7 @@
         "A": 0.008203358152980202,
         "v": 1.462815566042367,
         "nu": 0.000001307,
+        "Re": 114383.89506467475,
         "m": 0.226,
         "A0": 0,
         "A1": 0.01344,
@@ -401,7 +393,9 @@
         ]
        ],
        "notes": "PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися. · Місцеві втрати оцінено за К.4.",
-       "missing": []
+       "missing": [],
+       "calcVersion": "0.5.1",
+       "methodVersion": "1.2"
       }
      ]
     }
@@ -431,18 +425,13 @@
        "embedded": true
       },
       {
-       "id": "PIPE-PE-PN",
-       "sourceVersion": null,
-       "embedded": true
-      },
-      {
        "id": "PIPE-STEEL-8943",
        "sourceVersion": "2019",
        "embedded": true
       },
       {
        "id": "HYD-VISCOSITY",
-       "sourceVersion": "2024; 2009",
+       "sourceVersion": null,
        "embedded": true
       },
       {
@@ -582,6 +571,7 @@
         "A": 0.008203358152980202,
         "v": 1.462815566042367,
         "nu": 0.000001307,
+        "Re": 114383.89506467475,
         "m": 0.226,
         "A0": 0,
         "A1": 0.01344,
@@ -786,7 +776,9 @@
         ]
        ],
        "notes": "PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися. · Місцеві втрати оцінено за К.4.",
-       "missing": []
+       "missing": [],
+       "calcVersion": "0.5.1",
+       "methodVersion": "1.2"
       },
       {
        "itemId": "00000000-0000-4000-8000-000000000101",
@@ -837,6 +829,7 @@
         "A": 0.033653525903417254,
         "v": 1.1885827391399222,
         "nu": 0.000001307,
+        "Re": 188245.31522721032,
         "m": 0.3,
         "A0": 1,
         "A1": 0.02506,
@@ -1045,7 +1038,9 @@
         ]
        ],
        "notes": "Враховано поправку опору сталі за К.3.",
-       "missing": []
+       "missing": [],
+       "calcVersion": "0.5.1",
+       "methodVersion": "1.2"
       }
      ]
     }
@@ -1056,6 +1051,6 @@
  "checksum": {
   "algorithm": "SHA-256",
   "canonicalization": "RFC8785",
-  "value": "03ff0b50e2e003db0b67762e3bf4635ed728544dad8e2a26d456f89657f64a69"
+  "value": "721931568633ae62b10e5ec48547fad0db481beb4360846afbf6e3a66526727b"
  }
 }
