@@ -1,66 +1,13 @@
 <!doctype html>
-<html lang="uk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12334b">
-<link rel="icon" type="image/svg+xml" href="../assets/brand-mark.svg">
-<title>Допустимий вигин ПЕ-труб — ВК / ЗВК Довідник</title>
-<meta name="description" content="Калькулятор мінімального радіуса вигину поліетиленових труб за формулою (26) ДСТУ-Н Б В.2.5-40:2009, пункт 7.2.3.">
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<title>Мінімальний радіус вигину ПЕ-труб — ВК / ЗВК Довідник</title>
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/calc.css">
 <style>
-:root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--ok:#18794e;--warn:#946200;--bad:#b42318}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}
-.top{background:var(--navy);color:#fff}
-.nav{height:68px;max-width:1240px;margin:auto;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-size:18px;font-weight:800}
-.logo{width:38px;height:38px;flex:0 0 38px;object-fit:contain}
-.back{font-size:13px;color:#d6e4ec;text-decoration:none}
-.back:hover{color:#fff}
-.hero{background:linear-gradient(115deg,#12334b 0%,#175d82 65%,#1b8587 100%);color:#fff;padding:25px 0 28px}
-.wrap{max-width:1240px;margin:auto;padding:0 20px}
-.eyebrow{text-transform:uppercase;letter-spacing:1.4px;font-size:10px;font-weight:750;color:#c5e4eb}
-h1{font-size:clamp(25px,3vw,34px);line-height:1.18;margin:8px 0}
-.hero p{margin:0;color:#e0edf2;font-size:14px}
-main{padding:18px 0 48px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;align-items:start}
-.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 3px 12px #16364b08;min-width:0}
-h2{font-size:16px;line-height:1.3;margin:0 0 13px}
-h3{font-size:13px;margin:16px 0 7px}
-.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;min-width:0}
-label{font-size:12px;font-weight:700;color:#405767}
-input,select{width:100%;min-height:39px;padding:8px 10px;border:1px solid #cbd7de;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
-input:focus,select:focus{outline:2px solid #8bc7d0;outline-offset:1px}
-.hint{font-size:11px;color:var(--muted);line-height:1.45}
-.material-note{padding:9px 11px;border:1px solid #dce9ed;border-radius:8px;background:#f4f8fa;color:#4b6271;font-size:11px;line-height:1.45;margin:0 0 12px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-button{border:0;border-radius:8px;padding:10px 15px;font-weight:750;font-size:12px;cursor:pointer}
-.primary{background:var(--navy);color:#fff}
-.secondary{background:#eaf2f6;color:#174b68}
-button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.status{padding:10px 12px;border-radius:9px;background:#edf5f8;color:#24536b;font-size:12px;line-height:1.45}
-.status.ok{background:#eaf5ef;color:var(--ok)}
-.status.warn{background:#fff6df;color:var(--warn)}
-.status.bad{background:#fff0ef;color:var(--bad)}
-.result-main{background:#f2f7f9;border:1px solid #e1ebef;border-radius:10px;padding:13px;margin:12px 0}
-.result-label{font-size:11px;color:var(--muted)}
-.result-value{font-size:clamp(27px,4vw,36px);line-height:1.25;font-weight:850;font-variant-numeric:tabular-nums;color:var(--navy);margin:3px 0}
-.result-sub{font-size:12px;color:#526979}
-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:9px}
-td,th{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
-th{background:#f7fafb;color:#526979;font-weight:750}
-td:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.formula{font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.75;background:#f4f7f9;border:1px solid #e5ecef;border-radius:8px;padding:10px 12px;overflow-wrap:anywhere}
-.notice{border-left:3px solid var(--teal);padding:10px 12px;background:#f0f7f7;color:#3e5967;font-size:11px;line-height:1.5;margin-top:13px}
-.warning{border-left:3px solid #d5a12a;padding:10px 12px;background:#fff8e9;color:#745200;font-size:11px;line-height:1.5;margin-top:12px}
-details{border-top:1px solid var(--line);padding-top:11px;margin-top:13px}
-summary{font-size:12px;font-weight:750;cursor:pointer}
-details p,details li{font-size:11px;color:#5e7180;line-height:1.55}
-footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top:10px}
-@media(max-width:850px){.layout{grid-template-columns:1fr}.nav{height:62px}.hero{padding:21px 0 23px}}
-@media(max-width:540px){.wrap{padding:0 13px}.panel{padding:14px}.nav{padding:0 13px}.brand{font-size:16px}.logo{width:35px;height:35px;flex-basis:35px}.hero p{font-size:12px}}
-@media print{body{background:#fff}.top,.hero,footer,.actions{display:none!important}main{padding:0}.wrap{max-width:none;padding:0}.layout{display:block}.panel{box-shadow:none;margin-bottom:12px;break-inside:avoid}}
-
+#scheme svg{max-width:460px;margin:auto}
+#scheme .pipe{fill:none;stroke:var(--ink);stroke-width:7}#scheme .own{stroke:var(--ok)}#scheme .over{stroke:var(--bad)}
+#scheme .dim{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}#scheme .node{fill:var(--ink)}
+#scheme text.own{fill:var(--ok);stroke:none}#scheme text.over{fill:var(--bad);stroke:none}
 /* Print-only explanatory note (A4). */
 .print-report{display:none;color:#182b39;background:#fff;font-family:Arial,"Segoe UI",sans-serif}
 .report-head{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid #173e58;padding-bottom:10px;margin-bottom:16px}
@@ -94,116 +41,83 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
 .report-notes li{margin:2px 0}
 .report-footer{border-top:1px solid #dce4e9;margin-top:12px;padding-top:6px;display:flex;justify-content:space-between;gap:12px;color:#7a8993;font-size:8px}
 @page{size:A4 portrait;margin:11mm 12mm}
-@media print{
- html,body{margin:0!important;padding:0!important;background:#fff!important;color:#182b39!important}
- .top,.hero,footer,.layout,.notice{display:none!important}
- main.wrap{display:block!important;max-width:none!important;width:auto!important;margin:0!important;padding:0!important}
- .print-report{display:block!important;width:100%!important}
- .report-section,.report-result,.report-meta{break-inside:avoid}
- a{color:inherit;text-decoration:none}
-}
-
+@media print{.report-section,.report-result,.report-meta{break-inside:avoid}}
 </style>
-</head>
-<body>
-<div class="top"><div class="nav">
-<a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt="" style="background:#eaf4f7;border-radius:9px"><span>ВК / ЗВК Довідник</span></a>
-<a class="back" href="../index.html">← На головну</a>
-</div></div>
-<header class="hero"><div class="wrap">
-<div class="eyebrow">Інженерний калькулятор · Полімерні трубопроводи</div>
-<h1>Мінімальний радіус вигину ПЕ-труб</h1>
-<p>Розрахунок за формулою (26) ДСТУ-Н Б В.2.5-40:2009, п. 7.2.3</p>
-</div></header>
-<main class="wrap">
-<div class="layout">
-<section class="panel">
-<h2>Вихідні дані</h2>
-<div class="field">
-<label for="objectName">Назва об’єкта (необов’язково)</label>
-<input id="objectName" type="text" maxlength="160" placeholder="Наприклад, житловий комплекс">
+<script>document.documentElement.classList.add("js")</script></head><body>
+<a class="skip" href="#main">До розрахунку</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="../index.html"><img src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<div><p>Калькулятори</p><a href="../calculators/water-pressure.html">Напірний водопровід</a><a href="../calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="../calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="../calculators/pe-pipe-bending.html" aria-current="page">Радіус вигину ПЕ-труб</a><a href="../calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="../reference/pipe-tables.html">Гідравлічні таблиці</a><a href="../map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="../reference/normative.html">Нормативна база</a><a href="../methodology.html">Методика карти</a><a href="../about.html">Про довідник</a></div>
+</nav></div></div>
+
+<div class="content">
+<main id="main">
+<nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Радіус вигину ПЕ-труб</nav>
+<div class="page-head"><h1>Радіус вигину ПЕ-труб</h1><details class="mark-more"><summary class="mark">Тестова версія</summary><div>
+<p><strong>Перевірено 28.12.2026:</strong> числа збігаються з окремим розрахунком за формулою (26).</p>
+<p><strong>Ще не звірено:</strong> формулу й таблицю А.2 з офіційним виданням ДСТУ-Н Б В.2.5-40:2009. Їх узято з копії стандарту на сайті виробника.</p>
+<p><strong>Ще не порівняно</strong> з даними виробників для реальних труб.</p></div></details></div>
+<div class="work">
+<section class="panel input-panel">
+<div class="panel-head"><h2>Вихідні дані</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="reset" type="button">Скинути</button></div></div>
+<div class="fields">
+<div class="field wide"><label for="materialPreset">Матеріал труби</label><select id="materialPreset"><option value="pe100" selected>ПЕ 100</option><option value="pe80">ПЕ 80</option><option value="custom">Інший, за паспортом</option></select></div>
+<div class="field wide"><label for="diameter">Зовнішній діаметр D, мм</label><input id="diameter" type="number" min="0.1" step="any" value="110" inputmode="decimal"></div>
+<div class="field wide"><label for="segmentName">Назва ділянки</label><input id="segmentName" type="text" maxlength="160" placeholder="Наприклад, В1–В2"></div>
+<div class="field wide"><label for="actualRadius">Радіус на об’єкті R, мм</label><input id="actualRadius" type="number" min="0.1" step="any" inputmode="decimal" placeholder="Необов’язково"></div>
 </div>
-<div class="field">
-<label for="segmentName">Назва ділянки / трубопроводу (необов’язково)</label>
-<input id="segmentName" type="text" maxlength="160" placeholder="Наприклад, водопровід від ВК-1 до ВК-2">
-</div>
-<div class="field">
-<label for="materialPreset">Матеріал труби / джерело характеристик</label>
-<select id="materialPreset">
-<option value="pe100" selected>ПЕ 100 — довідкові значення таблиці А.2*</option>
-<option value="pe80">ПЕ 80 — довідкові значення таблиці А.2</option>
-<option value="custom">Інший матеріал / власні паспортні дані</option>
-</select>
-<div class="hint">* У таблиці А.2 надруковано «ПЕ 10», тоді як у п. 1 стандарту серед матеріалів зазначено ПЕ 100. У калькуляторі позначення виправлено редакційно; числові значення взято з відповідної колонки таблиці А.2.</div>
-</div>
-<div class="field">
-<label for="diameter">Зовнішній діаметр труби D, мм</label>
-<input id="diameter" type="number" min="0.1" step="any" value="110" inputmode="decimal">
-</div>
-<div class="field">
-<label for="elasticity">Короткочасний модуль пружності E₀, МПа</label>
-<input id="elasticity" type="number" min="0.1" step="any" value="900" inputmode="decimal">
-<div class="hint">За таблицею А.2: ПЕ 100 — 900 МПа; ПЕ 80 — 800 МПа. E₀ — короткочасний модуль (3 хв). Поле можна змінювати.</div>
-</div>
-<div class="field">
-<label for="strength">Розрахункова міцність σ (границя текучості при розтягу), МПа</label>
-<input id="strength" type="number" min="0.1" step="any" value="20" inputmode="decimal">
-<div class="hint">Таблиця А.2: ПЕ 100 — 20–25 МПа; ПЕ 80 — 15–18 МПа. За замовчуванням обрано нижню межу діапазону. Не підмінюйте σ значенням MRS — це інша характеристика матеріалу.</div>
-</div>
-<div class="field">
-<label for="actualRadius">Фактичний / запланований радіус вигину R, мм (необов’язково)</label>
-<input id="actualRadius" type="number" min="0.1" step="any" placeholder="Наприклад, 3000">
-<div class="hint">Залиште поле порожнім, щоб лише визначити мінімальний радіус.</div>
-</div>
-<div id="presetNote" class="material-note">ПЕ 100: E₀ = 900 МПа; σ = 20–25 МПа. Для початкового розрахунку прийнято нижню межу σ = 20 МПа. Усі поля залишаються редагованими.</div>
-<div class="actions">
-<button class="primary" id="calculate" type="button">Перерахувати</button>
-<button class="secondary" id="reset" type="button">Скинути поля</button>
-<button class="secondary" id="printReportButton" type="button">Друк пояснювальної записки / PDF</button>
-</div>
-<div class="warning">Розрахунок за цією формулою не замінює перевірку мінімального радіуса, температури монтажу, SDR та інших обмежень, установлених виробником конкретної труби. Для проєкту слід приймати найсуворіше з застосовних обмежень.</div>
+<details class="more" id="materialDetails"><summary>Характеристики матеріалу <span class="now" id="materialNow"></span></summary><div class="fields">
+<div class="field wide"><label for="elasticity">Модуль пружності E₀, МПа</label><input id="elasticity" type="number" min="0.1" step="any" value="900" inputmode="decimal"></div>
+<div class="field wide"><label for="strength">Границя текучості σ, МПа <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо границі текучості" data-tip="Таблиця А.2 дає для ПЕ 100 діапазон 20–25 МПа, для ПЕ 80 — 15–18 МПа. Типово взято нижню межу. MRS — інша характеристика, її сюди не вводьте.">i</span></label><input id="strength" type="number" min="0.1" step="any" value="20" inputmode="decimal"></div>
+<div class="field full hint" id="presetNote"></div>
+</div></details>
+<details class="more"><summary>Для пояснювальної записки</summary><div class="fields"><div class="field full"><label for="objectName">Назва об’єкта</label><input id="objectName" type="text" maxlength="160" placeholder="Необов’язково"></div></div></details>
 </section>
-<section class="panel">
-<h2>Результати розрахунку</h2>
-<div id="resultIntro" class="status ok">Початковий розрахунок за довідковими значеннями ПЕ 100. Результат оновлюється автоматично під час зміни вихідних даних.</div>
-<div id="result"></div>
-<details open>
-<summary>Методика та формула</summary>
-<p>За п. 7.2.3 ДСТУ-Н Б В.2.5-40:2009 мінімальний радіус вигину для повороту траси зовнішнього водопроводу визначають за формулою (26):</p>
-<div class="formula">R<sub>min</sub> = (E<sub>0</sub> · D) / (2 · σ)</div>
-<table>
-<tr><th>Позначення</th><th>Опис</th></tr>
-<tr><td>E₀</td><td>Модуль пружності полімеру при розтягу, МПа</td></tr>
-<tr><td>D</td><td>Зовнішній діаметр труб, мм</td></tr>
-<tr><td>σ</td><td>Розрахункова міцність (границя текучості) матеріалу труб при розтягу, МПа</td></tr>
-</table>
-<p>Одиниці узгоджені: E₀ та σ задаються в МПа, тому їх відношення безрозмірне, а результат має одиницю довжини D — мм.</p>
-</details>
-<details>
-<summary>Довідкові значення таблиці А.2</summary>
-<table>
+<section class="panel result-panel" id="result">
+<h2>Результат</h2>
+<div id="metrics"></div>
+<div id="resultIntro" class="status" role="status"></div>
+<div class="checks" id="checks"></div>
+<div id="scheme"></div>
+<p class="sheet-note" id="sourceNote"></p>
+<div class="actions"><button class="btn primary" id="printReportButton" type="button">Пояснювальна записка</button></div>
+</section>
+<section class="panel checks-panel"><h2>Межі застосування</h2>
+<p class="sheet-note">Формула дає лише найменший радіус за міцністю матеріалу. Вона не замінює обмежень виробника щодо радіуса, температури монтажу та SDR. Для проєкту беруть найсуворіше з обмежень.</p>
+<p class="sheet-note">Це не повна перевірка міцності, деформацій чи способу укладання труби.</p>
+</section>
+</div>
+<section class="panel steps-panel"><h2>Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
+<section class="panel docs"><h2>Подробиці й методика</h2>
+<details open><summary>Формула</summary><p>За п. 7.2.3 ДСТУ-Н Б В.2.5-40:2009 мінімальний радіус вигину для повороту траси зовнішнього водопроводу визначають за формулою (26):</p><div class="book" id="book"></div></details>
+<details><summary>Довідкові значення таблиці А.2</summary>
+<table class="data-table">
 <tr><th>Матеріал</th><th>Границя текучості при розтягу, МПа</th><th>E₀ (короткочасний, 3 хв), МПа</th></tr>
 <tr><td>ПЕ 100*</td><td>20–25</td><td>900</td></tr>
 <tr><td>ПЕ 80</td><td>15–18</td><td>800</td></tr>
 </table>
 <p>* У надрукованій таблиці А.2 зазначено «ПЕ 10». У п. 1 цього ж ДСТУ перелічено ПЕ 63, ПЕ 80 та ПЕ 100, тому для калькулятора позначення колонки редакційно виправлено на ПЕ 100; числові значення 20–25 МПа та 900 МПа залишені без змін.</p>
-<p>Для початкового розрахунку використовується нижня межа довідкового діапазону σ: 20 МПа для ПЕ 100 та 15 МПа для ПЕ 80. Це консервативне припущення для значення за замовчуванням, а не окрема вимога стандарту. Дані таблиці А.2 позначені в стандарті як довідкові.</p>
-</details>
-<details>
-<summary>Нормативні межі застосування</summary>
+<p>Для початкового розрахунку використовується нижня межа довідкового діапазону σ: 20 МПа для ПЕ 100 та 15 МПа для ПЕ 80. Це консервативне припущення для значення за замовчуванням, а не окрема вимога стандарту. Дані таблиці А.2 позначені в стандарті як довідкові.</p></details>
+<details><summary>Нормативні межі застосування та джерела</summary>
 <ul>
 <li>Пункт 7.2.3 розміщений у розділі 7 «Проектування зовнішнього водопроводу»; не слід автоматично переносити його на будь-який трубопровід або умови монтажу.</li>
 <li>Формулювання пункту — «доцільно використовувати» вигин труби для повороту траси.</li>
 <li>ДСТУ-Н Б В.2.5-40:2009 має статус діючого за доступним каталогом нормативних документів. Стандарт передбачає добровільне прийняття; рішення щодо застосування приймає проєктна або будівельна організація.</li>
 </ul>
-<p><a href="https://elplast.com.ua/download/dstu_b_v_2_5_40_2009%20%282%29.pdf#page=17" target="_blank" rel="noopener">Текст ДСТУ-Н Б В.2.5-40:2009, сторінка 17 (п. 7.2.3)</a> · <a href="https://online.budstandart.com/ua/catalog/doc-page.html?id_doc=25889" target="_blank" rel="noopener">Картка документа та статус</a>.</p>
-</details>
+<p><a href="https://elplast.com.ua/download/dstu_b_v_2_5_40_2009%20%282%29.pdf#page=17" target="_blank" rel="noopener">Текст ДСТУ-Н Б В.2.5-40:2009, сторінка 17 (п. 7.2.3)</a> · <a href="https://online.budstandart.com/ua/catalog/doc-page.html?id_doc=25889" target="_blank" rel="noopener">Картка документа та статус</a>.</p></details>
 </section>
-</div>
-<section id="printReport" class="print-report" aria-hidden="true"></section>
-<div class="notice">Важливо: результат характеризує лише мінімальний радіус за формулою (26). Він не є повною перевіркою міцності трубопроводу, деформацій, стійкості чи придатності способу укладання.</div>
+<section id="printReport" class="print-report print-area" aria-hidden="true"></section>
 </main>
-<footer><div class="wrap">ВК / ЗВК Довідник · Інженерні розрахунки та довідкові матеріали</div></footer>
+<a class="quick no-print" id="quick" href="#result" hidden></a>
+<footer>Допоміжний розрахунковий інструмент. Обмеження виробника мають пріоритет, якщо вони суворіші.</footer>
+</div></div>
+<script src="../assets/site.js"></script>
+<script src="../assets/calc.js"></script>
 <script>
 (() => {
  const $ = id => document.getElementById(id);
@@ -213,80 +127,66 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
  };
  function num(id){const v=$(id).value.trim();return v===""?NaN:Number(v);}
  function fmt(v,digits=2){return new Intl.NumberFormat("uk-UA",{maximumFractionDigits:digits}).format(v);}
+ const {M}=Calc,setQuick=Calc.quick($("quick"),$("result"));
+ const metric=(k,v,u,cls)=>'<div class="metric'+(cls?' '+cls:'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="u">'+(u||'')+'</div></div>';
  function setStatus(message,kind=""){
   $("resultIntro").className="status"+(kind?" "+kind:"");
   $("resultIntro").textContent=message;
  }
- function clearResult(){
-  $("result").innerHTML="";
-  setStatus("Введіть характеристики матеріалу та натисніть «Розрахувати».");
+ // Якщо порахувати не можна, на екрані не лишається жодного числа від попередніх даних.
+ function showProblem(message){
+  setStatus(message,"bad");["metrics","checks","steps"].forEach(id=>$(id).innerHTML="");
+  $("sourceNote").textContent="";$("scheme").innerHTML='<p class="empty">Тут з’явиться схема вигину.</p>';$("printReportButton").disabled=true;setQuick("");
  }
  function applyPreset(){
   const p=presets[$("materialPreset").value];
   if(p){
    $("elasticity").value=p.E0;
    $("strength").value=p.sigma;
-   $("presetNote").textContent=p.note+" Значення E₀ та σ можна відредагувати вручну; при зміні результат перераховується автоматично.";
+   $("presetNote").textContent=p.note+" Обидва значення можна змінити.";
   }else{
    $("elasticity").value="";
    $("strength").value="";
+   $("materialDetails").open=true;
    $("presetNote").textContent="Введіть E₀ та σ за технічною документацією конкретної труби. Для ПЕ 100 та інших матеріалів не переносіть значення MRS у поле σ без підтвердження виробника.";
   }
   calculate();
  }
  function calculate(){
-  $("printReport").innerHTML="";
+  $("printReport").innerHTML="";$("printReport").setAttribute("aria-hidden","true");
   const D=num("diameter"),E0=num("elasticity"),sigma=num("strength"),RactualRaw=$("actualRadius").value.trim(),Ractual=RactualRaw===""?NaN:Number(RactualRaw);
-  if(!Number.isFinite(D)||D<=0||!Number.isFinite(E0)||E0<=0||!Number.isFinite(sigma)||sigma<=0){
-   setStatus("Помилка вихідних даних: D, E₀ та σ повинні бути додатними числами. Для ПЕ 100 внесіть паспортні характеристики.", "bad");
-   $("result").innerHTML="";
-   return;
-  }
-  if(RactualRaw!==""&&(!Number.isFinite(Ractual)||Ractual<=0)){
-   setStatus("Фактичний радіус R повинен бути додатним числом або поле має залишатися порожнім.","bad");
-   $("result").innerHTML="";
-   return;
-  }
+  $("materialNow").textContent="E₀ = "+(E0>0?fmt(E0):"не задано")+", σ = "+(sigma>0?fmt(sigma)+" МПа":"не задано");
+  if(!(Number.isFinite(D)&&D>0)){showProblem("Зовнішній діаметр має бути числом, більшим за нуль.");return;}
+  if(!(Number.isFinite(E0)&&E0>0&&Number.isFinite(sigma)&&sigma>0)){$("materialDetails").open=true;showProblem("Введіть E₀ і σ: обидва мають бути числами, більшими за нуль.");return;}
+  if(RactualRaw!==""&&(!Number.isFinite(Ractual)||Ractual<=0)){showProblem("Радіус на об’єкті має бути числом, більшим за нуль, або порожнім.");return;}
   const Rmin=E0*D/(2*sigma),ratio=Rmin/D;
-  if(!Number.isFinite(Rmin)||Rmin<=0){
-   setStatus("Результат не може бути обчислений. Перевірте вихідні дані.","bad");
-   $("result").innerHTML="";
-   return;
-  }
-  const material=$("materialPreset").value;
-  const isPreset=Boolean(presets[material]);
-  const presetUnchanged=isPreset&&E0===presets[material].E0&&sigma===presets[material].sigma;
-  let check="";
-  if(RactualRaw!==""){
-   const pass=Ractual>=Rmin;
-   check='<div class="status '+(pass?"ok":"bad")+'">'+(pass?"Виконується за формулою (26).":"Не виконується за формулою (26).")+
-    ' Фактичний радіус '+fmt(Ractual,1)+' мм '+(pass?"не менший за":"менший за")+
-    ' R<sub>min</sub> = '+fmt(Rmin,1)+' мм.</div>';
-  }
-  $("result").innerHTML=
-   '<div class="result-main"><div class="result-label">Мінімальний радіус вигину за формулою (26)</div><div class="result-value">'+fmt(Rmin,1)+' мм</div><div class="result-sub">'+fmt(Rmin/1000,3)+' м · '+fmt(ratio,2)+' × D</div></div>'+
-   check+
-   '<h3>Проміжні результати</h3><table>'+
-   '<tr><th>Параметр</th><th>Значення</th></tr>'+
-   '<tr><td>D — зовнішній діаметр</td><td>'+fmt(D,2)+' мм</td></tr>'+
-   '<tr><td>E₀ — модуль пружності</td><td>'+fmt(E0,2)+' МПа</td></tr>'+
-   '<tr><td>σ — розрахункова міцність</td><td>'+fmt(sigma,2)+' МПа</td></tr>'+
-   '<tr><td>Підстановка</td><td>'+fmt(E0,2)+' × '+fmt(D,2)+' / (2 × '+fmt(sigma,2)+')</td></tr>'+
-   '<tr><td>R<sub>min</sub>/D</td><td>'+fmt(ratio,3)+'</td></tr>'+
-   '</table>'+
-   '<div class="notice">'+(presetUnchanged?presets[material].note:(isPreset?"Вибрано довідковий шаблон "+presets[material].label+", але E₀ та/або σ змінені вручну. У розрахунку використані саме введені значення.":"Використано вручну введені характеристики матеріалу."))+
-   ' Результат перевіряє лише геометричний критерій формули (26); додаткові обмеження виробника мають пріоритет, якщо вони суворіші.</div>';
-  setStatus("Мінімальний радіус визначено за поточними значеннями. Результат автоматично оновлюється при редагуванні полів.","ok");
+  if(!Number.isFinite(Rmin)||Rmin<=0){showProblem("Результат не може бути обчислений. Перевірте вихідні дані.");return;}
+  const material=$("materialPreset").value,preset=presets[material];
+  const unchanged=Boolean(preset&&E0===preset.E0&&sigma===preset.sigma);
+  const pass=RactualRaw===""?null:Ractual>=Rmin;
+  $("metrics").innerHTML=metric("Найменший радіус вигину",fmt(Rmin,1),"мм",pass===false?"bad":"")+metric("У метрах",fmt(Rmin/1000,3),"м")+metric("У діаметрах труби",fmt(ratio,2),"D");
+  $("checks").innerHTML=pass===null?"":'<div class="status '+(pass?"ok":"bad")+'">Радіус на об’єкті '+fmt(Ractual,1)+' мм '+(pass?"не менший за":"менший за")+' найменший, '+fmt(Rmin,1)+' мм.</div>';
+  setStatus(pass===null?"Щоб перевірити свій вигин, введіть радіус на об’єкті.":pass?"Вигин відповідає формулі (26).":"Вигин крутіший, ніж дозволяє формула (26).",pass===null?"info":pass?"ok":"bad");
+  $("steps").innerHTML='<li><strong>Радіус R<sub>min</sub>, формула (26)</strong><span>'+fmt(E0,2)+'·'+fmt(D,2)+'/(2·'+fmt(sigma,2)+')</span><em>'+fmt(Rmin,1)+' мм</em></li><li><strong>Відношення R<sub>min</sub>/D</strong><span>'+fmt(Rmin,1)+'/'+fmt(D,2)+'</span><em>'+fmt(ratio,3)+'</em></li>';
+  $("sourceNote").textContent=unchanged?"Характеристики матеріалу: довідкові значення таблиці А.2 ДСТУ-Н Б В.2.5-40:2009.":preset?"E₀ або σ змінено вручну, у розрахунку саме введені значення.":"Характеристики матеріалу введено вручну.";
+  drawScheme(Rmin,D,pass===null?null:Ractual,pass);$("printReportButton").disabled=false;
+  setQuick('<span>R<sub>min</sub> <strong>'+fmt(Rmin,0)+' мм</strong></span><u>'+(pass===false?"Вигин закрутий":"До результату")+'</u>');
+ }
+ // Умовна схема: радіуси пропорційні один одному, товщина труби збільшена.
+ function drawScheme(Rmin,D,R,pass){
+  const max=Math.max(Rmin,R||0),k=185/max,r=Rmin*k,ox=32,oy=208;
+  const arc=(q,cls)=>'<path class="'+cls+'" d="M'+ox+' '+(oy-q)+'A'+q+' '+q+' 0 0 1 '+(ox+q)+' '+oy+'"/>';
+  const dim=(q,a,text,cls)=>{const c=Math.cos(a),s=Math.sin(a);return '<path class="dim '+cls+'" d="M'+ox+' '+oy+'L'+(ox+q*c)+' '+(oy-q*s)+'"/><text class="num '+cls+'" x="'+(ox+max*k*c+14)+'" y="'+(oy-max*k*s+(a>.8?-2:6))+'">'+text+'</text>';};
+  $("scheme").innerHTML='<svg viewBox="0 0 460 226" role="img" aria-label="Схема вигину труби">'+arc(r,"pipe")+dim(r,R?.95:.8,"Rmin = "+fmt(Rmin,0)+" мм","min")+(R?arc(R*k,"pipe own"+(pass?"":" over"))+dim(R*k,.3,"R = "+fmt(R,0)+" мм",pass?"own":"over"):"")+'<circle class="node" cx="'+ox+'" cy="'+oy+'" r="4"/></svg>';
  }
  $("materialPreset").addEventListener("change",applyPreset);
- $("calculate").addEventListener("click",calculate);
  ["diameter","elasticity","strength","actualRadius"].forEach(id=>{
   $(id).addEventListener("input",calculate);
  });
  $("reset").addEventListener("click",()=>{
   $("materialPreset").value="pe100";
   $("diameter").value="110";
-  $("actualRadius").value="";
+  $("actualRadius").value="";$("objectName").value="";$("segmentName").value="";$("materialDetails").open=false;
   applyPreset();
  });
 
@@ -298,7 +198,7 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
  }
  function buildPrintReport(){
   calculate();
-  const htmlResult=$("result").querySelector(".result-value");
+  const htmlResult=$("metrics").firstElementChild;
   const D=num("diameter"),E0=num("elasticity"),sigma=num("strength");
   const actualRaw=$("actualRadius").value.trim();
   const actual=actualRaw===""?NaN:Number(actualRaw);
@@ -382,9 +282,11 @@ footer{background:#102b3e;color:#d0dce3;padding:18px 0;font-size:11px;margin-top
   window.print();
  }
  $("printReportButton").addEventListener("click",printExplanatoryNote);
- window.addEventListener("beforeprint",()=>{buildPrintReport();});
+// Друк через меню браузера: записка, а якщо даних бракує, порожній аркуш із поясненням.
+ window.addEventListener("beforeprint",()=>{if($("printReportButton").disabled)$("printReport").innerHTML="<p>Записку не сформовано: перевірте вихідні дані на сторінці калькулятора.</p>";else buildPrintReport();});
+ $("example").addEventListener("click",()=>{$("materialPreset").value="pe100";$("diameter").value="110";$("actualRadius").value="3000";$("segmentName").value="В1–В2";applyPreset();});
+ $("book").innerHTML=Calc.formulas([{no:"26",eq:M.t("R","min")+M.o("=")+M.f(M.n("E",0)+M.o("·")+M.i("D"),M.m(2)+M.o("·")+M.i("σ")),where:[[M.t("R","min"),"найменший радіус вигину, мм"],[M.n("E",0),"короткочасний модуль пружності полімеру при розтягу, МПа"],["D","зовнішній діаметр труби, мм"],["σ","розрахункова міцність (границя текучості) матеріалу при розтягу, МПа"]]}]);
  calculate();
 })();
 </script>
-</body>
-</html>
+</body></html>
