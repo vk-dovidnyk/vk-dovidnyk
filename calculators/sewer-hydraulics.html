@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12334b">
-<title>Гідравлічний розрахунок самопливної каналізації v0.6.3 — ВК / ЗВК Довідник</title>
+<title>Гідравлічний розрахунок самопливної каналізації v0.6.4 — ВК / ЗВК Довідник</title>
 <style>
 :root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--white:#fff;--ok:#18794e;--warn:#946200;--bad:#b42318}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}
@@ -274,7 +274,7 @@ main.wrap {
 </head>
 <body class="calc-page">
 <div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt="" style="background:#eaf4f7!important;border-radius:9px!important"><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
-<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.6.3</div><h1>Гідравлічний розрахунок самопливної каналізації</h1><p>Круглі трубопроводи · господарсько-побутові та дощові стоки</p></div></header>
+<header class="hero"><div class="wrap"><div class="eyebrow">Інженерний калькулятор · Версія 0.6.4</div><h1>Гідравлічний розрахунок самопливної каналізації</h1><p>Круглі трубопроводи · господарсько-побутові та дощові стоки</p></div></header>
 <main class="wrap">
 <div class="layout">
 <section class="panel input-panel">
@@ -626,13 +626,15 @@ function selectedNu(){
  if(mode==="water10")return 1.308e-6;
  return num("nuValue");
 }
+// Записи відомості показуємо лише як текст: у назві ділянки можуть бути знаки розмітки.
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function renderHistory(){
  let items=getHistory();
- $("historyBody").innerHTML=items.length?items.map((x,i)=>`<tr><td>${i+1}</td><td>${x.segment||"—"}</td><td>${x.network}</td><td>${x.designation||"ID "+x.ID+" мм"}</td><td>${x.method||"—"}<br>${x.roughness||"—"}</td><td>${x.Q}</td><td>${x.fill}</td><td>${x.v}</td><td>${x.notes||"—"}</td><td class="no-print"><button class="mini" data-del="${x.id}">Видалити</button></td></tr>`).join(""):'<tr><td colspan="10">Історія поки порожня. Виконайте розрахунок і натисніть «Додати ділянку до відомості».</td></tr>';
+ $("historyBody").innerHTML=items.length?items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.segment||"—")}</td><td>${esc(x.network)}</td><td>${esc(x.designation||"ID "+x.ID+" мм")}</td><td>${esc(x.method||"—")}<br>${esc(x.roughness||"—")}</td><td>${esc(x.Q)}</td><td>${esc(x.fill)}</td><td>${esc(x.v)}</td><td>${esc(x.notes||"—")}</td><td class="no-print"><button class="mini" data-del="${esc(x.id)}">Видалити</button></td></tr>`).join(""):'<tr><td colspan="10">Історія поки порожня. Виконайте розрахунок і натисніть «Додати ділянку до відомості».</td></tr>';
  $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>deleteHistory(b.dataset.del)));
  const side=$("sideHistory");
  if(side){
-  side.innerHTML=items.length?'<div class="side-history-list">'+items.slice(-5).reverse().map((x)=>`<div class="side-history-item"><strong>${x.segment||"Ділянка"} · ${x.designation||("ID "+x.ID+" мм")}</strong><span>${x.network} · ${x.method||"метод не вказано"} · ${x.roughness||""}</span><br><span>Q ${x.Q} л/с · h/D ${x.fill} · v ${x.v} м/с</span><br>${x.notes||"Без приміток"}</div>`).join("")+'</div>':'Збережених ділянок поки немає. Після розрахунку натисніть «Додати ділянку до відомості».';
+  side.innerHTML=items.length?'<div class="side-history-list">'+items.slice(-5).reverse().map((x)=>`<div class="side-history-item"><strong>${esc(x.segment||"Ділянка")} · ${esc(x.designation||("ID "+x.ID+" мм"))}</strong><span>${esc(x.network)} · ${esc(x.method||"метод не вказано")} · ${esc(x.roughness||"")}</span><br><span>Q ${esc(x.Q)} л/с · h/D ${esc(x.fill)} · v ${esc(x.v)} м/с</span><br>${esc(x.notes||"Без приміток")}</div>`).join("")+'</div>':'Збережених ділянок поки немає. Після розрахунку натисніть «Додати ділянку до відомості».';
  }
 }
 function getHistory(){try{const raw=window.localStorage.getItem(STORAGE_KEY);return raw?JSON.parse(raw):memoryHistory;}catch(e){return memoryHistory;}}
