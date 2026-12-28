@@ -56,6 +56,13 @@ test("K збігається з 16 точками, прочитаними з р�
   for (const x of rows) assert.ok(Math.abs(R.findK(+x.B_eye, +x.n).exact - x.K_isoline) <= 0.02, `n ${x.n}, B ${x.B_eye}`);
 });
 
+// Ці чотири значення зчитано з рисунка ДБН незалежно від набору DBN64-FIG1. Не перераховувати їх із набору.
+test("неокруглений K збігається з чотирма незалежними точками до 0,02", () => {
+  const rows = csv("tests/data/roof-runoff-k-independent.csv");
+  assert.deepEqual(rows.map((x) => [+x.n, +x.B, +x.K]), [[0.69, 300, 1.92], [0.7, 50, 2.6], [0.72, 100, 2.43], [0.75, 150, 2.4]]);
+  for (const x of rows) assert.ok(Math.abs(R.findK(+x.B, +x.n).exact - x.K) <= 0.02, `n ${x.n}, B ${x.B}`);
+});
+
 test("на самих ізолініях і вертикалях K дорівнює підписаному", () => {
   for (const c of R.CURVES) for (const [n, B] of c.points) close(R.findK(B, n).exact, c.k, `K ${c.k}, n ${n}`);
   for (const v of R.VERTICALS) close(R.findK(5, v.n).exact, v.k, `вертикаль ${v.k}`);

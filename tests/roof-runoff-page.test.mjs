@@ -197,7 +197,8 @@ test("воронки: без паспорта «не перевірено», з 
   await page.fill("#inletCount", "2");
   assert.match(await flat(page, "#checks"), /Воронки не перевірено: потрібні паспортні дані\. На одну припадає 7,36 л\/с/);
   await page.fill("#inletCapacity", "7,5");
-  assert.match(await flat(page, "#checks"), /На одну воронку припадає 7,36 л\/с за рівномірного розподілу, за паспортом до 7,5/);
+  assert.match(await flat(page, "#checks"), /На одну воронку припадає 7,36 л\/с за рівномірного розподілу, за паспортом до 7,5 л\/с\. Рівномірність є припущенням, фактичного розподілу не перевірено/);
+  assert.equal(await page.locator("#checks .ok").evaluate((x) => getComputedStyle(x, "::before").content), '"У межах паспорта."');
   await page.fill("#inletCapacity", "5");
   assert.match(await flat(page, "#checks"), /Потрібно щонайменше 3\./);
   assert.match(await flat(page, "#zonesBody"), /Воронок недостатньо/);
@@ -313,12 +314,19 @@ test("звіт: три види, усі дані, джерела, орієнта
   assert.ok(table.boxes.length && table.boxes.every(Boolean), "таблиця альбомна");
   assert.ok(note.boxes.length && !note.boxes.some(Boolean), "записка книжкова");
   assert.ok(full.boxes.some(Boolean) && full.boxes.some((x) => !x), "у повному звіті є обидві орієнтації");
-  for (const part of [table, full]) assert.match(part.text, /1 408,8 40,96/);
+  for (const part of [table, full]) { assert.match(part.text, /1 408,8 40,96/); assert.match(part.text, /достатності воронок, стояків і відвідних трубопроводів вона не підтверджує/); }
   for (const part of [note, full]) {
     for (const text of [/Київ, Північні області\. Таблиця А\.1/, /n₁ = 0,71, n₂ = 0,73, n₃ = 0,69, n₄ = 0,61/, /P = 1 рік потрапляє в межі 1,4 > P ≥ 0,7/, /DBN75-RAIN, звірено з нормою 28\.12\.2026/, /180 \+ 0,30·96 = 208,8 м²/, /2,83·104\/10 000 = 0,029432/, /1·208,8·0,029432 = 6,15 л\/с/,
-      /34,82 \+ 6,15 = 40,96 л\/с/, /Продуктивність воронки за паспортом 2 л\/с/, /Потрібно щонайменше 4/, /3874234926928758701/, /3871703014750291581/, /Для 1 з 2 зон пропускну здатність воронок не перевірено/, /Стояки, відвідні трубопроводи й тиск при засміченні/]) assert.match(part.text, text);
+      /34,82 \+ 6,15 = 40,96 л\/с/, /Продуктивність воронки за паспортом 2 л\/с/, /Потрібно щонайменше 4/, /3874234926928758701/, /3871703014750291581/, /Для 1 з 2 зон пропускну здатність воронок не перевірено/, /Стояки, відвідні трубопроводи й тиск при засміченні/,
+      /не менше двох воронок/, /аварійні водоскиди/, /а не перевірка всієї системи внутрішнього водостоку/]) assert.match(part.text, text);
     assert.doesNotMatch(part.text, /відповідає нормам|NaN|undefined/);
   }
+  await page.emulateMedia({ media: "screen" });
+  await page.fill("#inletCapacity", "4");
+  await page.emulateMedia({ media: "print" });
+  const enough = (await report("printNote")).text;
+  assert.match(enough, /У межах паспорта\. На одну воронку припадає/);
+  assert.doesNotMatch(enough, /Виконано\./);
   assert.ok(note.text.includes('<img src=x onerror="window.hacked=1">'));
   assert.equal(await page.evaluate(() => window.hacked), undefined);
   assert.equal(await page.innerHTML("#printReportRoot"), "");

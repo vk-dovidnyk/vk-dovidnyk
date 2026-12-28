@@ -70,6 +70,7 @@
  #printReportRoot .outcome{padding:5px 8px;border:1px solid #9eabb3;border-left:3px solid #1b8b88;break-inside:avoid}
  #printReportRoot .kgraph .name{font-size:19px}#printReportRoot .kgraph text:not(.name):not(.axis){font-size:14px}
 }
+.checks .ok::before{content:"У межах паспорта."}
 </style>
 <script>document.documentElement.classList.add("js")</script></head><body>
 <a class="skip" href="#main">До розрахунку</a>
@@ -89,7 +90,7 @@
 <nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Дощовий стік з покрівлі</nav>
 <div class="page-head"><h1>Дощовий стік з покрівлі</h1><details class="mark-more"><summary class="mark formulas">Формули звірено з ДБН, графік K перевірено частково</summary><div>
 <p><strong>Звірено 28.12.2026</strong> з чинним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (21)–(23), таблиці 17 і 18, пп. 22.1.5, 22.1.11, 22.1.12. Параметри дощу звірено з таблицею А.1 ДБН В.2.5-75:2013.</p>
-<p><strong>Перевірено частково:</strong> графік K оцифровано з рисунка 1. 16 точок прочитано повторно, розбіжність у K до 0,01. Незалежного зчитування іншою людиною ще не було.</p>
+<p><strong>Перевірено частково:</strong> графік K оцифровано з рисунка 1. Чотири точки незалежно зчитав ChatGPT, розбіжність у K до 0,005. Ще 16 точок Claude прочитав повторно, розбіжність до 0,01. Усіх 438 координат графіка це не підтверджує.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
 <div class="tabs" role="tablist" aria-label="Розділи калькулятора"><button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="paneCalc">Розрахунок</button><button id="tabNorm" type="button" role="tab" aria-selected="false" aria-controls="paneNorm" tabindex="-1">Нормативні дані</button></div>
 
@@ -142,7 +143,7 @@
 </section>
 <section class="panel checks-panel"><h2>Перевірки й застереження</h2>
 <div class="checks" id="checks"></div>
-<p class="sheet-note">Калькулятор не рахує стояки й відвідні трубопроводи. За п. 22.1.11 у разі потреби передбачають аварійні водоскиди: отвори в парапеті або окремі воронки з аварійним стояком.</p>
+<p class="sheet-note">Результат тут — розрахункова витрата, а не перевірка всього внутрішнього водостоку. Калькулятор не рахує стояки й відвідні трубопроводи та не підтверджує, що воронок достатньо. За п. 22.1.11 у разі потреби передбачають аварійні водоскиди: отвори в парапеті або окремі воронки з аварійним стояком.</p>
 </section>
 </div>
 <section class="panel steps-panel" id="stepsPanel" hidden><h2 id="stepsTitle">Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
@@ -531,12 +532,12 @@ const problemOf = (all) => {
 const reportHead = (title) => `<div class="brand-line"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong><div class="sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div><div class="sub meta">Калькулятор: версія ${CALC_VERSION}<br>Методика: версія ${R.METHOD_VERSION}<br>Сформовано: ${new Date().toLocaleDateString("uk-UA")}</div></div><h1>${title}</h1>`;
 const totalText = (all) => (all.total === null ? "Витрату не визначено: K для жодної зони не вдалося зчитати з графіка." : all.complete ? `${all.list.length > 1 ? `Витрата з усієї покрівлі, ${all.list.length} ${zonesWord(all.list.length)}: Q<sub>Σ</sub>` : "Розрахункова витрата з покрівлі: Q"} = ${fmt(all.total)} л/с, розрахункова площа ${sig(all.area, 8)} м².` : `Витрату визначено лише для ${all.known.length} з ${all.list.length} зон, їхня сума ${fmt(all.total)} л/с. Це не повна витрата з покрівлі.`);
 const rainText = (rain) => (rain.manual ? `${esc(rainPlace(rain))}. Ручне введення, не дані таблиці А.1.` : `${esc(rainPlace(rain))}. Таблиця А.1 ДБН В.2.5-75:2013.`);
-const STATES = { ok: "Виконано", warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
+const STATES = { ok: "У межах паспорта", warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
 
 function tablePage(all) {
   return `<section class="page landscape">${reportHead("Дощовий стік з покрівлі. Таблиця результатів")}${state.objectName.trim() ? `<p><b>Об’єкт:</b> ${esc(state.objectName.trim())}</p>` : ""}<p><b>Параметри дощу:</b> ${rainText(all.rain)} q₂₀ = ${fmt(all.rain.q20)} л/(с·га), n₃ = ${fmt(all.rain.n, 4)}, P = 1 рік.</p>
 <table><thead><tr><th>№</th><th>Зона</th><th>F<sub>к</sub>, м²</th><th>F<sub>ст</sub>, м²</th><th>F, м²</th><th>L, м</th><th>I, %</th><th>k<sub>R</sub></th><th>B</th><th>K</th><th>r, л/(с·м²)</th><th>Q, л/с</th><th>Зауваження</th></tr></thead><tbody>${all.list.map((e, i) => `<tr><td>${i + 1}</td>${cells(e)}</tr>`).join("")}</tbody><tfoot>${foot(all, 1).replace('colspan="3"', 'colspan="4"')}</tfoot></table>
-<p>F = F<sub>к</sub> + 0,30·F<sub>ст</sub>; B = 100·L²/(I·q₂₀<sup>1,5</sup>); r = K·q₂₀/10 000; Q = k<sub>R</sub>·F·r. ДБН В.2.5-64:2012 зі Зміною № 1, пп. 22.1.10 і 22.1.12. K зчитано з рисунка 1, похибка близько ±0,02.</p>
+<p>F = F<sub>к</sub> + 0,30·F<sub>ст</sub>; B = 100·L²/(I·q₂₀<sup>1,5</sup>); r = K·q₂₀/10 000; Q = k<sub>R</sub>·F·r. ДБН В.2.5-64:2012 зі Зміною № 1, пп. 22.1.10 і 22.1.12. K зчитано з рисунка 1, похибка близько ±0,02. Таблиця визначає лише витрату: достатності воронок, стояків і відвідних трубопроводів вона не підтверджує.</p>
 <div class="outcome">${totalText(all)}${all.list.some((e) => e.notes.some((n) => n.state !== "info" && n.state !== "ok")) || all.twins.length ? " До розрахунку є зауваження, їх наведено в пояснювальній записці." : ""}</div></section>`;
 }
 function zoneBlock(e, i) {
@@ -561,9 +562,9 @@ function notePage(all) {
     ["Параметри дощу", `<table><tbody>${rows.map(([k, v]) => `<tr><td style="width:34%">${k}</td><td>${v}</td></tr>`).join("")}</tbody></table>`],
     ["Методика", `<p>ДБН В.2.5-64:2012 зі Зміною № 1, п. 22.1.10. Номери формул з ДБН.</p><div class="book eqs">${eqs}</div><div class="symbols">${symbols}</div><p>K зчитано з оцифрованого рисунка 1 з двома знаками після коми, між сусідніми ізолініями пропорційно до B. Похибка близько ±0,02. Поза межами рисунка K не визначається.</p>`],
     ["Розрахунок зон", list.map(zoneBlock).join("") + (list.length > 1 && all.known.length ? `<p><b>Уся покрівля:</b> <span class="fx">Q<sub>Σ</sub> = ${all.known.map((e) => fmt(e.result.Q)).join(" + ")} = <b>${fmt(all.total)} л/с</b></span>${all.complete ? "" : ". Це сума лише тих зон, для яких визначено K."}</p>` : "")],
-    ["Джерела", `<ul><li>ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1, актуалізований текст: пп. 22.1.5, 22.1.10–22.1.12, формули (21)–(23), таблиця 18, рисунок 1. Державний реєстр: e-construction.gov.ua/laws_detail/3874234926928758701.</li>${rain.manual ? `<li>Параметри дощу введено вручну. ${esc(rain.source || "Джерело не вказано")}.</li>` : "<li>ДБН В.2.5-75:2013 «Каналізація. Зовнішні мережі та споруди» зі Зміною № 1: додаток А, таблиця А.1. Державний реєстр: e-construction.gov.ua/laws_detail/3871703014750291581.</li>"}<li>Рисунок 1 оцифровано 28.12.2026 (набір DBN64-FIG1), перевірено частково.</li></ul>`],
-    ["Перевірки та застереження", `<ul>${marked.map((n) => `<li><span class="state ${n.state}">${esc(n.name)}.</span> ${esc(n.text)}</li>`).join("")}${all.twins.map((t) => `<li><span class="state warn">Перевірте.</span> ${esc(t)}</li>`).join("")}${noPassport ? `<li><span class="state warn">Воронки.</span> Для ${noPassport} з ${list.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).</li>` : ""}<li>Стояки, відвідні трубопроводи й тиск при засміченні цей розрахунок не охоплює.</li><li>За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі.</li><li>Розрахунок не стосується гравітаційно-вакуумних систем за розділом 22.2.</li></ul>`],
-    ["Висновок", `<div class="outcome"><p><b>${totalText(all)}</b></p><p>${marked.length || all.twins.length ? "Зауваження й застереження наведено в розділі 6. " : ""}Результат потребує інженерної перевірки: остаточне рішення приймають з урахуванням умов об’єкта, паспортів обладнання та чинних норм.</p></div>`],
+    ["Джерела", `<ul><li>ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1, актуалізований текст: пп. 22.1.5, 22.1.10–22.1.12, формули (21)–(23), таблиця 18, рисунок 1. Державний реєстр: e-construction.gov.ua/laws_detail/3874234926928758701.</li>${rain.manual ? `<li>Параметри дощу введено вручну. ${esc(rain.source || "Джерело не вказано")}.</li>` : "<li>ДБН В.2.5-75:2013 «Каналізація. Зовнішні мережі та споруди» зі Зміною № 1: додаток А, таблиця А.1. Державний реєстр: e-construction.gov.ua/laws_detail/3871703014750291581.</li>"}<li>Рисунок 1 оцифровано 28.12.2026 (набір DBN64-FIG1), перевірено частково: чотири точки зчитано незалежно, розбіжність у K до 0,005.</li></ul>`],
+    ["Перевірки та застереження", `<ul>${marked.map((n) => `<li><span class="state ${n.state}">${esc(n.name)}.</span> ${esc(n.text)}</li>`).join("")}${all.twins.map((t) => `<li><span class="state warn">Перевірте.</span> ${esc(t)}</li>`).join("")}${noPassport ? `<li><span class="state warn">Воронки.</span> Для ${noPassport} з ${list.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).</li>` : ""}<li>Стояки, відвідні трубопроводи й тиск при засміченні цей розрахунок не охоплює.</li><li>За п. 22.1.5 в одному розжолобку плоскої покрівлі має бути не менше двох воронок, винятки названо в самому пункті.</li><li>За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі.</li><li>Розрахунок не стосується гравітаційно-вакуумних систем за розділом 22.2.</li></ul>`],
+    ["Висновок", `<div class="outcome"><p><b>${totalText(all)}</b></p><p>${marked.length || all.twins.length ? "Зауваження й застереження наведено в розділі 6. " : ""}Це розрахункова витрата, а не перевірка всієї системи внутрішнього водостоку. Результат потребує інженерної перевірки: остаточне рішення приймають з урахуванням умов об’єкта, паспортів обладнання та чинних норм.</p></div>`],
   ];
   return `<section class="page">${reportHead("Дощовий стік з покрівлі. Пояснювальна записка")}${sections.map(([title, body], i) => `<h2>${i + 1}. ${title}</h2>${body}`).join("")}</section>`;
 }
