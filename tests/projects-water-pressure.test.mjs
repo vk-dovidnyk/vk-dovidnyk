@@ -892,3 +892,45 @@ test("екран 390 і 1366 пікселів: панель, вікно й по�
     await page.click("#saveCancel");
   }
 });
+
+// Найбільша дозволена відомість. Час залежить від комп'ютера, тому він лише друкується; межі перевіряються на розмірах.
+test("відомість на 2000 ділянок: збереження, відкриття, редакція й файл", { timeout: 240000 }, async (t) => {
+  const { page: first, id: small } = await twoSections();
+  const made = await store(first, `async (s, id) => {
+    const { project, revision } = await s.getCalculation(id), base = await s.getSnapshot(revision.id), count = VKProjects.LIMITS.items;
+    const items = Array.from({ length: count }, (_, i) => ({ ...structuredClone(base.items[i % 2]), itemId: VKProjects.newId(), title: "Ділянка " + (i + 1), calcVersion: "0.5.9" }));
+    const snapshot = { ...base, items, table: { ...base.table, rows: items.map((x, i) => [x.title, ...base.table.rows[i % 2].slice(1)]) }, summary: { ...base.summary, itemCount: count, warningCount: base.summary.warningCount * count / 2 } };
+    let at = performance.now();
+    const { calculation } = await s.createCalculation({ projectId: project.id, title: "Велика відомість", snapshot }), saved = performance.now() - at;
+    return { id: calculation.id, projectId: project.id, saved, bytes: new Blob([JSON.stringify(snapshot)]).size };
+  }`, small);
+  const page = await context.newPage();
+  page.setDefaultTimeout(60000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  let at = Date.now();
+  await page.goto(`${PAGE}#calculation=${made.id}`);
+  await page.waitForFunction(() => document.querySelectorAll("#historyBody tr").length === 2000);
+  const opened = Date.now() - at;
+  await page.waitForFunction(() => document.getElementById("projectCompare").textContent.includes("Розбіжностей у числах і висновках не знайдено."));
+  const compared = Date.now() - at;
+  await page.locator("#historyBody button", { hasText: "Змінити" }).first().click();
+  await fill(page, { flow: 12 });
+  await page.click("#addRecord");
+  await barButton(page, "Зберегти зміни").click();
+  at = Date.now();
+  await page.click("#saveSubmit");
+  await shown(page, "редакція 2");
+  const revised = Date.now() - at;
+  const file = await store(page, `async (s, id) => {
+    let at = performance.now();
+    const { files: [file] } = await s.exportProject(id), exported = performance.now() - at;
+    at = performance.now();
+    const { projects: [copy] } = await s.importFile(file.blob, { repeat: true }), imported = performance.now() - at;
+    const { calculations } = await s.getProject(copy.id), big = calculations.find((x) => x.title === "Велика відомість");
+    return { size: file.blob.size, exported, imported, items: big.summary.itemCount, revisions: big.revisionCount, limit: VKProjects.LIMITS.fileBytes };
+  }`, made.projectId);
+  assert.deepEqual([file.items, file.revisions], [2000, 2]);
+  assert.ok(file.size < file.limit, "дві редакції вміщуються в один файл");
+  const mb = (x) => (x / 1048576).toFixed(1) + " МБ", s = (x) => (x / 1000).toFixed(2) + " с";
+  t.diagnostic(`2000 ділянок: знімок ${mb(made.bytes)}; збереження ${s(made.saved)}; відкриття ${s(opened)}, з порівнянням ${s(compared)}; нова редакція ${s(revised)}; файл із двома редакціями ${mb(file.size)}, формування ${s(file.exported)}, відкриття ${s(file.imported)}`);
+});
