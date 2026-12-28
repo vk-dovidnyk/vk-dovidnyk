@@ -41,28 +41,35 @@ async function open() {
     await page.fill("#qty", String(quantity));
     await page.fill("#duration", String(hours));
     await page.click("#add");
-    return { notes: await page.textContent("#tableNotes"), method: await page.textContent("#peakRows td:nth-child(2)"), hour: await page.textContent("#peakTotalM3h"), second: await page.textContent("#peakTotalLs") };
+    return { notes: await page.evaluate(() => document.getElementById("edgeNote").textContent + " " + document.getElementById("tableNotes").textContent), method: await page.textContent("#peakRows td:nth-child(2)"), hour: await page.textContent("#peakTotalM3h"), second: await page.textContent("#peakTotalLs") };
   };
   return { page, errors, add };
 }
 
 test("таблиця А.5: менше 4 і понад 80 л/год видно, рівно 4 і 80 без застереження", async () => {
   const { page, errors, add } = await open();
+  const marked = () => page.locator(".flows .edge").evaluateAll((all) => all.map((x) => x.id));
   let r = await add(26, 100, 5); // 20 л / 5 год = 4 рівно; гаряча 8 / 5 = 1,6
   assert.match(r.notes, /менша за 4 л\/год/);
   assert.doesNotMatch(r.notes, /загальна 4 л\/год/);
   assert.match(r.notes, /гаряча 1,6 л\/год/);
   assert.match(r.method, /крайній стовпець/);
+  assert.match(await page.textContent("#edgeNote strong"), /нормою не підтверджено/);
+  assert.deepEqual(await marked(), ["peakHotLs", "peakColdLs", "peakHotM3h", "peakColdM3h", "minHotM3h", "minColdM3h"]); // загальна рівно 4
+  await page.selectOption("#sumMethod", "ordinary");
   r = await add(48, 10); // 360 / 3 = 120; гаряча 240 / 3 = 80 рівно
   assert.match(r.notes, /більша за 80 л\/год.*загальна 120 л\/год/);
+  assert.deepEqual(await marked(), ["peakTotalLs", "peakTotalM3h", "minTotalM3h"]);
   assert.doesNotMatch(r.notes, /гаряча/);
-  assert.match(await page.textContent("#quick"), /Є застереження/);
+  assert.match(await page.textContent("#quick"), /Поза межами А\.5/);
   r = await add(48, 10, 6); // 60, 40 і 20 л/год: усе в межах таблиці
   assert.doesNotMatch(r.notes, /менша за 4|більша за 80/);
   assert.equal(r.method, "А.5");
+  assert.deepEqual(await marked(), []);
+  assert.equal(await page.textContent("#edgeNote"), "");
   await page.selectOption("#sumMethod", "dbn");
   await add(48, 10);
-  assert.match(await page.textContent("#tableNotes"), /Уся група разом, загальна 120 л\/год/);
+  assert.match(await page.textContent("#edgeNote"), /Уся група разом, загальна 120 л\/год/);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -95,7 +102,7 @@ test("клітинки А.5, що потребують уточнення, по�
   const { page, add } = await open();
   let r = await add(20, 5000, 1); // 60 л/год, N = 5000
   assert.equal(r.hour, "393");
-  assert.match(r.notes, /узято 393, у ДБН надруковано 395/);
+  assert.match(r.notes, /у калькуляторі 393, у ДБН надруковано 395, розбіжність джерел не вирішено/);
   r = await add(22, 100, 1); // 40 л/год, N = 100
   assert.equal(r.second, "3,34");
   assert.match(r.notes, /число 3,34 менше за сусіднє 3,37/);

@@ -314,23 +314,28 @@ function checkDiameter(ID,nominal,net,site){
 }
 // velocity: швидкість за найбільшого розрахункового наповнення та її межа, якщо вона визначена.
 function checkSlope(i,ID,nominal,material,net,site,velocity){
- const at=(a,b)=>a>=b-1e-12,slope=fmt(i,5),inletNote=net==="storm"&&!site&&!at(i,inletSlope)?" Для приєднання дощоприймача потрібно не менше 0,02.":"";
+ const at=(a,b)=>a>=b-1e-12,slope=fmt(i,5);
+ // Без розташування дощової мережі невідомо, чи це приєднання дощоприймача, тому «Виконано» не пишемо.
+ const inletUnknown=net==="storm"&&!site&&!at(i,inletSlope),inletNote=inletUnknown?" Вкажіть розташування мережі: для приєднання дощоприймача потрібно не менше 0,02.":"";
+ const pass=text=>inletUnknown?{warn:true,text:text+inletNote}:{ok:true,text};
  if(site==="inlet")return at(i,inletSlope)?{ok:true,text:`Ухил ${slope}; найменший для приєднання дощоприймача за п. 8.5.1 0,02.`}:{ok:false,text:`Ухил ${slope} менший за найменший для приєднання дощоприймача 0,02 (п. 8.5.1).`};
  const d=nominal??ID;
  if(d<150)return {warn:true,text:"Для труб менших за 150 мм п. 8.5.1 ухилу не наводить, перевірте його вручну."+inletNote};
+ if(nominal===null&&d>200&&d<250&&!at(i,minSlope[200][0]))return {warn:true,text:`Умовний діаметр не вказано. Якщо це труба 200 мм, рекомендований найменший ухил ${fmt(minSlope[200][0],3)} (п. 8.5.1), а у вас ${slope}. Перевірте вручну.`+inletNote};
  if(d>200){
+  if(site==="industrial")return {warn:true,text:"Найменший ухил виробничої каналізації залежить від найменшої швидкості за галузевими нормами, перевірте його вручну (п. 8.5.1, примітка 2 до таблиці 6)."};
   if(!velocity)return {warn:true,text:"Найменший ухил залежить від найменшої швидкості за таблицею 6 (п. 8.5.1), а її для цієї труби треба визначити вручну."+inletNote};
   const text=`Швидкість за найбільшого розрахункового наповнення з ухилом ${slope} ${fmt(velocity.v,3)} м/с; найменша ${fmt(velocity.min,2)} м/с (п. 8.5.1).`;
-  return {ok:velocity.v>=velocity.min,text:text+inletNote};
+  return velocity.v>=velocity.min?pass(text):{ok:false,text};
  }
  const rows=d===150||d===200?[d]:[150,200],plastic=["pvc","pe","pp"].includes(material),known=!["corrugated","other"].includes(material);
  const good=Math.max(...rows.map(x=>minSlope[x][0])),low=Math.min(...rows.map(x=>minSlope[x][plastic||!known?2:1]));
  const forPipe=rows.length===1?`для труби ${d} мм`:"для труб 150 і 200 мм (вашого діаметра в п. 8.5.1 немає)";
  const values=(k)=>rows.map(x=>fmt(minSlope[x][k],3)).join(" і ");
- if(at(i,good))return {ok:true,text:`Ухил ${slope}; рекомендований найменший ${forPipe} ${values(0)} (п. 8.5.1).${inletNote}`};
+ if(at(i,good))return pass(`Ухил ${slope}; рекомендований найменший ${forPipe} ${values(0)} (п. 8.5.1).`);
  const exception=known?values(plastic?2:1):`${values(1)}, для пластмасових ${values(2)}`;
  if(at(i,low))return {warn:true,text:`Ухил ${slope}: рекомендований найменший ${forPipe} ${values(0)}, виняток ${exception} (п. 8.5.1). Виняток допускається лише для окремих ділянок за місцевими умовами, його треба обґрунтувати.${inletNote}`};
- return {ok:false,text:`Ухил ${slope} менший навіть за виняток ${exception} ${forPipe} (п. 8.5.1).${inletNote}`};
+ return {ok:false,text:`Ухил ${slope} менший навіть за виняток ${exception} ${forPipe} (п. 8.5.1).`};
 }
 function metric(k,v,u,cls){return `<div class="metric${cls?" "+cls:""}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u||""}</div></div>`;}
 function status(msg,kind="warn"){return `<div class="status ${kind}">${msg}</div>`;}
@@ -478,7 +483,8 @@ function run(){
   if(lim!==null)checks.push({ok:fill<=lim+1e-8,text:`Наповнення ${fmt(fill*100,1)} %; граничне за таблицею 6 — ${fmt(lim*100,0)} %.`});
   else checks.push({warn:true,text:`Внутрішній діаметр ${fmt(Dmm,1)} мм не потрапляє в жоден рядок таблиці 6, а ДБН не уточнює, чи брати умовний. Межу наповнення перевірте вручну.`});
   const vmin=minVelocity(Dmm,lim||fill,material);
-  if(vmin!==null)checks.push({ok:r.v>=vmin,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; мінімальна ${fmt(vmin,2)} м/с.`});
+  if(vmin!==null&&$("site").value==="industrial")checks.push({warn:true,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; за таблицею 6 мінімальна ${fmt(vmin,2)} м/с. Для виробничих стоків межу беруть за галузевими нормами, перевірте вручну.`});
+  else if(vmin!==null)checks.push({ok:r.v>=vmin,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; мінімальна ${fmt(vmin,2)} м/с.`});
   else checks.push({warn:true,text:"Мінімальну швидкість автоматично не визначено для цієї комбінації діаметра/наповнення."});
   if(lim!==null&&vmin!==null)slopeVelocity={v:calcAt(D,D*lim,i,method,p).v,min:vmin};
  }else{

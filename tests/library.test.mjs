@@ -218,10 +218,13 @@ test("перевірка діаметра й ухилу: межі, винятк�
     [0.0045, 173, 200, "corrugated", "domestic", "", "вручну"],
     [0.008, 152, 160, "pvc", "domestic", "", "так"], [0.0075, 152, 160, "pvc", "domestic", "", "вручну"], [0.0039, 152, 160, "pvc", "domestic", "", "ні"],
     [0.02, 200, 200, "concrete", "storm", "inlet", "так"], [0.0199, 200, 200, "concrete", "storm", "inlet", "ні"],
+    [0.0199, 200, 200, "concrete", "storm", "", "вручну"], [0.02, 200, 200, "concrete", "storm", "", "так"], [0.0199, 200, 200, "concrete", "storm", "street", "так"], [0.0049, 200, 200, "concrete", "storm", "", "ні"],
+    [0.0069, 210, null, "other", "domestic", "", "вручну"], [0.05, 400, 400, "concrete", "domestic", "industrial", "вручну"],
     [0.05, 103, 110, "pvc", "domestic", "", "вручну"], [0.005, 296.6, 315, "pvc", "domestic", "", "вручну"],
   ]) assert.equal(kind(page.checkSlope(i, id, dn, material, net, site, null)), want, `i ${i}, DN ${dn}, ${material}, ${site || net}`);
   assert.equal(kind(page.checkSlope(0.003, 400, 400, "concrete", "domestic", "", { v: 0.8, min: 0.8 })), "так");
   assert.equal(kind(page.checkSlope(0.002, 400, 400, "concrete", "domestic", "", { v: 0.79, min: 0.8 })), "ні");
+  assert.equal(kind(page.checkSlope(0.003, 400, 400, "concrete", "storm", "", { v: 0.8, min: 0.8 })), "вручну");
 });
 
 test("таблиці 1 і А.1–А.4 у калькуляторі водоспоживання збігаються з бібліотекою", () => {
