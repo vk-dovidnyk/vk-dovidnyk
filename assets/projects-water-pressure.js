@@ -215,6 +215,7 @@ const VKWaterPressure = (() => {
   const count = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "ділянка" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "ділянки" : "ділянок"}`;
   const quoted = (text) => `«${text}»`;
   const addressOf = (kind, id) => `#${kind}=${id}`;
+  const projectLink = (project, text) => el("a", { href: `../projects.html#project=${project.id}` }, text);
 
   function connect(host) {
     if (host.COMPARE_MODE) { answerComparisons(host); return null; }
@@ -328,7 +329,7 @@ const VKWaterPressure = (() => {
       if (!project) return bar.replaceChildren(line("", state.notice || "Відкриваю розрахунок…"), ...(state.notice ? [el("div", { className: "actions" }, leave())] : []));
       const place = [labels.object && `об’єкт ${labels.object}`, labels.system && `система ${labels.system}`].filter(Boolean).join(", ");
       const head = el("div", { className: "project-name" },
-        el("p", { className: "small" }, `Проєкт ${quoted(project.name)}`),
+        el("p", { className: "small" }, "Проєкт ", projectLink(project, quoted(project.name))),
         el("h2", {}, labels.title || "Розрахунок без назви"),
         line("small", revision ? `Редакція ${revision.number} від ${when(revision.createdAt)}` : "Чернетка", place && ` · ${place}`));
       const unsavedNow = unsaved();
@@ -607,7 +608,7 @@ const VKWaterPressure = (() => {
     function keepUnfinished() { clearTimeout(draftTimer); draftTimer = setTimeout(writeDraft, 0); }
     // Звичайна відомість лишається на місці; розрахунок у проєкті відкривається окремою дією.
     function showSaved(project, calculation, revision, replaced) {
-      $("projectSaved").replaceChildren(line("", `Збережено, редакція ${revision.number}: ${count(revision.summary.itemCount)}. Проєкт ${quoted(project.name)}, розрахунок ${quoted(calculation.title)}.${replacedNote(replaced)}`),
+      $("projectSaved").replaceChildren(line("", `Збережено, редакція ${revision.number}: ${count(revision.summary.itemCount)}. Проєкт `, projectLink(project, quoted(project.name)), `, розрахунок ${quoted(calculation.title)}.${replacedNote(replaced)}`),
         button("Відкрити розрахунок у проєкті", () => {
           if (host.formChanged() && !confirm("Ділянку у формі не додано до відомості, і вона зникне. Відкрити розрахунок?")) return;
           location.hash = addressOf("calculation", calculation.id);
