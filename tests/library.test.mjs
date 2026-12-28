@@ -264,3 +264,12 @@ test("карта, довідник і вигин ПЕ труб збігають�
   for (const x of lib("normative/dstu-n-b-v2-5-40-table-a2.csv"))
     assert.deepEqual([presets[x.material].E0, presets[x.material].sigma, presets[x.material].range], [num(x.E0_mpa), num(x.yield_strength_min_mpa), `${x.yield_strength_min_mpa}–${x.yield_strength_max_mpa}`]);
 });
+
+test("графік K і таблиці 17, 18 дощового стоку з покрівлі збігаються з бібліотекою", () => {
+  const roof = JSON.parse(vm.runInNewContext(`${read("assets/roof-runoff-core.js")}\nJSON.stringify(RoofRunoff)`));
+  const rows = lib("normative/dbn-v2-5-64-figure-1-k.csv"), part = (name) => rows.filter((x) => x.part === name).map((x) => [num(x.K), num(x.n), num(x.B)]);
+  assert.deepEqual(roof.CURVES.flatMap((c) => c.points.map((p) => [c.k, ...p])), part("curve"));
+  assert.deepEqual(roof.VERTICALS.map((v) => [v.k, v.n, 0]), part("vertical"));
+  assert.deepEqual(roof.RISERS, lib("normative/dbn-v2-5-64-table-17.csv").map((x) => Object.values(x).map(Number)));
+  assert.deepEqual(roof.RISK.map((x) => [x.category, x.id, x.text, x.kr]), lib("normative/dbn-v2-5-64-table-18.csv").map((x) => [x.system_category, x.condition_id, x.condition, num(x.kr)]));
+});

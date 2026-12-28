@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<title>Дощовий стік з покрівлі — ВК / ЗВК Довідник</title>
+<meta name="description" content="Розрахункова витрата дощових вод з покрівлі за ДБН В.2.5-64:2012: параметри дощу населеного пункту, водозбірні зони, графік K = f(B, n), звіт у PDF.">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/calc.css">
+<style>
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:600 16px var(--sans);cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--accent);color:var(--ink)}
+.tab{display:flex;flex-direction:column;gap:16px}
+.block-title{margin:0;font-size:15px;font-weight:600}
+.block{display:flex;flex-direction:column;gap:10px}.block+.block{padding-top:14px;border-top:1px solid var(--line)}
+.combo{position:relative}
+.combo ul{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:20;max-height:300px;margin:0;padding:4px;overflow:auto;list-style:none;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 8px 24px rgb(22 38 47/.18)}
+.combo li{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1.35}.combo li small{display:block;font-size:13px;color:var(--muted)}
+.combo li[aria-selected=true]{background:var(--tint)}.combo li.none{color:var(--muted);cursor:default}
+.rain-now{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;font-size:14px}.rain-now b{font-weight:600}.rain-now .warn{color:var(--warn)}
+.zone-tabs{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;margin:-3px;padding:3px;overflow-y:auto}
+.zone-tabs button{min-height:var(--field-h);max-width:min(230px,100%);padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:500 14px/1.25 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.zone-tabs button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);font-weight:600}
+.kgraph{display:block;width:100%;height:auto}
+.kgraph path{fill:none}
+.kgraph .grid{stroke:#e3e9ed;stroke-width:1}.kgraph .break{stroke:#9fb0ba;stroke-width:1.2;stroke-dasharray:7 4}.kgraph .frame{stroke:#8a9aa4;stroke-width:1.2}
+.kgraph .line{stroke:#7f929d;stroke-width:1.4}.kgraph .line.near{stroke:#0c6a83;stroke-width:2.6}
+.kgraph text{font:400 12px var(--sans);fill:#53646e}.kgraph .axis{font:italic 600 15px var(--sans);fill:#16262f}.kgraph .k.near{font-weight:700;fill:#0c6a83}
+.kgraph .guide{stroke:#b93a0b;stroke-width:1.3;stroke-dasharray:4 4}.kgraph .point{fill:#b93a0b;stroke:#fff;stroke-width:2}
+.kgraph .name{font:600 15px var(--sans);fill:#16262f;paint-order:stroke;stroke:#fff;stroke-width:4px}
+.kgraph .cross path{stroke:#0c6a83;stroke-width:1.2}.kgraph .cross circle{fill:#fff;stroke:#0c6a83;stroke-width:2.5}
+#miniGraph svg{max-width:440px;margin:auto}#miniGraph:empty{display:none}
+.explore .field{grid-column:auto}.explore{display:grid;grid-template-columns:repeat(2,minmax(0,130px)) minmax(0,1fr);gap:10px 14px;align-items:end;max-width:760px}
+.explore output{min-height:var(--field-h);display:flex;align-items:center;font-size:15px}
+#fullGraph{max-width:760px;overflow-x:auto}#fullGraph svg{cursor:crosshair;touch-action:pan-x pan-y}
+.graph-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px}.graph-tools label{display:flex;align-items:center;gap:8px;min-height:32px}.graph-tools input{width:18px;height:18px}
+.zones-table td:nth-child(n+2):nth-child(-n+11){white-space:nowrap}.zones-table .open{background:var(--tint)}.zones-table tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:600}
+.zones-table th{white-space:nowrap}.zones-table .mini{margin:0 4px 4px 0}.zones-table td:first-child{min-width:120px;overflow-wrap:anywhere}
+.total-note{margin:0;font-size:14px;color:var(--muted)}
+.links-line{margin:0;font-size:15px}
+.docs .wide-table{overflow-x:auto}
+@media(max-width:560px){.tabs button{flex:1;padding:0 8px}.explore{grid-template-columns:1fr 1fr}.explore output{grid-column:1/-1}}
+#printReportRoot{display:none}
+@page{size:A4 portrait;margin:14mm 16mm 16mm;@bottom-left{content:"ВК / ЗВК Довідник · vk-dovidnyk.github.io/vk-dovidnyk";font:7pt Arial,sans-serif;color:#687987}@bottom-right{content:"Сторінка " counter(page) " з " counter(pages);font:7pt Arial,sans-serif;color:#687987}}
+@page wide{size:A4 landscape;margin:12mm 12mm 14mm}
+@page note{size:A4 portrait;margin:14mm 16mm 16mm}
+@media print{
+ html,body{background:#fff!important}
+ body>*:not(#printReportRoot){display:none!important}
+ #printReportRoot{display:block;font:8.5pt/1.35 Arial,sans-serif;color:#1d2d3b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #printReportRoot .page{page:note;break-after:page}#printReportRoot .page.landscape{page:wide}#printReportRoot .page:last-child{break-after:auto}
+ #printReportRoot .brand-line{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid #1b8b88}
+ #printReportRoot .brand-line img{width:26px;height:26px}#printReportRoot .brand-line strong{font-size:12pt;color:#12334b}
+ #printReportRoot .sub{font-size:6.8pt;line-height:1.3;color:#5c6f7d}#printReportRoot .meta{margin-left:auto;text-align:right;white-space:nowrap}
+ #printReportRoot h1{margin:6px 0 8px;font:700 14pt/1.25 Arial,sans-serif;letter-spacing:normal;color:#12334b}
+ #printReportRoot h2{margin:12px 0 4px;padding-bottom:1px;border-bottom:1px solid #d7e0e5;font:700 10.5pt/1.3 Arial,sans-serif;color:#12334b;break-after:avoid}
+ #printReportRoot h3{margin:8px 0 3px;font:700 9.5pt/1.3 Arial,sans-serif;color:#12334b;break-after:avoid;overflow-wrap:anywhere}
+ #printReportRoot p{margin:3px 0;overflow-wrap:anywhere;orphans:2;widows:2}#printReportRoot ul{margin:3px 0;padding-left:16px}#printReportRoot li{margin:1px 0;overflow-wrap:anywhere}
+ #printReportRoot table{width:100%;border-collapse:collapse;font-size:7.6pt;line-height:1.25}#printReportRoot thead{display:table-header-group}#printReportRoot tfoot{display:table-row-group}#printReportRoot tr{break-inside:avoid}
+ #printReportRoot :is(th,td){padding:3px 4px;border:1px solid #9eabb3;text-align:left;vertical-align:top;overflow-wrap:anywhere}#printReportRoot th{background:#eaf1f4;color:#3f5565;font-weight:700;overflow-wrap:normal}
+ #printReportRoot tfoot td{font-weight:700}#printReportRoot .num{white-space:nowrap}
+ #printReportRoot .zone{break-inside:avoid;margin-top:8px;padding:6px 9px;border:1px solid #c3ced5}
+ #printReportRoot .zone h3{margin-top:0}
+ #printReportRoot .zone-body{display:grid;grid-template-columns:minmax(0,1fr) 62mm;gap:0 10px}
+ #printReportRoot .zone table{margin-bottom:4px}
+ #printReportRoot .fx{font-family:"STIX Two Math",Cambria,"Times New Roman",serif;font-size:9pt}
+ #printReportRoot :is(sub,sup){font-size:.72em;line-height:0}
+ #printReportRoot .book{max-width:none;font-size:9pt;line-height:1.35}#printReportRoot .book .eq{margin:3px 0;grid-template-columns:2.6em minmax(0,1fr) 2.6em}#printReportRoot .book .eq math{font-size:11pt}
+ #printReportRoot .eqs{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+ #printReportRoot .symbols{columns:2;column-gap:24px;font-size:8pt}#printReportRoot .symbols>div{break-inside:avoid}
+ #printReportRoot .state{font-weight:700}#printReportRoot .state.ok{color:#18794e}#printReportRoot .state.warn{color:#855800}#printReportRoot .state.bad{color:#b42318}
+ #printReportRoot .outcome{padding:5px 8px;border:1px solid #9eabb3;border-left:3px solid #1b8b88;break-inside:avoid}
+ #printReportRoot .kgraph .name{font-size:19px}#printReportRoot .kgraph text:not(.name):not(.axis){font-size:14px}
+}
+.checks .ok::before{content:"У межах паспорта."}
+</style>
+<script>document.documentElement.classList.add("js")</script></head><body>
+<a class="skip" href="#main">До розрахунку</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="../index.html"><img src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<div><a href="../projects.html">Проєкти</a><a href="../library.html">Моя бібліотека</a></div>
+<div><p>Калькулятори</p><a href="../calculators/water-pressure.html">Напірний водопровід</a><a href="../calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="../calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="../calculators/roof-runoff.html" aria-current="page">Дощовий стік з покрівлі</a><a href="../calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="../calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="../reference/pipe-tables.html">Гідравлічні таблиці</a><a href="../map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="../reference/normative.html">Нормативна база</a><a href="../methodology.html">Методика карти</a><a href="../about.html">Про довідник</a></div>
+</nav></div></div>
+
+<div class="content">
+<main id="main">
+<nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Дощовий стік з покрівлі</nav>
+<div class="page-head"><h1>Дощовий стік з покрівлі</h1><details class="mark-more"><summary class="mark formulas">Формули звірено з ДБН, графік K перевірено частково</summary><div>
+<p><strong>Звірено 28.12.2026</strong> з чинним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (21)–(23), таблиці 17 і 18, пп. 22.1.5, 22.1.11, 22.1.12. Параметри дощу звірено з таблицею А.1 ДБН В.2.5-75:2013.</p>
+<p><strong>Перевірено частково:</strong> графік K оцифровано з рисунка 1. Чотири точки незалежно зчитав ChatGPT, розбіжність у K до 0,005. Ще 16 точок Claude прочитав повторно, розбіжність до 0,01. Усіх 438 координат графіка це не підтверджує.</p>
+<p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<div class="tabs" role="tablist" aria-label="Розділи калькулятора"><button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="paneCalc">Розрахунок</button><button id="tabNorm" type="button" role="tab" aria-selected="false" aria-controls="paneNorm" tabindex="-1">Нормативні дані</button></div>
+
+<div class="tab" id="paneCalc" role="tabpanel" aria-labelledby="tabCalc">
+<div class="work">
+<section class="panel input-panel">
+<div class="panel-head"><h2>Вихідні дані</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="reset" type="button">Скинути</button></div></div>
+<div class="block" role="group" aria-labelledby="rainTitle">
+<div class="panel-head"><p class="block-title" id="rainTitle">Параметри дощу</p><button class="link" id="rainMode" type="button">Ввести вручну</button></div>
+<div id="rainTable">
+<div class="field combo"><label for="city">Населений пункт за таблицею А.1 ДБН В.2.5-75</label><input id="city" type="text" role="combobox" aria-expanded="false" aria-controls="cityList" aria-autocomplete="list" autocomplete="off" placeholder="Почніть вводити назву"><ul id="cityList" role="listbox" aria-label="Населені пункти" hidden></ul></div>
+<p class="field-error" id="cityError" role="status" hidden></p>
+</div>
+<div class="fields" id="rainManual" hidden>
+<div class="field full"><label for="manualName">Населений пункт</label><input id="manualName" type="text" maxlength="120"></div>
+<div class="field wide"><label for="manualQ20">q₂₀ за P = 1 рік, л/(с·га)</label><input id="manualQ20" type="text" inputmode="decimal"></div>
+<div class="field wide"><label for="manualN">n₃ за P = 1 рік</label><input id="manualN" type="text" inputmode="decimal"></div>
+<div class="field full"><label for="manualSource">Звідки взято значення</label><input id="manualSource" type="text" maxlength="240" placeholder="Документ, таблиця, лист гідрометеоцентру"></div>
+</div>
+<p class="rain-now" id="rainNow" hidden></p>
+<details class="more" id="rainDetails" hidden><summary>Усі параметри й вибір n</summary><div class="rest" id="rainAll"></div><p class="sheet-note">За п. 22.1.10 ДБН В.2.5-64 q₂₀ беруть для періоду перевищення P = 1 рік. У таблиці А.1 для 1,4 &gt; P ≥ 0,7 діє n₃, тому калькулятор завжди бере n₃.</p></details>
+</div>
+<div class="block" role="group" aria-labelledby="zoneTitle">
+<div class="panel-head"><p class="block-title" id="zoneTitle">Водозбірна зона <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо зон" data-tip="Частина покрівлі з одним напрямком стоку, одним ухилом і однією довжиною стоку. Якщо вони різні, поділіть покрівлю на зони. Площі зон не мають перекриватися.">i</span></p><button class="link" id="addZone" type="button">+ Додати зону</button></div>
+<div class="zone-tabs" id="zoneTabs" role="group" aria-label="Зони покрівлі"></div>
+<div class="fields">
+<div class="field full"><label for="zoneName">Назва зони</label><input id="zoneName" type="text" maxlength="80"></div>
+<div class="field wide"><label for="roofArea">Площа покрівлі F<sub>к</sub>, м²</label><input id="roofArea" type="text" inputmode="decimal"></div>
+<div class="field wide"><span class="lbl" id="wallsLabel">Стіни над покрівлею <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо стін" data-tip="Вертикальні стіни, які прилягають до покрівлі й піднімаються над нею: вищий сусідній об’єм, надбудова, парапет. За п. 22.1.12 до площі додають 30 % їхньої сумарної площі.">i</span></span><div class="seg" role="group" aria-labelledby="wallsLabel"><button id="wallsNo" type="button" aria-pressed="false">Немає</button><button id="wallsYes" type="button" aria-pressed="false">Є</button></div></div>
+<div class="field full" id="wallField" hidden><label for="wallArea">Сумарна площа прилеглих стін F<sub>ст</sub>, м²</label><input id="wallArea" type="text" inputmode="decimal"></div>
+<div class="field wide"><label for="length">Довжина стоку L, м <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо довжини стоку" data-tip="Шлях води по поверхні від гребеня (вододілу) до розжолобка або жолоба, по меншій стороні.">i</span></label><input id="length" type="text" inputmode="decimal"></div>
+<div class="field wide"><label for="slope">Середній ухил I, % <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо ухилу" data-tip="Саме у відсотках: 2 % означає 2 см на 1 м. Уводьте 2, а не 0,02.">i</span></label><input id="slope" type="text" inputmode="decimal"></div>
+<div class="field full"><label for="risk">Умови покрівлі й коефіцієнт ризику k<sub>R</sub>, таблиця 18</label><select id="risk"></select></div>
+</div>
+<details class="more" id="inletDetails"><summary>Додаткова перевірка воронок <span class="now" id="inletNow"></span></summary><div class="fields">
+<div class="field wide"><label for="inletCount">Кількість воронок у зоні</label><input id="inletCount" type="text" inputmode="numeric"></div>
+<div class="field wide"><label for="inletCapacity">Продуктивність однієї за паспортом, л/с</label><input id="inletCapacity" type="text" inputmode="decimal"></div>
+<div class="field full"><label for="inletNote">Тип воронки й документ</label><input id="inletNote" type="text" maxlength="240" placeholder="Модель, номер паспорта або каталог"></div>
+<div class="field full hint">Витрату зони ділимо між воронками порівну. Якщо вони навантажені по-різному, створіть для них окремі зони.</div>
+</div></details>
+</div>
+<details class="more"><summary>Для звіту <span class="now" id="objectNow"></span></summary><div class="fields"><div class="field full"><label for="objectName">Назва об’єкта</label><input id="objectName" type="text" maxlength="160" placeholder="Необов’язково"></div></div></details>
+</section>
+<section class="panel result-panel" id="result">
+<h2>Результат</h2>
+<div id="metrics"></div>
+<div id="resultIntro" class="status" role="status"></div>
+<div id="miniGraph"></div>
+<p class="links-line"><button class="link" id="toNorm" type="button">Графік у повному розмірі, таблиці й методика</button></p>
+</section>
+<section class="panel checks-panel"><h2>Перевірки й застереження</h2>
+<div class="checks" id="checks"></div>
+<p class="sheet-note">Результат тут — розрахункова витрата, а не перевірка всього внутрішнього водостоку. Калькулятор не рахує стояки й відвідні трубопроводи та не підтверджує, що воронок достатньо. За п. 22.1.11 у разі потреби передбачають аварійні водоскиди: отвори в парапеті або окремі воронки з аварійним стояком.</p>
+</section>
+</div>
+<section class="panel steps-panel" id="stepsPanel" hidden><h2 id="stepsTitle">Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
+<section class="panel history-panel">
+<div class="history-head"><div><h2>Усі зони покрівлі</h2><p id="stored">Дані зберігаються в цьому браузері.</p></div><div class="actions"><button class="btn" id="printTable" type="button">Лише таблиця</button><button class="btn" id="printNote" type="button">Пояснювальна записка</button><button class="btn primary" id="printFull" type="button">Повний звіт у PDF</button></div></div>
+<p class="history-state" id="state" role="status" hidden></p>
+<div class="table-wrap"><table class="history-table zones-table"><thead><tr><th>Зона</th><th>F<sub>к</sub>,<br>м²</th><th>F<sub>ст</sub>,<br>м²</th><th>F,<br>м²</th><th>L,<br>м</th><th>I,<br>%</th><th>k<sub>R</sub></th><th>B</th><th>K</th><th>r,<br>л/(с·м²)</th><th>Q,<br>л/с</th><th>Зауваження</th><th>Дія</th></tr></thead><tbody id="zonesBody"></tbody><tfoot id="zonesFoot"></tfoot></table></div>
+</section>
+</div>
+
+<div class="tab" id="paneNorm" role="tabpanel" aria-labelledby="tabNorm" hidden>
+<section class="panel" id="graphPanel"><div class="block">
+<h2>Графік K = f(B, n)</h2>
+<p class="sheet-note">Рисунок 1 ДБН В.2.5-64:2012 зі Зміною № 1. Шкала B, як і на рисунку, має три масштаби: до 200, від 200 до 1000 і від 1000 до 4500.</p>
+<div class="explore"><div class="field"><label for="exploreN">n</label><input id="exploreN" type="text" inputmode="decimal"></div><div class="field"><label for="exploreB">B</label><input id="exploreB" type="text" inputmode="decimal"></div><output id="exploreK" for="exploreN exploreB"></output></div>
+<div class="graph-tools"><label><input id="labels" type="checkbox" checked>Підписи K</label><button class="link" id="toPoint" type="button">Точка поточної зони</button></div>
+<div id="fullGraph" tabindex="0" role="group" aria-label="Графік. Ведіть по ньому курсором або торкніться, щоб дізнатися K. Стрілки пересувають точку."></div>
+<p class="sheet-note">Ведіть по графіку курсором або торкніться його: калькулятор покаже K для цієї точки. На розрахунок це не впливає, у ньому завжди n₃ вибраного населеного пункту.</p>
+</div></section>
+<section class="panel docs"><h2>Методика</h2>
+<details open><summary>Формули</summary><div class="book" id="book"></div></details>
+<details><summary>Як калькулятор читає графік</summary>
+<ul>
+<li>Для заданого n калькулятор знаходить B на кожній ізолінії, а K між двома сусідніми ізолініями бере пропорційно до B.</li>
+<li>Унизу ізолінії 2,7–3,3 вертикальні. Там K залежить тільки від n, тому довжина стоку й ухил на витрату не впливають. На рисунку це область B приблизно до 23–31.</li>
+<li>Над ізолінією K = 1,0 на рисунку підписано «K = 1,0». Це значення взято до верхньої межі B = 4500.</li>
+<li>Поза межами рисунка K не визначається. Для n₃ = 0,65 (чотири пункти Гірського Криму) графіка немає зовсім, а для n₃ = 0,66 (Південний берег Криму) його бракує за B менше 25,7.</li>
+<li>K зчитується з двома знаками після коми, і саме це число йде у формулу (22). Похибка зчитування близько ±0,02, тобто менше 1 % витрати для більшості покрівель.</li>
+</ul></details>
+<details><summary>Таблиця 18: коефіцієнт ризику</summary><div class="wide-table"><table class="data-table"><thead><tr><th>Категорія</th><th>Умови</th><th>k<sub>R</sub></th></tr></thead><tbody id="table18"></tbody></table></div>
+<p>Категорія стосується водостічної системи. Це не клас наслідків будівлі СС1, СС2 чи СС3.</p></details>
+<details><summary>Таблиця 17: найбільша витрата на стояк</summary><div class="wide-table"><table class="data-table"><thead><tr><th>Діаметр стояка, мм</th><th>Витрата, л/с</th></tr></thead><tbody id="table17"></tbody></table></div>
+<p>Це довідка: стояки калькулятор не перевіряє. За п. 22.1.11 витрата на один стояк не має перевищувати цих значень, а витрата на воронку береться за її паспортом.</p></details>
+<details><summary>Обмеження</summary><ul>
+<li>Розрахунок стосується звичайних внутрішніх водостоків за розділом 22.1. Гравітаційно-вакуумні (сифонні) системи за розділом 22.2 рахують інакше.</li>
+<li>Стояки, відвідні трубопроводи, тиск при засміченні й зовнішня дощова мережа не розраховуються.</li>
+<li>Кожна зона має одну довжину стоку й один ухил. Витрати зон додаються, тому площі не мають перекриватися.</li>
+<li>Значення для населеного пункту, якого немає в таблиці А.1, калькулятор не підбирає за сусідами. Їх можна ввести вручну з джерелом.</li>
+</ul></details>
+<details><summary>Джерела</summary><ul>
+<li><a href="https://e-construction.gov.ua/laws_detail/3874234926928758701" target="_blank" rel="noopener">ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1</a>: пп. 22.1.5, 22.1.6, 22.1.10–22.1.12, формули (21)–(23), таблиці 17 і 18, рисунок 1.</li>
+<li><a href="https://e-construction.gov.ua/laws_detail/3871703014750291581" target="_blank" rel="noopener">ДБН В.2.5-75:2013 «Каналізація. Зовнішні мережі та споруди» зі Зміною № 1</a>: додаток А, таблиця А.1.</li>
+<li>Графік оцифровано 28.12.2026 з рисунка в тексті державного реєстру. <a href="../data/library/normative/dbn-v2-5-64-figure-1-k.csv" download>Завантажити точки ізоліній, CSV</a>.</li>
+</ul></details>
+</section>
+</div>
+</main>
+<a class="quick no-print" id="quick" href="#result" hidden></a>
+<footer>Допоміжний розрахунковий інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта. Версія <span id="calcVersion">0.1.0</span>.</footer>
+</div></div>
+<div id="printReportRoot" aria-hidden="true"></div>
+<script src="../assets/site.js"></script>
+<script src="../assets/calc.js"></script>
+<script src="../assets/roof-runoff-core.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id), R = RoofRunoff, { M, esc } = Calc, { fmt, sig, k2 } = R;
+const CALC_VERSION = $("calcVersion").textContent, KEY = "vk-roof-runoff-v1", RAIN_FILE = "../data/library/normative/dbn-v2-5-75-tables-a1-a9-rainfall.csv";
+// Набір даних і дата його останньої звірки, як у каталозі бібліотеки.
+const RAIN_SET = { id: "DBN75-RAIN", verified: "2026-12-28" };
+const setQuick = Calc.quick($("quick"), $("result"));
+
+/* ---------- Дані ---------- */
+
+const TEXT_FIELDS = ["name", "roofArea", "wallArea", "length", "slope", "risk", "inletCount", "inletCapacity", "inletNote"];
+const RAIN_FIELDS = ["gamma", "q20", "mr", "n1", "n2", "n3", "n4"];
+let nextId = 1, cities = null;
+const newZone = (name) => ({ id: nextId++, walls: "", ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, ""])), name });
+const freeName = () => { let i = 1; while (state.zones.some((z) => z.name === `Зона ${i}`)) i++; return `Зона ${i}`; };
+const emptyState = () => { const zone = newZone("Зона 1"); return { mode: "table", rain: null, manual: { name: "", q20: "", n: "", source: "" }, objectName: "", zones: [zone], active: zone.id }; };
+let state = emptyState();
+const active = () => state.zones.find((z) => z.id === state.active);
+
+// Кома чи крапка, пробіли між тисячами. Порожнє поле дає null, помилкове NaN.
+function parse(text) {
+  const s = String(text).replace(/[\s\u00a0\u202f]/g, "");
+  return s === "" ? null : /^\d+(?:[.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : NaN;
+}
+const NUMBERS = {
+  roofArea: { name: "площу покрівлі", error: "Площа має бути числом, більшим за нуль." },
+  wallArea: { name: "площу стін", error: "Площа стін має бути числом, більшим за нуль. Якщо стін немає, виберіть «Немає»." },
+  length: { name: "довжину стоку", error: "Довжина має бути числом, більшим за нуль." },
+  slope: { name: "ухил", error: "Ухил має бути числом, більшим за нуль: формула (23) ділить на нього." },
+  inletCount: { error: "Кількість воронок має бути цілим числом від 1.", whole: true },
+  inletCapacity: { error: "Продуктивність має бути числом, більшим за нуль." },
+  q20: { name: "q₂₀", error: "q₂₀ має бути числом, більшим за нуль." },
+  n: { name: "n₃", error: "n₃ має бути числом, більшим за нуль." },
+};
+function read(field, text) {
+  const value = parse(text), rule = NUMBERS[field];
+  return { value, error: value !== null && !(value > 0 && Number.isFinite(value) && (!rule.whole || Number.isInteger(value))) ? rule.error : "" };
+}
+
+// Параметри дощу, які йдуть у розрахунок усіх зон.
+function rainNow() {
+  if (state.mode === "table") return state.rain ? { ...state.rain, n: state.rain.n3, manual: false, missing: [], errors: {} } : { missing: ["населений пункт"], errors: {}, manual: false };
+  const q20 = read("q20", state.manual.q20), n = read("n", state.manual.n);
+  return { name: state.manual.name.trim(), source: state.manual.source.trim(), q20: q20.value, n: n.value, manual: true,
+    missing: [q20.value === null && "q₂₀", n.value === null && "n₃"].filter(Boolean), errors: { ...(q20.error && { q20: q20.error }), ...(n.error && { n: n.error }) } };
+}
+
+// Зона: чого бракує, що введено неправильно, а якщо все є, то результат і застереження.
+function evaluate(zone, rain) {
+  const missing = [], errors = {}, input = {};
+  for (const field of ["roofArea", "wallArea", "length", "slope", "inletCount", "inletCapacity"]) {
+    if (field === "wallArea" && zone.walls !== "yes") continue;
+    const { value, error } = read(field, zone[field]);
+    if (error) errors[field] = error;
+    else if (value === null && NUMBERS[field].name) missing.push(NUMBERS[field].name);
+    input[field] = value;
+  }
+  if (!zone.walls) missing.push("чи є стіни над покрівлею");
+  if (zone.walls === "no") input.wallArea = 0;
+  const risk = R.RISK.find((x) => x.id === zone.risk) ?? null;
+  if (!risk) missing.push("умови покрівлі");
+  const ready = !missing.length && !Object.keys(errors).length && !rain.missing.length && !Object.keys(rain.errors).length;
+  if (!ready) return { zone, risk, missing, errors, ready };
+  Object.assign(input, { kr: risk.kr, q20: rain.q20, n: rain.n, count: input.inletCount, capacity: input.inletCapacity });
+  const result = R.calculate(input);
+  result.inlets = R.checkInlets(result.Q, input.count, input.capacity);
+  return { zone, risk, missing, errors, ready, input, result, notes: R.notesOf({ input, result, risk, inlets: zone.inletNote.trim(), manual: rain.manual }) };
+}
+const nameOf = (zone) => zone.name.trim() || "Без назви";
+const wallsOf = (e) => e.input.wallArea;
+
+// Зони з однаковими даними або назвою: можливо, ту саму площу враховано двічі.
+function duplicates(list) {
+  const found = [];
+  list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
+    const same = a.ready && b.ready && ["roofArea", "wallArea", "length", "slope"].every((f) => a.input[f] === b.input[f]), named = nameOf(a.zone) === nameOf(b.zone);
+    if (same) found.push(`Зони «${nameOf(a.zone)}» і «${nameOf(b.zone)}» мають однакові площі, довжину й ухил. Перевірте, чи ту саму частину покрівлі не враховано двічі.`);
+    else if (named) found.push(`Дві зони мають однакову назву «${nameOf(a.zone)}».`);
+  }));
+  return found;
+}
+function calculateAll() {
+  const rain = rainNow(), list = state.zones.map((z) => evaluate(z, rain)), known = list.filter((e) => e.ready && e.result.Q !== null);
+  return { rain, list, known, total: known.length ? known.reduce((sum, e) => sum + e.result.Q, 0) : null, area: known.reduce((sum, e) => sum + e.result.F, 0), complete: known.length === list.length, twins: duplicates(list) };
+}
+
+/* ---------- Збереження в браузері ---------- */
+
+let lastSaved = null, storageProblem = "", printProblem = "";
+function restore(raw) {
+  const x = JSON.parse(raw), text = (v, max = 240) => (typeof v === "string" ? v.slice(0, max) : ""), number = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  if (!x || !Array.isArray(x.zones) || !x.zones.length) throw new Error("немає зон");
+  const zones = x.zones.map((z) => ({ ...newZone(""), ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, text(z?.[f])])), walls: ["yes", "no"].includes(z?.walls) ? z.walls : "" }));
+  let rain = null;
+  if (x.rain) {
+    rain = { name: text(x.rain.name), currentName: text(x.rain.currentName), region: text(x.rain.region), ...Object.fromEntries(RAIN_FIELDS.map((f) => [f, number(x.rain[f])])) };
+    if (!(rain.name && rain.q20 > 0 && ["n1", "n2", "n3", "n4"].every((f) => rain[f] > 0))) rain = null;
+  }
+  return { mode: x.mode === "manual" ? "manual" : "table", rain, manual: Object.fromEntries(["name", "q20", "n", "source"].map((f) => [f, text(x.manual?.[f])])), objectName: text(x.objectName), zones, active: (zones[x.activeIndex] ?? zones[0]).id };
+}
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { storageProblem = "Браузер не дозволяє цьому сайту зберігати дані. Розрахунок працює, але зникне після закриття сторінки."; return; }
+  lastSaved = raw;
+  if (raw === null) return;
+  try { state = restore(raw); } catch (e) {
+    try { localStorage.setItem(`${KEY}-damaged-${Date.now()}`, raw); storageProblem = "Збережений раніше розрахунок не вдалося прочитати. Його копія лишилася в пам’яті браузера, а тут починається новий."; } catch (e2) { storageProblem = "Збережений раніше розрахунок пошкоджено, а скопіювати його не вдалося. Нові зміни в браузері не зберігаються."; lastSaved = undefined; }
+  }
+}
+// Якщо інша вкладка змінила розрахунок, ця його не затирає.
+function save() {
+  if (lastSaved === undefined) return;
+  const { active: id, zones, ...rest } = state, text = JSON.stringify({ ...rest, zones: zones.map(({ id, ...z }) => z), activeIndex: zones.findIndex((z) => z.id === id) });
+  try {
+    const now = localStorage.getItem(KEY);
+    if (now !== null && now !== lastSaved) { storageProblem = "Цей розрахунок змінено в іншій вкладці. Щоб не затерти його, зміни тут у браузері не зберігаються. Оновіть сторінку, щоб побачити збережене."; return; }
+    localStorage.setItem(KEY, text);
+    lastSaved = text; storageProblem = "";
+  } catch (e) { storageProblem = "Не вдалося зберегти розрахунок у браузері. Він доступний до закриття сторінки. Щоб не втратити його, збережіть звіт у PDF."; }
+}
+
+/* ---------- Таблиця А.1 ---------- */
+
+function parseCsv(text) {
+  const rows = [[""]];
+  let quoted = false;
+  for (let i = text.charCodeAt(0) === 0xfeff ? 1 : 0; i < text.length; i++) {
+    const c = text[i], row = rows[rows.length - 1];
+    if (quoted) { if (c !== '"') row[row.length - 1] += c; else if (text[i + 1] === '"') { row[row.length - 1] += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === ",") row.push("");
+    else if (c === "\n") rows.push([""]);
+    else if (c !== "\r") row[row.length - 1] += c;
+  }
+  const [head, ...body] = rows;
+  return body.filter((r) => r.length === head.length).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+const clean = (s) => s.toLowerCase().replace(/['`ʼ’«»]/g, "").replace(/[-–]/g, " ").replace(/\s+/g, " ").trim();
+const cityName = (c) => c.currentName && clean(c.currentName) !== clean(c.name) ? `${c.name} (${c.currentName})` : c.name;
+async function loadCities() {
+  try {
+    const response = await fetch(RAIN_FILE);
+    if (!response.ok) throw new Error(String(response.status));
+    const number = (s) => (s === "" ? null : Number(s));
+    // Записи таблиці А.9 не мають q₂₀ і n, тому вибрати їх не можна.
+    cities = parseCsv(await response.text()).map((x) => ({ name: x.name, currentName: x.current_name, region: x.climate_region, gamma: number(x.gamma), q20: number(x.q20_l_s_ha), mr: number(x.mr), n1: number(x.n1), n2: number(x.n2), n3: number(x.n3), n4: number(x.n4) }))
+      .filter((c) => c.q20 > 0 && c.n1 > 0 && c.n2 > 0 && c.n3 > 0 && c.n4 > 0).sort((a, b) => a.name.localeCompare(b.name, "uk"));
+    if (!cities.length) throw new Error("порожньо");
+    for (const c of cities) c.find = clean(`${c.name} ${c.currentName} ${c.region}`);
+    $("cityError").hidden = true;
+  } catch (e) {
+    cities = null;
+    $("cityError").textContent = "Не вдалося завантажити таблицю А.1. Перевірте з’єднання й оновіть сторінку або введіть значення вручну.";
+    $("cityError").hidden = false;
+  }
+}
+
+let options = [], option = -1;
+function closeList() { $("cityList").hidden = true; $("city").setAttribute("aria-expanded", "false"); $("city").removeAttribute("aria-activedescendant"); option = -1; }
+function openList(all) {
+  if (!cities) return;
+  const words = all ? [] : clean($("city").value).split(" ").filter(Boolean), start = words.join(" ");
+  options = cities.filter((c) => words.every((w) => c.find.includes(w))).sort((a, b) => clean(b.name).startsWith(start) - clean(a.name).startsWith(start));
+  $("cityList").innerHTML = options.length ? options.map((c, i) => `<li role="option" id="city${i}" data-i="${i}" aria-selected="false">${esc(cityName(c))}<small>${esc(c.region)} · q₂₀ = ${fmt(c.q20)} · n₃ = ${fmt(c.n3)}</small></li>`).join("") : '<li class="none">У таблиці А.1 такого пункту немає. Сусідній пункт не підставляємо: уведіть підтверджені значення вручну.</li>';
+  $("cityList").hidden = false; $("city").setAttribute("aria-expanded", "true"); option = -1;
+}
+function move(step) {
+  if ($("cityList").hidden) openList(true);
+  if (!options.length) return;
+  $("cityList").children[option]?.setAttribute("aria-selected", "false");
+  option = (option + step + options.length) % options.length;
+  const li = $("cityList").children[option];
+  li.setAttribute("aria-selected", "true"); li.scrollIntoView({ block: "nearest" }); $("city").setAttribute("aria-activedescendant", li.id);
+}
+function choose(i) { const { find, ...rain } = options[i]; state.rain = rain; closeList(); $("city").value = cityName(rain); changed(); }
+
+/* ---------- Форма ---------- */
+
+function setError(id, message) {
+  const input = $(id), box = input.closest(".field");
+  let note = box.querySelector(".field-error");
+  if (!message) { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); note?.remove(); return; }
+  if (!note) { note = document.createElement("div"); note.className = "field-error"; note.id = `${id}Error`; box.append(note); }
+  note.textContent = message; input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", note.id);
+}
+const ZONE_INPUTS = { zoneName: "name", roofArea: "roofArea", wallArea: "wallArea", length: "length", slope: "slope", risk: "risk", inletCount: "inletCount", inletCapacity: "inletCapacity", inletNote: "inletNote" };
+const MANUAL_INPUTS = { manualName: "name", manualQ20: "q20", manualN: "n", manualSource: "source" };
+function fillForm() {
+  const zone = active();
+  for (const [id, field] of Object.entries(ZONE_INPUTS)) $(id).value = zone[field];
+  for (const [id, field] of Object.entries(MANUAL_INPUTS)) $(id).value = state.manual[field];
+  $("objectName").value = state.objectName;
+  $("city").value = state.rain ? cityName(state.rain) : "";
+  if (zone.inletCount || zone.inletCapacity) $("inletDetails").open = true;
+}
+function showZone(id) { state.active = id; explore.own = false; fillForm(); changed();
+  const list = $("zoneTabs"), tab = list.querySelector("[aria-pressed=true]"), top = tab.offsetTop - list.offsetTop;
+  if (top < list.scrollTop || top + tab.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - 3;
+}
+function addZone(zone) { state.zones.push(zone); showZone(zone.id); }
+function copyZone(id) { const from = state.zones.find((z) => z.id === id); addZone({ ...from, id: nextId++, name: `${nameOf(from)}, копія`.slice(0, 80) }); }
+function removeZone(id) {
+  const zone = state.zones.find((z) => z.id === id);
+  if (!confirm(`Видалити зону «${nameOf(zone)}»?`)) return;
+  const i = state.zones.indexOf(zone);
+  state.zones.splice(i, 1);
+  if (!state.zones.length) state.zones.push(newZone("Зона 1"));
+  showZone(state.active === id ? state.zones[Math.min(i, state.zones.length - 1)].id : state.active);
+}
+
+/* ---------- Показ ---------- */
+
+const metric = (k, v, u = "", cls = "") => `<div class="metric${cls ? ` ${cls}` : ""}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u}</div></div>`;
+const sentence = (s) => s[0].toUpperCase() + s.slice(1);
+const zonesWord = (n) => (n % 10 === 1 && n % 100 !== 11 ? "зона" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "зони" : "зон");
+const pointOf = (e) => ({ n: e.input.n, B: e.result.B, near: R.nearLines(e.result.k, e.input.n), label: e.result.k.value === null ? "" : `K = ${k2(e.result.k.value)}` });
+
+// Хід розрахунку: ті самі рядки на екрані й у PDF. [що визначено, підстановка, результат]
+function stepsOf(e) {
+  const { input: x, result: z } = e, Kq = z.k.value === null ? null : k2(z.k.value);
+  const steps = [
+    ["Площа F, п. 22.1.12", `F<sub>к</sub> + 0,30·F<sub>ст</sub> = ${sig(x.roofArea, 10)} + 0,30·${sig(x.wallArea, 10)}`, `${sig(z.F, 8)} м²`],
+    ["Параметр B, формула (23)", `100·L²/(I·q₂₀<sup>1,5</sup>) = 100·${sig(x.length, 10)}²/(${sig(x.slope, 10)}·${sig(x.q20, 10)}<sup>1,5</sup>)`, sig(z.B, 5)],
+    ["Коефіцієнт K, рисунок 1", Kq === null ? esc(R.whyNoK(z.k.reason, z.B, x.n)) : esc(sentence(R.howK(z.k, x.n))), Kq ?? "не визначено"],
+  ];
+  if (Kq !== null) steps.push(
+    ["Інтенсивність r, формула (22)", `K·q₂₀/10 000 = ${Kq}·${sig(x.q20, 10)}/10 000`, `${sig(z.r, 6)} л/(с·м²)`],
+    ["Витрата Q, формула (21)", `k<sub>R</sub>·F·r = ${fmt(x.kr)}·${sig(z.F, 8)}·${sig(z.r, 6)}`, `${fmt(z.Q)} л/с`]);
+  return steps;
+}
+const rainPlace = (rain) => (rain.manual ? rain.name || "Населений пункт не вказано" : `${cityName(rain)}, ${rain.region}`);
+
+function render() {
+  const all = calculateAll(), { rain, list } = all, e = list.find((x) => x.zone.id === state.active), many = list.length > 1;
+  const manual = state.mode === "manual", rainReady = !rain.missing.length && !Object.keys(rain.errors).length;
+  // Дощ
+  $("rainTable").hidden = manual; $("rainManual").hidden = !manual;
+  $("rainMode").textContent = manual ? "Вибрати з таблиці А.1" : "Ввести вручну";
+  setError("manualQ20", rain.manual ? rain.errors.q20 : ""); setError("manualN", rain.manual ? rain.errors.n : "");
+  $("rainNow").hidden = !rainReady; $("rainDetails").hidden = !rainReady || manual;
+  if (rainReady) $("rainNow").innerHTML = manual ? `<span class="warn"><b>Ручне введення</b>, не дані таблиці А.1</span>` : `<span>${esc(rain.region)}</span><span>q₂₀ = <b>${fmt(rain.q20)}</b> л/(с·га)</span><span>n₃ = <b>${fmt(rain.n3)}</b></span>`;
+  if (rainReady && !manual) $("rainAll").innerHTML = [["q₂₀, л/(с·га)", rain.q20], ["n₁, для P ≥ 3,5", rain.n1], ["n₂, для 3,5 > P ≥ 1,4", rain.n2], ["n₃, для 1,4 > P ≥ 0,7", rain.n3], ["n₄, для P < 0,7", rain.n4], ["γ", rain.gamma], ["mᵣ", rain.mr]].map(([k, v]) => metric(k.replace("<", "&lt;").replace(/>/g, "&gt;"), v === null ? "—" : fmt(v))).join("");
+  // Зона
+  $("zoneTabs").innerHTML = state.zones.map((z) => `<button type="button" data-zone="${z.id}" title="${esc(nameOf(z))}" aria-pressed="${z.id === state.active}">${esc(nameOf(z))}</button>`).join("");
+  $("wallsNo").setAttribute("aria-pressed", String(e.zone.walls === "no")); $("wallsYes").setAttribute("aria-pressed", String(e.zone.walls === "yes"));
+  $("wallField").hidden = e.zone.walls !== "yes";
+  for (const id of ["roofArea", "wallArea", "length", "slope", "inletCount", "inletCapacity"]) setError(id, e.errors[id]);
+  $("inletNow").textContent = e.zone.inletCount || e.zone.inletCapacity ? [e.zone.inletCount && `${e.zone.inletCount} шт.`, e.zone.inletCapacity && `${e.zone.inletCapacity} л/с`].filter(Boolean).join(", ") : "необов’язково";
+  $("objectNow").textContent = state.objectName;
+  // Результат
+  const bad = e.ready && e.result.Q === null, head = !many ? "Розрахункова витрата з покрівлі Q" : all.complete ? "Витрата з усієї покрівлі Q<sub>Σ</sub>" : `Сума лише за ${all.known.length} з ${list.length} зон`;
+  $("metrics").innerHTML = (all.total === null ? (bad ? metric("Розрахункова витрата Q", "не визначено", "", "bad") : "") : metric(head, fmt(all.total), "л/с", all.complete ? "" : "warn"))
+    + (e.ready ? (many ? metric(`${esc(nameOf(e.zone))}: витрата Q`, e.result.Q === null ? "не визначено" : fmt(e.result.Q), e.result.Q === null ? "" : "л/с", bad ? "bad" : "") : "")
+      + metric("Розрахункова площа F", sig(e.result.F, 8), "м²") + metric("Параметр B", sig(e.result.B, 4)) + metric("Коефіцієнт K за графіком", e.result.k.value === null ? "не визначено" : k2(e.result.k.value), "", bad ? "bad" : "")
+      + (e.result.r === null ? "" : metric("Інтенсивність r", sig(e.result.r, 4), "л/(с·м²)")) : "");
+  const wrong = Object.keys(e.errors).length || Object.keys(rain.errors).length, need = [...rain.missing, ...e.missing];
+  $("resultIntro").className = `status ${wrong ? "bad" : "info"}`;
+  $("resultIntro").textContent = e.ready ? "" : wrong ? "Виправте позначені поля." : `Щоб порахувати${many ? ` зону «${nameOf(e.zone)}»` : ""}, вкажіть: ${need.join(", ")}.`;
+  $("miniGraph").innerHTML = e.ready ? R.graph("small", [pointOf(e)]) : "";
+  $("checks").innerHTML = [...(e.notes ?? []), ...all.twins.map((text) => ({ state: "warn", text }))].map((x) => `<div class="status ${x.state}">${esc(x.text)}</div>`).join("") || `<p class="sheet-note">${e.ready ? "Зауважень до цієї зони немає." : "З’являться після розрахунку."}</p>`;
+  $("stepsPanel").hidden = !e.ready;
+  if (e.ready) { $("stepsTitle").textContent = `Хід розрахунку${many ? `: ${nameOf(e.zone)}` : ""}`; $("steps").innerHTML = stepsOf(e).map(([a, b, c]) => `<li><strong>${a}</strong><span>${b}</span><em>${c}</em></li>`).join(""); }
+  // Таблиця
+  $("zonesBody").innerHTML = list.map((x) => `<tr${x.zone.id === state.active ? ' class="open"' : ""}>${cells(x)}<td><button class="mini" type="button" data-open="${x.zone.id}">Відкрити</button><button class="mini" type="button" data-copy="${x.zone.id}">Копіювати</button><button class="mini" type="button" data-remove="${x.zone.id}">Видалити</button></td></tr>`).join("");
+  $("zonesFoot").innerHTML = foot(all, 2);
+  if (printProblem && !problemOf(all)) printProblem = "";
+  const message = printProblem || storageProblem;
+  $("state").hidden = !message; $("state").textContent = message;
+  $("stored").textContent = storageProblem ? "" : "Дані зберігаються в цьому браузері.";
+  setQuick(all.total === null || $("paneCalc").hidden ? "" : `<span>${many ? "Q<sub>Σ</sub>" : "Q"} <strong>${fmt(all.total)} л/с</strong></span><u>${all.complete ? "До результату" : "Не всі зони"}</u>`);
+  renderFull();
+}
+const brief = (e) => {
+  if (!e.ready) return Object.keys(e.errors).length ? "Є помилки у даних" : e.missing.length ? `Бракує: ${e.missing.join(", ")}` : "Бракує параметрів дощу";
+  const marked = e.notes.filter((x) => x.state === "bad" || x.state === "warn").length;
+  return e.result.Q === null ? "K не визначено" : e.notes.some((x) => x.state === "bad") ? "Воронок недостатньо" : marked ? `Є застереження: ${marked}` : "—";
+};
+function cells(e) {
+  if (!e.ready) return `<td>${esc(nameOf(e.zone))}</td>${"<td>—</td>".repeat(10)}<td class="warn-value">${esc(brief(e))}</td>`;
+  const { input: x, result: z } = e, state = z.Q === null || e.notes.some((n) => n.state === "bad") ? "bad-value" : "";
+  return `<td>${esc(nameOf(e.zone))}</td>${[sig(x.roofArea, 10), x.wallArea ? sig(x.wallArea, 10) : "немає", sig(z.F, 8), sig(x.length, 8), sig(x.slope, 8), fmt(x.kr), sig(z.B, 4), z.k.value === null ? "—" : k2(z.k.value), z.r === null ? "—" : sig(z.r, 5), z.Q === null ? "—" : `<b>${fmt(z.Q)}</b>`].map((v) => `<td class="num">${v}</td>`).join("")}<td${state ? ` class="${state}"` : ""}>${esc(brief(e))}</td>`;
+}
+const foot = (all, tail) => (all.total === null ? "" : `<tr><td colspan="3">${all.complete ? "Уся покрівля" : `Лише ${all.known.length} з ${all.list.length} зон`}</td><td class="num">${sig(all.area, 8)}</td><td colspan="6"></td><td class="num">${fmt(all.total)}</td><td colspan="${tail}"></td></tr>`);
+
+/* ---------- Повний графік ---------- */
+
+const explore = { n: 0.69, B: 50, own: false }, narrow = matchMedia("(max-width:560px)");
+const kind = () => (narrow.matches ? "small" : "full");
+function renderFull() {
+  if ($("paneNorm").hidden) return;
+  const e = evaluate(active(), rainNow());
+  if (!explore.own && e.ready) { explore.n = e.input.n; explore.B = e.result.B; }
+  $("toPoint").hidden = !e.ready || !explore.own;
+  $("fullGraph").innerHTML = R.graph(kind(), e.ready ? [pointOf(e)] : [], $("labels").checked);
+  if (!explore.own || document.activeElement !== $("exploreN")) $("exploreN").value = fmt(explore.n, 4);
+  if (!explore.own || document.activeElement !== $("exploreB")) $("exploreB").value = String(Number(explore.B.toPrecision(5))).replace(".", ",");
+  showExplore();
+}
+function showExplore() {
+  const { n, B } = explore, k = R.findK(B, n), g = R.layout(kind()), inside = n >= R.N_MIN && n <= R.N_MAX && B >= 0 && B <= R.B_MAX;
+  $("exploreK").innerHTML = k.value === null ? `<span class="bad-value">Поза межами графіка: K не визначено</span>` : `<span><b>K = ${k2(k.value)}</b>, ${esc(R.howK(k, n))}</span>`;
+  const cross = $("fullGraph").querySelector(".cross");
+  if (cross) cross.innerHTML = explore.own && inside ? `<path d="M${g.left} ${g.y(B)}H${g.x(n)}V${g.top + g.h}"/><circle cx="${g.x(n)}" cy="${g.y(B)}" r="5.5"/>` : "";
+}
+function setExplore(n, B) {
+  explore.n = Math.min(R.N_MAX, Math.max(R.N_MIN, Math.round(n * 10000) / 10000)); explore.B = Math.min(R.B_MAX, Math.max(0, Number(B.toPrecision(4)))); explore.own = true;
+  $("exploreN").value = fmt(explore.n, 4); $("exploreB").value = String(explore.B).replace(".", ",");
+  $("toPoint").hidden = false; showExplore();
+}
+function fromPointer(event) {
+  const svg = $("fullGraph").querySelector("svg"), box = svg.getBoundingClientRect(), g = R.layout(kind());
+  const x = (event.clientX - box.left) * g.width / box.width, y = (event.clientY - box.top) * g.height / box.height;
+  if (x < g.left || x > g.left + g.w || y < g.top || y > g.top + g.h) return;
+  setExplore(g.n(x), g.B(y));
+}
+
+/* ---------- Звіт ---------- */
+
+// Номери формул з ДБН. Ті самі описи на сторінці й у записці.
+const FORMULAS = [
+  { no: "21", eq: M.i("Q") + M.o("=") + M.t("k", "R") + M.o("·") + M.i("F") + M.o("·") + M.i("r"), where: [["Q", "розрахункова витрата дощових вод, л/с"], [M.t("k", "R"), "коефіцієнт ризику за таблицею 18"], ["F", "розрахункова водозбірна площа, м²: площа покрівлі та 30 % площі прилеглих стін, які піднімаються над нею (п. 22.1.12)"]] },
+  { no: "22", eq: M.i("r") + M.o("=") + M.f(M.i("K") + M.o("·") + M.n("q", 20), M.m("10 000")), where: [["r", "мінімальна розрахункова інтенсивність дощу, л/(с·м²)"], ["K", "коефіцієнт за рисунком 1 залежно від n та B; враховує дощі, коротші за 20 хвилин"], [M.n("q", 20), "інтенсивність дощу тривалістю 20 хвилин за P = 1 рік, л/(с·га)"]] },
+  { no: "23", eq: M.i("B") + M.o("=") + M.f(M.m(100) + M.o("·") + M.p(M.i("L"), M.m(2)), M.i("I") + M.o("·") + `<msubsup><mi>q</mi><mn>20</mn><mn>1,5</mn></msubsup>`), where: [["B", "параметр для рисунка 1"], ["L", "довжина, на якій вода рухається по покрівлі від гребеня до розжолобка або жолоба, по меншій стороні, м"], ["I", "середній ухил поверхні покрівлі, %"], ["n", "параметр з таблиці А.1 ДБН В.2.5-75; для P = 1 рік це n₃"]] },
+];
+const problemOf = (all) => {
+  const open = all.list.filter((e) => !e.ready);
+  if (!open.length) return "";
+  if (all.rain.missing.length || Object.keys(all.rain.errors).length) return "Звіт ще не можна скласти: вкажіть параметри дощу.";
+  return `Звіт ще не можна скласти: ${open.length === 1 ? "зона" : "зони"} ${open.map((e) => `«${nameOf(e.zone)}»`).join(", ")} не ${open.length === 1 ? "заповнена" : "заповнені"}. Заповніть дані або видаліть зайве.`;
+};
+const reportHead = (title) => `<div class="brand-line"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong><div class="sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div><div class="sub meta">Калькулятор: версія ${CALC_VERSION}<br>Методика: версія ${R.METHOD_VERSION}<br>Сформовано: ${new Date().toLocaleDateString("uk-UA")}</div></div><h1>${title}</h1>`;
+const totalText = (all) => (all.total === null ? "Витрату не визначено: K для жодної зони не вдалося зчитати з графіка." : all.complete ? `${all.list.length > 1 ? `Витрата з усієї покрівлі, ${all.list.length} ${zonesWord(all.list.length)}: Q<sub>Σ</sub>` : "Розрахункова витрата з покрівлі: Q"} = ${fmt(all.total)} л/с, розрахункова площа ${sig(all.area, 8)} м².` : `Витрату визначено лише для ${all.known.length} з ${all.list.length} зон, їхня сума ${fmt(all.total)} л/с. Це не повна витрата з покрівлі.`);
+const rainText = (rain) => (rain.manual ? `${esc(rainPlace(rain))}. Ручне введення, не дані таблиці А.1.` : `${esc(rainPlace(rain))}. Таблиця А.1 ДБН В.2.5-75:2013.`);
+const STATES = { ok: "У межах паспорта", warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
+
+function tablePage(all) {
+  return `<section class="page landscape">${reportHead("Дощовий стік з покрівлі. Таблиця результатів")}${state.objectName.trim() ? `<p><b>Об’єкт:</b> ${esc(state.objectName.trim())}</p>` : ""}<p><b>Параметри дощу:</b> ${rainText(all.rain)} q₂₀ = ${fmt(all.rain.q20)} л/(с·га), n₃ = ${fmt(all.rain.n, 4)}, P = 1 рік.</p>
+<table><thead><tr><th>№</th><th>Зона</th><th>F<sub>к</sub>, м²</th><th>F<sub>ст</sub>, м²</th><th>F, м²</th><th>L, м</th><th>I, %</th><th>k<sub>R</sub></th><th>B</th><th>K</th><th>r, л/(с·м²)</th><th>Q, л/с</th><th>Зауваження</th></tr></thead><tbody>${all.list.map((e, i) => `<tr><td>${i + 1}</td>${cells(e)}</tr>`).join("")}</tbody><tfoot>${foot(all, 1).replace('colspan="3"', 'colspan="4"')}</tfoot></table>
+<p>F = F<sub>к</sub> + 0,30·F<sub>ст</sub>; B = 100·L²/(I·q₂₀<sup>1,5</sup>); r = K·q₂₀/10 000; Q = k<sub>R</sub>·F·r. ДБН В.2.5-64:2012 зі Зміною № 1, пп. 22.1.10 і 22.1.12. K зчитано з рисунка 1, похибка близько ±0,02. Таблиця визначає лише витрату: достатності воронок, стояків і відвідних трубопроводів вона не підтверджує.</p>
+<div class="outcome">${totalText(all)}${all.list.some((e) => e.notes.some((n) => n.state !== "info" && n.state !== "ok")) || all.twins.length ? " До розрахунку є зауваження, їх наведено в пояснювальній записці." : ""}</div></section>`;
+}
+function zoneBlock(e, i) {
+  const { input: x, zone } = e;
+  const data = [["Площа покрівлі F<sub>к</sub>", `${sig(x.roofArea, 10)} м²`], ["Прилеглі стіни F<sub>ст</sub>", x.wallArea ? `${sig(x.wallArea, 10)} м²` : "немає"], ["Довжина стоку L", `${sig(x.length, 10)} м`], ["Середній ухил I", `${sig(x.slope, 10)} %`], ["Умови покрівлі", `${esc(e.risk.text)}. Категорія ${e.risk.category}, k<sub>R</sub> = ${fmt(e.risk.kr)}`]];
+  if (x.count !== null) data.push(["Кількість воронок", String(x.count)]);
+  if (x.capacity !== null) data.push(["Продуктивність воронки за паспортом", `${fmt(x.capacity, 3)} л/с`]);
+  if (zone.inletNote.trim()) data.push(["Тип воронки й документ", esc(zone.inletNote.trim())]);
+  return `<div class="zone"><h3>${i + 1}. ${esc(nameOf(zone))}</h3><div class="zone-body"><div><table><tbody>${data.map(([k, v]) => `<tr><td style="width:44%">${k}</td><td>${v}</td></tr>`).join("")}</tbody></table>${stepsOf(e).map(([a, b, c], j) => `<p><b>${j + 1}. ${a}.</b> <span class="fx">${b}${j === 2 ? ". K:" : " ="} <b>${c}</b></span></p>`).join("")}</div><div>${R.graph("small", [pointOf(e)])}</div></div>
+${e.notes.map((n) => `<p><span class="state ${n.state}">${STATES[n.state]}.</span> ${esc(n.text)}</p>`).join("")}</div>`;
+}
+function notePage(all) {
+  const { rain, list } = all, marked = list.flatMap((e) => e.notes.filter((n) => n.state === "bad" || n.state === "warn").map((n) => ({ ...n, name: nameOf(e.zone) })));
+  const noPassport = list.filter((e) => ["none", "no-passport", "no-count", "no-flow"].includes(e.result.inlets.state)).length;
+  const rows = [["Населений пункт", rainText(rain)], ["Інтенсивність q₂₀", `${fmt(rain.q20)} л/(с·га)`], ["Період перевищення P", "1 рік, п. 22.1.10 ДБН В.2.5-64"], ["Прийнятий показник n", rain.manual ? `${fmt(rain.n, 4)}, введено вручну як n₃` : `n₃ = ${fmt(rain.n3)}, бо P = 1 рік потрапляє в межі 1,4 &gt; P ≥ 0,7`]];
+  if (rain.manual) rows.push(["Звідки значення", esc(rain.source || "джерело не вказано")]);
+  else rows.push(["Усі показники n", `n₁ = ${fmt(rain.n1)}, n₂ = ${fmt(rain.n2)}, n₃ = ${fmt(rain.n3)}, n₄ = ${fmt(rain.n4)}`], ["γ і mᵣ (у розрахунку не беруть участі)", `${rain.gamma === null ? "—" : fmt(rain.gamma)}; ${rain.mr === null ? "—" : fmt(rain.mr)}`], ["Набір даних", `${RAIN_SET.id}, звірено з нормою ${RAIN_SET.verified.split("-").reverse().join(".")}`]);
+  const eqs = FORMULAS.map((f) => `<div class="eq"><math display="block">${f.eq}</math><span class="no">(${f.no})</span></div>`).join("");
+  const symbols = FORMULAS.flatMap((f) => f.where).map(([s, text]) => `<div><math><mrow>${s.includes("<") ? s : M.i(s)}</mrow></math> — ${text};</div>`).join("").replace(/;<\/div>$/, ".</div>");
+  const sections = [
+    ["Загальні відомості", `<p>Розрахункова витрата дощових вод з покрівлі для внутрішніх водостоків.${state.objectName.trim() ? ` <b>Об’єкт:</b> ${esc(state.objectName.trim())}.` : ""} <b>Водозбірних зон:</b> ${list.length}.</p>`],
+    ["Параметри дощу", `<table><tbody>${rows.map(([k, v]) => `<tr><td style="width:34%">${k}</td><td>${v}</td></tr>`).join("")}</tbody></table>`],
+    ["Методика", `<p>ДБН В.2.5-64:2012 зі Зміною № 1, п. 22.1.10. Номери формул з ДБН.</p><div class="book eqs">${eqs}</div><div class="symbols">${symbols}</div><p>K зчитано з оцифрованого рисунка 1 з двома знаками після коми, між сусідніми ізолініями пропорційно до B. Похибка близько ±0,02. Поза межами рисунка K не визначається.</p>`],
+    ["Розрахунок зон", list.map(zoneBlock).join("") + (list.length > 1 && all.known.length ? `<p><b>Уся покрівля:</b> <span class="fx">Q<sub>Σ</sub> = ${all.known.map((e) => fmt(e.result.Q)).join(" + ")} = <b>${fmt(all.total)} л/с</b></span>${all.complete ? "" : ". Це сума лише тих зон, для яких визначено K."}</p>` : "")],
+    ["Джерела", `<ul><li>ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1, актуалізований текст: пп. 22.1.5, 22.1.10–22.1.12, формули (21)–(23), таблиця 18, рисунок 1. Державний реєстр: e-construction.gov.ua/laws_detail/3874234926928758701.</li>${rain.manual ? `<li>Параметри дощу введено вручну. ${esc(rain.source || "Джерело не вказано")}.</li>` : "<li>ДБН В.2.5-75:2013 «Каналізація. Зовнішні мережі та споруди» зі Зміною № 1: додаток А, таблиця А.1. Державний реєстр: e-construction.gov.ua/laws_detail/3871703014750291581.</li>"}<li>Рисунок 1 оцифровано 28.12.2026 (набір DBN64-FIG1), перевірено частково: чотири точки зчитано незалежно, розбіжність у K до 0,005.</li></ul>`],
+    ["Перевірки та застереження", `<ul>${marked.map((n) => `<li><span class="state ${n.state}">${esc(n.name)}.</span> ${esc(n.text)}</li>`).join("")}${all.twins.map((t) => `<li><span class="state warn">Перевірте.</span> ${esc(t)}</li>`).join("")}${noPassport ? `<li><span class="state warn">Воронки.</span> Для ${noPassport} з ${list.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).</li>` : ""}<li>Стояки, відвідні трубопроводи й тиск при засміченні цей розрахунок не охоплює.</li><li>За п. 22.1.5 в одному розжолобку плоскої покрівлі має бути не менше двох воронок, винятки названо в самому пункті.</li><li>За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі.</li><li>Розрахунок не стосується гравітаційно-вакуумних систем за розділом 22.2.</li></ul>`],
+    ["Висновок", `<div class="outcome"><p><b>${totalText(all)}</b></p><p>${marked.length || all.twins.length ? "Зауваження й застереження наведено в розділі 6. " : ""}Це розрахункова витрата, а не перевірка всієї системи внутрішнього водостоку. Результат потребує інженерної перевірки: остаточне рішення приймають з урахуванням умов об’єкта, паспортів обладнання та чинних норм.</p></div>`],
+  ];
+  return `<section class="page">${reportHead("Дощовий стік з покрівлі. Пояснювальна записка")}${sections.map(([title, body], i) => `<h2>${i + 1}. ${title}</h2>${body}`).join("")}</section>`;
+}
+function fillReport(mode) {
+  const all = calculateAll(), problem = problemOf(all), root = $("printReportRoot");
+  root.innerHTML = problem ? `<section class="page">${reportHead("Звіт ще не сформовано")}<p>${esc(problem)}</p></section>` : `${mode === "note" ? "" : tablePage(all)}${mode === "table" ? "" : notePage(all)}`;
+  root.setAttribute("aria-hidden", "false");
+}
+const pageTitle = document.title;
+async function print(mode) {
+  printProblem = problemOf(calculateAll());
+  if (printProblem) { render(); return; }
+  fillReport(mode);
+  document.title = `Дощовий стік з покрівлі${state.objectName.trim() ? `, ${state.objectName.trim().replace(/[\\/:*?"<>|]/g, " ").slice(0, 80)}` : ""}`;
+  await Promise.all([document.fonts.load('16px "STIX Two Math"', "KBq").catch(() => null), $("printReportRoot").querySelector("img").decode().catch(() => null)]);
+  window.print();
+}
+window.addEventListener("beforeprint", () => { if (!$("printReportRoot").innerHTML) fillReport("full"); });
+window.addEventListener("afterprint", () => { $("printReportRoot").innerHTML = ""; $("printReportRoot").setAttribute("aria-hidden", "true"); document.title = pageTitle; });
+
+/* ---------- Події ---------- */
+
+function changed() { save(); render(); }
+for (const [id, field] of Object.entries(ZONE_INPUTS)) $(id).addEventListener("input", () => { active()[field] = $(id).value; changed(); });
+for (const [id, field] of Object.entries(MANUAL_INPUTS)) $(id).addEventListener("input", () => { state.manual[field] = $(id).value; changed(); });
+$("objectName").addEventListener("input", () => { state.objectName = $("objectName").value; changed(); });
+for (const [id, value] of [["wallsNo", "no"], ["wallsYes", "yes"]]) $(id).addEventListener("click", () => { active().walls = value; changed(); if (value === "yes") $("wallArea").focus(); });
+$("rainMode").addEventListener("click", () => { state.mode = state.mode === "table" ? "manual" : "table"; closeList(); changed(); $(state.mode === "manual" ? "manualName" : "city").focus(); });
+$("zoneTabs").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button) { showZone(Number(button.dataset.zone)); $("zoneTabs").querySelector("[aria-pressed=true]").focus(); }
+});
+$("addZone").addEventListener("click", () => { addZone(newZone(freeName())); $("roofArea").focus(); });
+$("zonesBody").addEventListener("click", (event) => {
+  const { open, copy, remove } = event.target.closest("button")?.dataset ?? {};
+  if (open || copy) { if (open) showZone(Number(open)); else copyZone(Number(copy)); $("zoneName").focus({ preventScroll: true }); $("zoneTabs").scrollIntoView({ block: "center" }); }
+  else if (remove) removeZone(Number(remove));
+});
+const city = $("city");
+city.addEventListener("focus", () => city.select());
+city.addEventListener("click", () => { if ($("cityList").hidden) openList(true); });
+city.addEventListener("input", () => openList(false));
+city.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); move(event.key === "ArrowDown" ? 1 : -1); }
+  else if (event.key === "Enter" && !$("cityList").hidden) { event.preventDefault(); if (options.length && (option >= 0 || options.length === 1)) choose(Math.max(0, option)); }
+  else if (event.key === "Escape") closeList();
+});
+// Поки пункт зі списку не вибрано, діє попередній: недописана назва нічого не змінює.
+city.addEventListener("blur", () => { closeList(); city.value = state.rain ? cityName(state.rain) : ""; });
+$("cityList").addEventListener("pointerdown", (event) => event.preventDefault());
+$("cityList").addEventListener("click", (event) => { const li = event.target.closest("[data-i]"); if (li) choose(Number(li.dataset.i)); });
+
+const hasData = () => Boolean(state.objectName || state.zones.length > 1 || state.zones.some((z) => TEXT_FIELDS.slice(1).some((f) => z[f]) || z.walls));
+$("reset").addEventListener("click", () => { if (hasData() && !confirm("Прибрати всі зони й почати новий розрахунок? Дані цієї покрівлі буде видалено з браузера.")) return; state = emptyState(); explore.own = false; $("inletDetails").open = false; fillForm(); changed(); });
+$("example").addEventListener("click", () => {
+  const kyiv = cities?.find((c) => c.name === "Київ");
+  if (!kyiv || hasData() && !confirm("Замінити введені дані прикладом?")) return;
+  const { find, ...rain } = kyiv, zone = (name, roofArea, walls, wallArea, length, slope) => ({ ...newZone(name), roofArea, walls, wallArea, length, slope, risk: "flat" });
+  const zones = [zone("Основна покрівля", "1200", "no", "", "24", "2"), zone("Покрівля прибудови", "180", "yes", "96", "7,5", "3")];
+  state = { ...emptyState(), rain, objectName: "", zones, active: zones[0].id }; explore.own = false;
+  fillForm(); changed();
+});
+$("printTable").addEventListener("click", () => print("table"));
+$("printNote").addEventListener("click", () => print("note"));
+$("printFull").addEventListener("click", () => print("full"));
+
+const tabs = [["tabCalc", "paneCalc"], ["tabNorm", "paneNorm"]];
+function openTab(id) { for (const [tab, pane] of tabs) { const on = tab === id; $(tab).setAttribute("aria-selected", String(on)); $(tab).tabIndex = on ? 0 : -1; $(pane).hidden = !on; } render(); }
+for (const [tab] of tabs) {
+  $(tab).addEventListener("click", () => openTab(tab));
+  $(tab).addEventListener("keydown", (event) => { if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return; const other = tabs.find(([t]) => t !== tab)[0]; openTab(other); $(other).focus(); });
+}
+$("toNorm").addEventListener("click", () => { openTab("tabNorm"); $("tabNorm").focus(); $("tabNorm").scrollIntoView({ block: "nearest" }); });
+$("labels").addEventListener("change", renderFull);
+$("toPoint").addEventListener("click", () => { explore.own = false; renderFull(); });
+for (const id of ["exploreN", "exploreB"]) $(id).addEventListener("input", () => {
+  const n = parse($("exploreN").value), B = parse($("exploreB").value);
+  explore.own = true; $("toPoint").hidden = !evaluate(active(), rainNow()).ready;
+  if (n === null || B === null || Number.isNaN(n) || Number.isNaN(B)) { $("exploreK").innerHTML = '<span class="bad-value">Введіть n і B числами.</span>'; return; }
+  explore.n = n; explore.B = B; showExplore();
+});
+$("fullGraph").addEventListener("pointermove", (event) => { if (event.pointerType !== "touch") fromPointer(event); });
+$("fullGraph").addEventListener("click", fromPointer);
+$("fullGraph").addEventListener("keydown", (event) => {
+  const step = explore.B < 200 ? 1 : explore.B < 1000 ? 10 : 50, by = { ArrowLeft: [-0.001, 0], ArrowRight: [0.001, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key];
+  if (by) { event.preventDefault(); setExplore(explore.n + by[0], explore.B + by[1]); }
+});
+narrow.addEventListener("change", renderFull);
+
+$("risk").innerHTML = '<option value="">Виберіть умови</option>' + ["I", "II", "III", "IV"].map((c) => { const group = R.RISK.filter((x) => x.category === c); return `<optgroup label="Категорія ${c}, kR = ${fmt(group[0].kr)}">${group.map((x) => `<option value="${x.id}">${esc(x.text)}</option>`).join("")}</optgroup>`; }).join("");
+$("table18").innerHTML = R.RISK.map((x) => `<tr><td>${x.category}</td><td>${esc(x.text)}</td><td>${fmt(x.kr)}</td></tr>`).join("");
+$("table17").innerHTML = R.RISERS.map(([d, q]) => `<tr><td>${d}</td><td>${q}</td></tr>`).join("");
+$("book").innerHTML = Calc.formulas(FORMULAS);
+load(); fillForm(); render(); loadCities();
+})();
+</script>
+</body></html>
