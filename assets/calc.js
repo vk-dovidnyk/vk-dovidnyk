@@ -26,7 +26,9 @@ const Calc = (() => {
 
   // Відомість у браузері. Ділянки, які зберегти не вдалося, лишаються на екрані до закриття сторінки й мають позначку.
   // Пошкоджені або недоступні для читання дані новим записом не затираються.
-  function store(key, onChange) {
+  // sheet — відомість розрахунку, відкритого з проєкту: вона живе в пам'яті сторінки, а сховище браузера не читається й не змінюється.
+  function store(key, onChange, sheet = null) {
+    if (sheet) return { list: () => [...sheet.records], isUnsaved: () => false, save(items) { sheet.save(items); onChange(); return true; }, problem: () => "" };
     let unsaved = [], damaged = null, damagedFound = false, readFailed = false, saveFailed = false;
     function read() {
       let raw;
@@ -49,7 +51,7 @@ const Calc = (() => {
           unsaved = []; saveFailed = false; saved = true;
         } catch (e) {
           unsaved = list.filter((x) => !stored.some((y) => y.id === x.id));
-          saveFailed = stored.some((y) => !list.some((x) => x.id === y.id));
+          saveFailed = stored.some((y) => { const x = list.find((x) => x.id === y.id); return !x || JSON.stringify(x) !== JSON.stringify(y); });
         }
         onChange();
         return saved;

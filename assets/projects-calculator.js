@@ -11,6 +11,10 @@
 //   spec.toItem(record, host), toRecord(item)   запис відомості ↔ ділянка знімка
 //   spec.usedDatasets(items), summaryOf(items)  набори даних і головний результат
 //   spec.table                      стовпці таблиці: [[назва, одиниця, (ділянка) => текст]]
+// Необов'язкове:
+//   spec.dataVersion                версія структури даних калькулятора (adapterDataVersion)
+//   spec.snapshotExtras(items)      спільні для редакції поля знімка: паспорти методики, джерела
+//   spec.resultRequired             без результату вікно збереження лише пояснює, чого бракує, і не пропонує додати ділянку
 const VKProjectCalculator = (() => {
   "use strict";
 
@@ -26,6 +30,7 @@ const VKProjectCalculator = (() => {
   const isNewer = (a, b) => { const x = versionParts(a), y = versionParts(b), i = x.findIndex((v, k) => v !== y[k]); return i >= 0 && x[i] > y[i]; };
   const changesSince = (changes, version, current) => changes.filter((x) => isNewer(x.calcVersion, version) && !isNewer(x.calcVersion, current)).map((x) => x.text);
 
+  const versionOf = ({ dataVersion }) => dataVersion ? { adapterDataVersion: dataVersion } : {};
   const textOf = (value) => value === undefined || value === null ? "" : String(value);
   const textOrNull = (value) => value === undefined || value === null ? null : String(value);
   const numberOrNull = (value) => Number.isFinite(value) ? value : null;
@@ -33,6 +38,12 @@ const VKProjectCalculator = (() => {
   /* ---------- Порівняння зі збереженим ---------- */
 
   const sameNumber = (a, b, absolute) => a === b || (a !== null && b !== null && Math.abs(a - b) <= Math.max(absolute, RELATIVE * Math.max(Math.abs(a), Math.abs(b))));
+
+  // Перевірки зіставляються за сталим id, а де його немає, за порядком.
+  function pairChecks(before, now) {
+    if (![...before, ...now].every((x) => x.id)) return Array.from({ length: Math.max(before.length, now.length) }, (_, i) => [before[i], now[i]]);
+    return [...before.map((a) => [a, now.find((b) => b.id === a.id)]), ...now.filter((b) => !before.some((a) => a.id === b.id)).map((b) => [undefined, b])];
+  }
 
   function compareItem(item, now, host, spec) {
     const base = { itemId: item.itemId, title: item.title, savedVersion: item.calcVersion, values: [], checks: [], reasons: [], message: "" };
@@ -44,11 +55,10 @@ const VKProjectCalculator = (() => {
     // Число, якого старий запис не мав, не є розбіжністю.
     const values = spec.values.filter(([key, , absolute]) => !(spec.addedLater.includes(key) && item.results[key] === null) && !sameNumber(item.results[key], now.results[key], absolute))
       .map(([key, label, , scale = 1]) => ({ key, label, before: item.results[key] && item.results[key] * scale, after: now.results[key] && now.results[key] * scale }));
-    const title = (list, i) => list[i] ? list[i].title : "перевірки не було", checks = [];
+    const title = (x) => x ? x.title : "перевірки не було", checks = [];
     let wording = item.checks.length === now.checks.length && item.status !== now.status;
-    for (let i = 0; i < Math.max(item.checks.length, now.checks.length); i++) {
-      const a = item.checks[i], b = now.checks[i];
-      if (!a || !b || a.cls !== b.cls || a.title !== b.title) checks.push({ label: (a ?? b).label, before: title(item.checks, i), after: title(now.checks, i) });
+    for (const [a, b] of pairChecks(item.checks, now.checks)) {
+      if (!a || !b || a.cls !== b.cls || a.title !== b.title) checks.push({ label: (a ?? b).label, before: title(a), after: title(b) });
       else if (a.label !== b.label || a.detail !== b.detail || a.source !== b.source) wording = true;
     }
     if (!values.length && !checks.length) return { ...base, state: wording ? "wording" : "same", message: wording ? "Змінено формулювання." : "" };
@@ -58,7 +68,7 @@ const VKProjectCalculator = (() => {
 
   // Прихована ізольована копія сторінки. Дозволено лише виконання її коду: ні сховища, ні форми, ні навігації.
   // Режим вмикають разом ?compare і #compare. Параметр потрібен ще й тому, що браузер може не відкрити всередині сторінки ту саму адресу.
-  async function calculateIsolated(items, calculatorId) {
+  async function calculateIsolated(items, { calculatorId, ...spec }) {
     const frame = document.createElement("iframe"), nonce = VKProjects.newId(), out = [];
     frame.setAttribute("sandbox", "allow-scripts");
     frame.hidden = true;
@@ -77,7 +87,7 @@ const VKProjectCalculator = (() => {
       await wait((ready) => { frame.onload = ready; document.body.append(frame); });
       for (let i = 0; i < items.length; i += COMPARE_BATCH) {
         const part = items.slice(i, i + COMPARE_BATCH);
-        const answer = await wait(() => frame.contentWindow.postMessage({ type: "vk-compare", protocol: 1, nonce, items: part.map(({ itemId, inputs }) => ({ itemId, inputs })) }, "*"));
+        const answer = await wait(() => frame.contentWindow.postMessage({ type: "vk-compare", protocol: 1, nonce, ...versionOf(spec), items: part.map(({ itemId, inputs }) => ({ itemId, inputs })) }, "*"));
         if (answer.items.length !== part.length || answer.items.some((x, k) => x.itemId !== part[k].itemId)) throw new Error("Порівняння не вдалося: неповна відповідь.");
         out.push(...answer.items);
       }
@@ -105,7 +115,7 @@ const VKProjectCalculator = (() => {
     return Object.freeze({
       calculatorId: spec.calculatorId,
       // Уся відомість і форма разом із незавершеною ділянкою.
-      captureDraft: () => ({ calculatorId: spec.calculatorId, items: editor.items(), editing: { itemId: host.editingKey(), inputs: host.captureInputs(), changed: host.formChanged() } }),
+      captureDraft: () => ({ calculatorId: spec.calculatorId, ...versionOf(spec), items: editor.items(), editing: { itemId: host.editingKey(), inputs: host.captureInputs(), changed: host.formChanged() } }),
       // Повертає назви полів, які не вдалося відновити.
       restoreDraft({ items, editing }) {
         host.stopEditing();
@@ -119,14 +129,14 @@ const VKProjectCalculator = (() => {
       createSnapshot() {
         const items = editor.items();
         return {
-          snapshotVersion: 1, calculatorId: spec.calculatorId, calcVersion: host.CALC_VERSION, methodVersion: host.METHOD_VERSION,
+          snapshotVersion: 1, calculatorId: spec.calculatorId, ...versionOf(spec), ...spec.snapshotExtras?.(items), calcVersion: host.CALC_VERSION, methodVersion: host.METHOD_VERSION,
           datasets: spec.usedDatasets(items), summary: spec.summaryOf(items),
           table: { columns: spec.table.map(([title, unit]) => ({ title, unit })), rows: items.map((x) => spec.table.map(([, , value]) => value(x) ?? "—")) }, items
         };
       },
       // Знімок, форма й відомість не змінюються.
       async compareWithCurrent(snapshot) {
-        const ready = snapshot.items.filter((x) => x.inputs && x.results), now = ready.length ? await calculateIsolated(ready, spec.calculatorId) : new Map();
+        const ready = snapshot.items.filter((x) => x.inputs && x.results), now = ready.length ? await calculateIsolated(ready, spec) : new Map();
         return { calcVersion: host.CALC_VERSION, methodVersion: host.METHOD_VERSION, items: snapshot.items.map((x) => compareItem(x, now.get(x.itemId), host, spec)) };
       }
     });
@@ -475,6 +485,10 @@ const VKProjectCalculator = (() => {
       $("savePendingText").textContent = !pending ? "Додайте до відомості хоча б одну ділянку." : editing ? `Зміни ділянки${label} ще не внесено до відомості. Без цього вони не збережуться в редакції.` : `Ділянку${label} з форми ще не додано до відомості. Без цього вона не збережеться в редакції.`;
       $("savePendingAdd").textContent = editing ? "Оновити ділянку" : "Додати ділянку з форми";
       $("savePendingAdd").disabled = !host.result();
+      if (spec.resultRequired) {
+        $("savePendingAdd").hidden = !host.result();
+        if (pending && !host.result()) $("savePendingText").textContent = `Ділянка${label} у формі ще не має результату, тому додати її не можна. ${host.statusText()}`;
+      }
       $("saveSubmit").disabled = busy || !n;
       $("saveSubmit").textContent = busy ? "Зберігаю…" : "Зберегти";
       $("saveCancel").disabled = busy;

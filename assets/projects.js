@@ -116,8 +116,60 @@ const VKProjects = (() => {
     status: TEXT, notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })),
     infos: list(TEXT), sources: list(TEXT), rows: list(pair)
   });
+
+  // Самопливна каналізація: крім показаних текстів, зберігається все, з чого складається звіт. Опис: DATA_FORMAT_V1.md, розділ 5.6.
+  const SEWER_INPUTS = record({ ...same("network mode flow fill slope material pipeClass pipeSize diameter od returnPeriod site calcMethod viscosityMode nuValue roughness manningN deltaValue a2Value designation", TEXT), segmentName: NAME });
+  const SEWER_RESULTS = nullable(record(same("Q Qfull v vFull D h R chi A fill i theta nu Re lambda deltaCm a2 n1 y C nManning", nullable(NUMBER))));
+  const SEWER_STATE = oneOf("passed", "failed", "manual", "caution");
+  const SEWER_CHECKS = list(record({
+    ...same("id label title detail source reason", TEXT), cls: LEVEL, result: SEWER_STATE, references: list(TEXT),
+    actual: nullable(record({ name: TEXT, value: NUMBER, unit: TEXT })), limits: list(record({ name: TEXT, op: oneOf("≥", "≤"), value: NUMBER, unit: TEXT }))
+  }));
+  const SEWER_ITEM = record({
+    itemId: ID, title: NAME, ...same("calcVersion methodVersion normsCheckedAt", nullable(TEXT)), calculatedAt: nullable(DATE),
+    complete: BOOL, missing: list(TEXT), inputs: nullable(SEWER_INPUTS),
+    adopted: record({ ...same("network site material pipe method", TEXT), dn: nullable(NUMBER) }),
+    results: SEWER_RESULTS, state: SEWER_STATE, status: TEXT, checks: SEWER_CHECKS,
+    parameters: list(record({ ...same("id symbol name unit note", TEXT), value: NUMBER, origin: oneOf("input", "table", "computed", "constant"), ...same("reference dataset", nullable(TEXT)) })),
+    steps: list(record({ ...same("id title formula substitution unit", TEXT), value: NUMBER })),
+    solution: nullable(record({ kind: oneOf("given", "solved"), count: COUNT, others: list(NUMBER) })),
+    display: record(same("network Q ID OD designation fill v R i method roughness source Re lambda", nullable(TEXT))),
+    rows: list(pair), notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })), infos: list(TEXT), sources: list(TEXT)
+  });
+  const SEWER_SNAPSHOT = {
+    methods: list(record({
+      version: TEXT, normsCheckedAt: TEXT, scope: TEXT, limitations: list(TEXT),
+      formulas: list(record({ ...same("id text number", TEXT), reference: nullable(TEXT) })), symbols: list(record(same("symbol meaning unit", TEXT)))
+    })),
+    references: list(record({ ...same("id title edition clause url", TEXT), kind: oneOf("norm", "standard", "handbook", "user") }))
+  };
+  // Лічильники мають збігатися зі станами ділянок, а кожне посилання — вести на записане джерело чи паспорт.
+  function checkSewerSnapshot({ items, summary, methods, references }, path) {
+    const count = (state) => items.filter((x) => x.state === state).length;
+    if (summary.warningCount !== items.length - count("passed") || summary.failedCount !== count("failed") || summary.manualCheckCount !== count("manual")) wrong(path + ".summary", "лічильники не відповідають станам ділянок");
+    unique(references.map((x) => x.id), path + ".references");
+    unique(methods.map((x) => x.version), path + ".methods");
+    const known = new Set(references.map((x) => x.id)), byVersion = new Map(methods.map((x) => [x.version, new Set(x.formulas.map((y) => y.id))]));
+    const linked = (ids, where) => { for (const id of ids) if (id !== null && !known.has(id)) wrong(where, "немає такого джерела"); };
+    methods.forEach((x, i) => linked(x.formulas.map((y) => y.reference), `${path}.methods[${i}].formulas`));
+    items.forEach((x, i) => {
+      const where = `${path}.items[${i}]`, formulas = byVersion.get(x.methodVersion);
+      if (x.complete && !(formulas && x.results && x.solution && x.calculatedAt)) wrong(where, "запис неповний");
+      linked([...x.checks.flatMap((y) => y.references), ...x.parameters.map((y) => y.reference)], where + ".references");
+      if (x.steps.some((y) => !formulas?.has(y.formula))) wrong(where + ".steps", "немає такої формули");
+    });
+  }
+
   // Схеми ділянок підключених калькуляторів. dataVersion — найновіша відома версія структури даних калькулятора.
-  const CALCULATORS = { "water-pressure": { dataVersion: 1, item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS, results: WATER_PRESSURE_RESULTS, checks: WATER_PRESSURE_CHECKS } };
+  // versioned — версія записується в кожен знімок і чернетку. У водопроводу її немає: старіші вкладки відхилили б зайве поле.
+  const CALCULATORS = {
+    "sewer-hydraulics": {
+      dataVersion: 1, versioned: true, item: SEWER_ITEM, inputs: SEWER_INPUTS, results: SEWER_RESULTS, checks: SEWER_CHECKS,
+      snapshot: SEWER_SNAPSHOT, summary: { failedCount: COUNT, manualCheckCount: COUNT }, checkSnapshot: checkSewerSnapshot
+    },
+    "water-pressure": { dataVersion: 1, item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS, results: WATER_PRESSURE_RESULTS, checks: WATER_PRESSURE_CHECKS }
+  };
+  const versionField = ({ versioned, dataVersion }) => versioned ? { adapterDataVersion: oneOf(dataVersion) } : {};
   const CALCULATOR_ID = oneOf(...Object.keys(CALCULATORS));
   // Розрахунок новішої версії сайту може лежати в базі, коли вкладку давно не оновлювали. Його лише показуємо.
   const supports = ({ calculatorId, adapterDataVersion }) => Object.hasOwn(CALCULATORS, calculatorId) && !(Number.isInteger(adapterDataVersion) && adapterDataVersion > CALCULATORS[calculatorId].dataVersion);
@@ -135,18 +187,19 @@ const VKProjects = (() => {
   };
   const SNAPSHOT = byCalculator((id) => (value, path, replaced) => {
     const snapshot = record({
-      snapshotVersion: oneOf(SNAPSHOT_VERSION), calculatorId: CALCULATOR_ID, calcVersion: TEXT, methodVersion: TEXT,
+      snapshotVersion: oneOf(SNAPSHOT_VERSION), calculatorId: CALCULATOR_ID, ...versionField(CALCULATORS[id]), calcVersion: TEXT, methodVersion: TEXT, ...CALCULATORS[id].snapshot,
       datasets: list(record({ id: TEXT, sourceVersion: nullable(TEXT), embedded: BOOL })),
-      summary: record({ itemCount: COUNT, warningCount: COUNT, values: list(record(same("key label text unit", TEXT))) }),
+      summary: record({ itemCount: COUNT, warningCount: COUNT, ...CALCULATORS[id].summary, values: list(record(same("key label text unit", TEXT))) }),
       table: record({ columns: list(record(same("title unit", TEXT))), rows: list(list(TEXT)) }),
       items: itemList(id)
     })(value, path, replaced);
     if (snapshot.summary.itemCount !== snapshot.items.length) wrong(path + ".summary.itemCount", "не відповідає кількості ділянок");
+    CALCULATORS[id].checkSnapshot?.(snapshot, path);
     return snapshot;
   });
   const DRAFT = byCalculator((id) => record({
     draftId: ID, draftVersion: oneOf(DRAFT_VERSION), createdAt: DATE, savedAt: DATE,
-    calculationId: nullable(ID), projectId: nullable(ID), calculatorId: CALCULATOR_ID,
+    calculationId: nullable(ID), projectId: nullable(ID), calculatorId: CALCULATOR_ID, ...versionField(CALCULATORS[id]),
     calculationTitle: NAME, object: NAME, system: NAME, baseRevisionId: nullable(ID), items: itemList(id),
     editing: record({ itemId: nullable(ID), inputs: CALCULATORS[id].inputs, changed: BOOL })
   }));
@@ -155,7 +208,8 @@ const VKProjects = (() => {
     if (value === null || typeof value !== "object" || Array.isArray(value)) wrong(path, "має бути запис");
     return Object.fromEntries(Object.entries(fields).map(([key, type]) => [key, type(value[key], `${path}.${key}`, replaced)]));
   };
-  const VIEW_SUMMARY = part({ itemCount: COUNT, warningCount: COUNT, values: list(part(same("key label text unit", TEXT))) });
+  const optional = (type) => (value, path, replaced) => value === undefined ? undefined : type(value, path, replaced);
+  const VIEW_SUMMARY = part({ itemCount: COUNT, warningCount: COUNT, failedCount: optional(COUNT), manualCheckCount: optional(COUNT), values: list(part(same("key label text unit", TEXT))) });
   const VIEW = part({
     calcVersion: TEXT, methodVersion: TEXT, datasets: list(part({ id: TEXT, sourceVersion: nullable(TEXT), embedded: BOOL })), summary: VIEW_SUMMARY,
     table: part({ columns: list(part(same("title unit", TEXT))), rows: list(list(TEXT)) }),
@@ -168,7 +222,7 @@ const VKProjects = (() => {
   const viewSnapshot = viewWith(VIEW), viewSummary = viewWith(VIEW_SUMMARY);
   // Повідомлення між сторінкою калькулятора та її ізольованою копією, яка перераховує збережені ділянки.
   const COMPARE = {
-    request: ({ inputs }) => record({ type: oneOf("vk-compare"), protocol: oneOf(1), nonce: ID, items: list(record({ itemId: ID, inputs }), LIMITS.items) }),
+    request: ({ inputs, ...calculator }) => record({ type: oneOf("vk-compare"), protocol: oneOf(1), nonce: ID, ...versionField(calculator), items: list(record({ itemId: ID, inputs }), LIMITS.items) }),
     result: ({ results, checks }) => record({
       type: oneOf("vk-compare-result"), protocol: oneOf(1), nonce: ID, calcVersion: TEXT, methodVersion: TEXT,
       items: list(record({ itemId: ID, ok: BOOL, unsupported: list(TEXT), results, checks, status: TEXT }), LIMITS.items)
@@ -195,6 +249,9 @@ const VKProjects = (() => {
     }
     return record(chosen)(patch, path, replaced);
   };
+
+  // Поля знімка, які редакція в базі повторює, щоб переліки не читали знімків.
+  const headOf = ({ calcVersion, methodVersion, snapshotVersion, summary, adapterDataVersion }) => ({ calcVersion, methodVersion, snapshotVersion, summary, ...(adapterDataVersion !== undefined && { adapterDataVersion }) });
 
   /* ---------- Файли: запис і повна перевірка ---------- */
 
@@ -421,8 +478,7 @@ const VKProjects = (() => {
     const ofProject = (store, id) => result(store.index("projectId").getAll(id));
 
     function addRevision(s, { calculationId, number, previousRevisionId, restoredFromRevisionId, comment, snapshot, at }) {
-      const { calcVersion, methodVersion, snapshotVersion, summary } = snapshot;
-      const revision = { id: newId(), calculationId, createdAt: at, number, previousRevisionId, restoredFromRevisionId, comment, calcVersion, methodVersion, snapshotVersion, summary };
+      const revision = { id: newId(), calculationId, createdAt: at, number, previousRevisionId, restoredFromRevisionId, comment, ...headOf(snapshot) };
       s.snapshots.add({ revisionId: revision.id, snapshot });
       s.revisions.add(revision);
       return revision;
@@ -807,9 +863,9 @@ const VKProjects = (() => {
         for (const x of [...payload.calculations, ...payload.revisions]) fresh(x.id);
         await touchWorkspace(s);
         for (const { snapshot, ...x } of payload.revisions) {
-          const { calcVersion, methodVersion, snapshotVersion, summary } = snapshot, id = linked(x.id);
+          const id = linked(x.id);
           s.snapshots.add({ revisionId: id, snapshot });
-          s.revisions.add({ ...x, id, calculationId: linked(x.calculationId), previousRevisionId: linked(x.previousRevisionId), restoredFromRevisionId: linked(x.restoredFromRevisionId), calcVersion, methodVersion, snapshotVersion, summary });
+          s.revisions.add({ ...x, id, calculationId: linked(x.calculationId), previousRevisionId: linked(x.previousRevisionId), restoredFromRevisionId: linked(x.restoredFromRevisionId), ...headOf(snapshot) });
         }
         for (const x of payload.calculations) s.calculations.add({ ...x, id: linked(x.id), projectId: linked(x.projectId), currentRevisionId: linked(x.currentRevisionId), metaVersion: 1 });
         for (const x of payload.drafts) s.drafts.add({ ...x, draftId: newId(), projectId: kind === "recovery" ? projects[0].id : linked(x.projectId), calculationId: linked(x.calculationId), baseRevisionId: linked(x.baseRevisionId) });
