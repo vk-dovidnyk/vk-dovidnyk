@@ -198,13 +198,12 @@
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/roof-runoff-core.js"></script>
+<script src="../assets/places.js"></script>
 <script>
 (() => {
 "use strict";
 const $ = (id) => document.getElementById(id), R = RoofRunoff, { M, esc } = Calc, { fmt, sig, k2 } = R;
-const CALC_VERSION = $("calcVersion").textContent, KEY = "vk-roof-runoff-v1", RAIN_FILE = "../data/library/normative/dbn-v2-5-75-tables-a1-a9-rainfall.csv";
-// Набір даних і дата його останньої звірки, як у каталозі бібліотеки.
-const RAIN_SET = { id: "DBN75-RAIN", verified: "2026-12-28" };
+const CALC_VERSION = $("calcVersion").textContent, KEY = "vk-roof-runoff-v1", RAIN_SET = VKPlaces.DATASETS.rain;
 const setQuick = Calc.quick($("quick"), $("result"));
 
 /* ---------- Дані ---------- */
@@ -322,32 +321,10 @@ function save() {
 
 /* ---------- Таблиця А.1 ---------- */
 
-function parseCsv(text) {
-  const rows = [[""]];
-  let quoted = false;
-  for (let i = text.charCodeAt(0) === 0xfeff ? 1 : 0; i < text.length; i++) {
-    const c = text[i], row = rows[rows.length - 1];
-    if (quoted) { if (c !== '"') row[row.length - 1] += c; else if (text[i + 1] === '"') { row[row.length - 1] += '"'; i++; } else quoted = false; }
-    else if (c === '"') quoted = true;
-    else if (c === ",") row.push("");
-    else if (c === "\n") rows.push([""]);
-    else if (c !== "\r") row[row.length - 1] += c;
-  }
-  const [head, ...body] = rows;
-  return body.filter((r) => r.length === head.length).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
-}
-const clean = (s) => s.toLowerCase().replace(/['`ʼ’«»]/g, "").replace(/[-–]/g, " ").replace(/\s+/g, " ").trim();
-const cityName = (c) => c.currentName && clean(c.currentName) !== clean(c.name) ? `${c.name} (${c.currentName})` : c.name;
+const { clean, recordName: cityName } = VKPlaces;
 async function loadCities() {
   try {
-    const response = await fetch(RAIN_FILE);
-    if (!response.ok) throw new Error(String(response.status));
-    const number = (s) => (s === "" ? null : Number(s));
-    // Записи таблиці А.9 не мають q₂₀ і n, тому вибрати їх не можна.
-    cities = parseCsv(await response.text()).map((x) => ({ name: x.name, currentName: x.current_name, region: x.climate_region, gamma: number(x.gamma), q20: number(x.q20_l_s_ha), mr: number(x.mr), n1: number(x.n1), n2: number(x.n2), n3: number(x.n3), n4: number(x.n4) }))
-      .filter((c) => c.q20 > 0 && c.n1 > 0 && c.n2 > 0 && c.n3 > 0 && c.n4 > 0).sort((a, b) => a.name.localeCompare(b.name, "uk"));
-    if (!cities.length) throw new Error("порожньо");
-    for (const c of cities) c.find = clean(`${c.name} ${c.currentName} ${c.region}`);
+    cities = await VKPlaces.rainCities();
     $("cityError").hidden = true;
   } catch (e) {
     cities = null;

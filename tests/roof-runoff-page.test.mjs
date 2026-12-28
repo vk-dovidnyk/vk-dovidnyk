@@ -336,7 +336,8 @@ test("звіт: три види, усі дані, джерела, орієнта
 
 test("дата звірки таблиці дощів у звіті така сама, як у каталозі бібліотеки", async () => {
   const html = await readFile(new URL("calculators/roof-runoff.html", root), "utf8"), catalog = await readFile(new URL("data/library/catalog.csv", root), "utf8");
-  const verified = html.match(/RAIN_SET = \{ id: "DBN75-RAIN", verified: "([\d-]+)" \}/)[1];
+  assert.match(html, /RAIN_SET = VKPlaces\.DATASETS\.rain;/);
+  const verified = (await readFile(new URL("assets/places.js", root), "utf8")).match(/id: "DBN75-RAIN", verified: "([\d-]+)"/)[1];
   assert.match(catalog.split("\n").find((x) => x.startsWith("DBN75-RAIN,")), new RegExp(`,partially_verified,${verified},`));
   const version = html.match(/id="calcVersion">([\d.]+)</)[1];
   assert.match(await readFile(new URL("calculators/data/roof-runoff/README.txt", root), "utf8"), new RegExp(`^Версія ${version}, методика 1\\.0`, "m"));

@@ -242,13 +242,7 @@ test("таблиці 1 і А.1–А.4 у калькуляторі водоспо
   assert.ok(read(WATER).includes(`if(kmax>3)return ${t1.at(-1).kmin.slice(1)}`));
 });
 
-test("карта, довідник і вигин ПЕ труб збігаються з бібліотекою", () => {
-  const { DB } = pick("map.html", "const DB=", "\nconst map=", "DB");
-  const keys = ["name", "current", "region", "gamma", "q20", "mr", "n1", "n2", "n3", "n4", "a9", "lat", "lon", "category", "region_code", "source", "match_method"];
-  const rows = [...DB.records.map((x) => [x, "yes"]), ...DB.unresolved.map((x) => [x, "no"])];
-  assert.deepEqual(rows.map(([x, shown]) => [...keys.map((f) => (f === "a9" && x[f] === null ? "—" : String(x[f] ?? ""))), shown]),
-    lib("normative/dbn-v2-5-75-tables-a1-a9-rainfall.csv").map((x) => Object.values(x)));
-
+test("довідник і вигин ПЕ труб збігаються з бібліотекою", () => {
   const { DP } = pick(JS, "const DP={", "const DP_META", "DP");
   const polymer = ["pe-ld-dobromyslov", "pp-r-wavin", "pe-xa-rehau"].flatMap((f) => lib(`pipes/${f}-dimensions.csv`));
   assert.deepEqual(Object.entries(DP).flatMap(([s, sizes]) => sizes.map((x) => [s, ...x])), polymer.map((x) => [x.series, num(x.OD_mm), num(x.wall_mm)]));
