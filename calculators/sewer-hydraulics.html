@@ -641,7 +641,7 @@ function showSteps({r,p,D,fill,i,method,actualQ}){
  step("A","Площа потоку A","area",`${sig(D)}²/8·(${sig(r.theta)} − sin ${sig(r.theta)})`,r.A,"м²");
  step("R","Гідравлічний радіус R","radius",`A/χ = ${sig(r.A)}/${sig(r.chi)}`,r.R,"м");
  if(method==="delta"){
-  step("Re","Число Рейнольдса Re","reynolds",`v·4R/ν = ${sig(r.v)}·4·${sig(r.R)}/${sig(p.nu*1e6)}·10⁻⁶`,r.Re);
+  step("Re","Число Рейнольдса Re","reynolds",`v·4R/ν = ${sig(r.v)}·4·${sig(r.R)}/(${sig(p.nu*1e6)}·10⁻⁶)`,r.Re);
   step("lambda","Коефіцієнт λ, формула (15)","dbn-15",`1/√λ = −2·lg(${sig(p.deltaCm)}/(13,68·${sig(r.R*100)}) + ${sig(p.a2)}/${sig(r.Re)})`,r.lambda);
   step("v","Швидкість v із формули (14)","dbn-14",`√(8·R·g·i/λ) = √(8·${sig(r.R)}·9,80665·${sig(i)}/${sig(r.lambda)})`,r.v,"м/с");
  }else if(method==="n1"){
