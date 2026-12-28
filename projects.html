@@ -123,13 +123,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
-<script src="assets/projects.js?v=9157cff3"></script>
+<script src="assets/projects.js?v=ea5fd751"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
 (() => {
   "use strict";
-  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" } };
+  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" }, "sewer-hydraulics": { name: "Самопливна каналізація", page: "calculators/sewer-hydraulics.html" } };
   const FIELDS = [["name", "Назва проєкту"], ["code", "Шифр"], ["client", "Замовник"], ["place", "Місце"], ["author", "Виконавець"], ["note", "Примітка"]];
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => x !== null && x !== "" && x !== false)); return node; };
@@ -147,6 +147,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const replacedNote = (replaced) => replaced?.length ? ` Пошкоджені символи замінено в полях: ${[...new Set(replaced)].join(", ")}.` : "";
   // Розрахунок новішої версії сайту сторінка лише показує: назву, дати та спільну частину знімка.
   const calculatorName = (x) => Object.hasOwn(CALCULATORS, x.calculatorId) ? CALCULATORS[x.calculatorId].name : "Невідомий калькулятор";
+  const calculatorLinks = () => Object.values(CALCULATORS).flatMap(({ name, page }, i) => [i ? " або " : "", el("a", { href: page }, `«${name}»`)]).filter(Boolean);
   const calculatorUrl = (calculatorId, kind, id) => `${CALCULATORS[calculatorId].page}#${kind}=${id}`;
 
   const state = { store: null, stopped: false, project: null, calculations: [], drafts: [], fieldState: "" };
@@ -245,7 +246,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
 
   function renderList(projects, chosen) {
-    if (!projects.length) return $("projectList").replaceChildren(el("div", { className: "panel" }, line("", "Проєктів ще немає. Створіть перший або збережіть розрахунок із калькулятора ", el("a", { href: CALCULATORS["water-pressure"].page }, "«Напірний водопровід»"), " кнопкою «Зберегти в проєкт».")));
+    if (!projects.length) return $("projectList").replaceChildren(el("div", { className: "panel" }, line("", "Проєктів ще немає. Створіть перший або збережіть розрахунок із калькулятора ", ...calculatorLinks(), " кнопкою «Зберегти в проєкт».")));
     $("projectList").replaceChildren(el("ul", { className: "list" }, projects.map((x) => {
       const link = keyed(el("a", { href: `#project=${x.id}` }, el("div", {}, el("strong", {}, x.name), el("span", {}, `${calculations(x.calculationCount)} · змінено ${day(x.updatedAt)}`)), x.id === chosen && el("span", {}, "Відкрито")), `project:${x.id}`);
       if (x.id === chosen) link.setAttribute("aria-current", "true");
@@ -255,15 +256,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 
   function resultOf(summary) {
     if (!summary) return ["—"];
-    const { itemCount, warningCount, values } = summary;
+    const { itemCount, warningCount, failedCount, manualCheckCount, values } = summary;
     // Одиниця не відривається від числа й не ділиться на два рядки.
     const unit = (x) => "\u00a0" + x.unit.replace("/", "/\u2060"), out = [], text = (x) => `${x.label} = ${x.text}${unit(x)}`, [a, b] = values;
-    if (itemCount === 1) out.push(...values.map((x) => el("span", {}, text(x))));
+    if (itemCount === 1) out.push(...values.flatMap((x, i) => [...(i ? [el("br")] : []), el("span", {}, text(x))]));
     else {
       out.push(el("span", {}, segments(itemCount)));
       out.push(...(a?.key === "vMin" && b?.key === "vMax" ? [a.text === b.text ? `v = ${a.text}${unit(a)}` : `v від ${a.text} до ${b.text}${unit(a)}`] : values.map(text)).map((x) => el("span", { className: "sub" }, x)));
     }
-    if (warningCount) out.push(el("span", { className: "sub warn" }, itemCount === 1 ? "Є застереження" : `Із застереженнями: ${warningCount}`));
+    // Де калькулятор розрізняє причини, кожна має свій рядок; нульових не показуємо.
+    if (failedCount !== undefined && manualCheckCount !== undefined) {
+      const rows = [["Не виконано вимоги", failedCount], ["Перевірити вручну", manualCheckCount], ["Є застереження", warningCount - failedCount - manualCheckCount]];
+      out.push(...rows.filter(([, n]) => n > 0).map(([label, n]) => el("span", { className: "sub warn" }, `${label}: ${n}`)));
+    } else if (warningCount) out.push(el("span", { className: "sub warn" }, itemCount === 1 ? "Є застереження" : `Із застереженнями: ${warningCount}`));
     return out;
   }
 
@@ -291,7 +296,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
 
   function renderCalculations() {
-    if (!state.calculations.length) return line("", "У проєкті ще немає розрахунків. Відкрийте калькулятор ", el("a", { href: CALCULATORS["water-pressure"].page }, "«Напірний водопровід»"), ", додайте ділянки до відомості й натисніть «Зберегти в проєкт».");
+    if (!state.calculations.length) return line("", "У проєкті ще немає розрахунків. Відкрийте калькулятор ", ...calculatorLinks(), ", додайте ділянки до відомості й натисніть «Зберегти в проєкт».");
     // Спершу розрахунки без об'єкта звичайним списком, далі смуги за об'єктами в порядку їх появи.
     const groups = new Map([["", []]]);
     for (const x of state.calculations) groups.set(x.object, [...groups.get(x.object) ?? [], x]);

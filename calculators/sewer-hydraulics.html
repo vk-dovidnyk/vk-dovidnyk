@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<title>Гідравлічний розрахунок самопливної каналізації v0.7.1 — ВК / ЗВК Довідник</title>
+<html lang="uk"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<title>Гідравлічний розрахунок самопливної каналізації v0.8.0 — ВК / ЗВК Довідник</title>
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/calc.css">
 <style>
@@ -11,6 +11,7 @@
 #scheme .dim{fill:none;stroke:var(--muted);stroke-width:1.5}#scheme .dim.loss{stroke:var(--accent)}
 .chips span{white-space:nowrap}#diameterSource:empty{display:none}
 @media(min-width:861px){.field:has(>#pipeClass){grid-column:span 1}.field:has(>#pipeClass:not([hidden])){grid-column:span 1}#pipeClassField:not([hidden])+.field{grid-column:span 3}#pipeClass{padding:0 0 0 6px;font-size:14px}#materialField{grid-column:span 2}#materialField:has(+#pipeClassField[hidden]){grid-column:span 3}#pipeClassField[hidden]+.field{grid-column:span 3}}
+.history-table .mini{margin:0 4px 4px 0}.history-table tr.editing{background:var(--tint)}.row-note{display:block;color:var(--muted);font-size:13px}.edit-note{margin:0;padding:8px 12px;border-radius:8px;background:var(--tint);font-size:14px;font-weight:500}
 @page{size:A4 landscape;margin:12mm}
 </style>
 <script>document.documentElement.classList.add("js")</script></head><body>
@@ -34,6 +35,8 @@
 <p><strong>Ще не звірено:</strong> розміри труб зі стандартами, довідкові n₁ і коефіцієнти Маннінга.</p>
 <p><strong>Лишається ручною перевіркою:</strong> таблиця 6, коли внутрішній діаметр не потрапляє в жоден її рядок; діаметр (п. 8.3.1) без вказаного розташування мережі; ухили-винятки (п. 8.5.1). Де висновку немає, калькулятор пише «Перевірте».</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel project-bar no-print" id="projectBar" aria-label="Проєкт" hidden></section>
+<section class="panel no-print" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <input id="mode" type="hidden" value="solve">
 <div class="work">
 <section class="panel input-panel">
@@ -75,7 +78,7 @@
 <div id="metrics"></div>
 <div id="resultIntro" class="status info" role="status"></div>
 <div id="scheme"></div>
-<div class="actions"><button class="btn primary" id="addSegment" type="button" disabled>Додати до відомості</button></div>
+<div class="actions"><button class="btn primary" id="addSegment" type="button" disabled>Додати до відомості</button><button class="btn" id="cancelEdit" type="button" hidden>Скасувати редагування</button></div>
 <p class="add-state" id="addState" role="status"></p>
 </section>
 <section class="panel checks-panel"><h2>Перевірки й проміжні числа</h2>
@@ -85,9 +88,9 @@
 </div>
 <section class="panel steps-panel"><h2>Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
 <section class="panel history-panel print-area">
-<div class="print-only"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong>Самопливна каналізація, версія 0.7.1</div><div id="printDate" style="flex:none"></div></div>
-<div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="no-print" id="historyStored">Відомість зберігається в цьому браузері.</p></div><div class="actions no-print"><button class="btn" id="clearHistory" type="button">Очистити</button><button class="btn" id="printHistory" type="button">Друк відомості</button></div></div>
-<p class="history-state no-print" id="historyState" role="status" hidden></p>
+<div class="print-only"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong>Самопливна каналізація, версія <span id="calcVersion">0.8.0</span></div><div id="printDate" style="flex:none"></div></div>
+<div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="no-print" id="historyStored">Відомість зберігається в цьому браузері.</p></div><div class="actions no-print"><button class="btn primary" type="button" id="saveToProject" hidden>Зберегти в проєкт</button><button class="btn" id="clearHistory" type="button">Очистити</button><button class="btn" id="printHistory" type="button">Друк відомості</button></div></div>
+<p class="history-state no-print" id="historyState" role="status" hidden></p><p class="edit-note no-print" id="editNote" role="status" hidden></p><div class="project-saved no-print" id="projectSaved" role="status" hidden></div>
 <div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>ID,&nbsp;мм</th><th>Ухил i</th><th>Q, л/с</th><th>h/D</th><th>v,&nbsp;м/с</th><th>Метод і шорсткість</th><th>Зауваження</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"></tbody></table></div>
 </section>
 <section class="panel docs"><h2>Подробиці й методика</h2>
@@ -146,18 +149,29 @@
 </section>
 </main>
 <a class="quick no-print" id="quick" href="#result" hidden></a>
-<footer>Допоміжний розрахунковий інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта. Версія 0.7.1.</footer>
+<footer>Допоміжний розрахунковий інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта. Версія 0.8.0.</footer>
 </div></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
+<script src="../assets/projects.js?v=ea5fd751"></script>
+<script src="../assets/projects-calculator.js?v=b8e5eaca"></script>
+<script src="../assets/projects-sewer-hydraulics.js?v=eaee0b11"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = "vk-sewer-calculator-history-v1";
+// Версія методики змінюється разом із будь-якою формулою, таблицею, межею чи висновком: паспорт у calculators/data/sewer-hydraulics.
+const CALC_VERSION=$("calcVersion").textContent,METHOD_VERSION="1.0",NORMS_CHECKED_AT="2026-12-28";
 const {M,esc}=Calc;
-const history=Calc.store(STORAGE_KEY,()=>renderHistory());
+// Режим сторінки визначає адреса. compare — прихована ізольована копія для порівняння чисел: сховища вона не має.
+// У режимі проєкту відомість живе в пам'яті сторінки: ключ звичайної відомості не читається й не змінюється.
+const COMPARE_MODE=parent!==window&&location.hash==="#compare"&&new URLSearchParams(location.search).has("compare"),PROJECT_MODE=!COMPARE_MODE&&/^#(calculation|draft)=/.test(location.hash);
+const projectSheet=COMPARE_MODE||PROJECT_MODE?{records:[],save(list){this.records=list;}}:null;
+let editing=null,cleanInputs="",onSheetChange=()=>{};
+const history=Calc.store(STORAGE_KEY,()=>{renderHistory();if(projectSheet)onSheetChange();},projectSheet);
 let network = "domestic", lastResult = null;
 const setQuick = Calc.quick(document.getElementById("quick"), document.getElementById("result"));
+// ЯДРО: початок. Відбиток цих частин записано в тесті: зміна потребує нової версії методики.
 const materials = {
  concrete:{name:"Залізобетон",manning:0.013,manningSource:"PPI Handbook of PE Pipe, 2nd ed., Table 2-11: typical design n=0,013 for concrete; довідкове, не ДБН.",n1:0.014,n1Source:"Лукиних А. А., Лукиних Н. А., 1974, вступ: n₁=0,014 для самопливних бетонних і залізобетонних колекторів",delta:0.20,a2:100,source:"ДБН В.2.5-75:2013 зі Зміною №1, таблиця 5"},
  pvc:{name:"ПВХ",manning:0.009,manningSource:"Uni-Bell PVC Pipe Design and Construction Handbook, 2012, ch. 9, p. 9.82: n=0,009 для гідравлічного проєктування самопливної каналізації з PVC.",n1:null,n1Source:"Автоматичне n₁ не встановлюється",delta:0.006,a2:20,source:"ДБН В.2.5-75:2013 зі Зміною №1, таблиця 5"},
@@ -187,6 +201,7 @@ const pipeData = {
  steel:{kind:"manual",standard:"EN 10220:2002 / EN 10217: зовнішні діаметри; ID залежить від вибраної товщини стінки",sizes:[[100,114.3],[125,139.7],[150,168.3],[200,219.1],[250,273.0],[300,323.9],[350,355.6],[400,406.4],[450,457.0],[500,508.0],[600,610.0],[700,711.0],[800,813.0],[900,914.0],[1000,1016.0]]},
  corrugated:{kind:"profile",standard:"EN 13476-3; довідковий профіль із технічного каталогу двостінних труб; розміри залежать від конструкції",sizes:[[110,94],[160,138],[200,173],[250,216],[315,270],[400,345],[500,430],[630,545],[800,769],[1000,850],[1200,1025]]}
 };
+// ЯДРО: кінець.
 const num=id=>Number($(id).value);
 const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("uk-UA",{maximumFractionDigits:d,minimumFractionDigits:0}):"—";
 function setNetwork(n){
@@ -198,6 +213,7 @@ function setNetwork(n){
  renderSites();
  updateMethodControls();
 }
+// ЯДРО: початок.
 function geometry(D,h){
  const r=D/2;
  if(h<=0)return {A:0,chi:0,R:0,theta:0};
@@ -295,12 +311,14 @@ const sites={
  domestic:[["","Не вказано"],["street","Вулична мережа"],["block","Внутрішньоквартальна мережа"],["lowrise","Малоповерхова забудова, стоків до 300 м³/добу"],["industrial","Виробнича каналізація, діаметр за технологічним розрахунком"]],
  storm:[["","Не вказано"],["street","Вулична мережа"],["block","Внутрішньоквартальна мережа"],["inlet","Приєднання дощоприймача"]]
 };
+// ЯДРО: кінець.
 const siteName=()=>$("site").value?sites[network].find(x=>x[0]===$("site").value)[1]:"";
 function renderSites(){
  const was=$("site").value;
  $("site").innerHTML=sites[network].map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("");
  $("site").value=sites[network].some(x=>x[0]===was)?was:"";
 }
+// ЯДРО: початок.
 // Діаметр із позначення труби (DN або DN/OD). Для власного діаметра його немає.
 function nominalDiameter(){
  const data=pipeData[$("material").value],idx=$("pipeSize").value;
@@ -310,42 +328,50 @@ function nominalDiameter(){
 function checkDiameter(ID,nominal,net,site){
  const limits=minDiameter[net],need=limits[site],largest=Math.max(...Object.values(limits)),id=fmt(ID,1);
  const rare=(nominal??ID)<250?" Застосування на самопливній каналізації труб діаметром менше ніж 250 мм може призводити до збільшення аварійної закупорки мереж та до необхідності їх промивання. За необхідності допускається приймати найменші діаметри, зазначені в п. 8.3.1 для відповідних типів мереж.":"";
- if(site==="industrial")return {warn:true,text:"Діаметр виробничої каналізації підтвердьте технологічним розрахунком: п. 8.3.1 допускає тоді навіть менше 150 мм. Найменші швидкості беруть за галузевими нормами; таблиця 6 підходить лише для стоків, близьких до побутових."};
- if(site==="inlet")return {warn:true,text:"Для приєднання дощоприймача п. 8.3.1 окремого діаметра не наводить, перевірте його вручну."};
+ const actual=fact("Внутрішній діаметр",ID,"мм"),references=["dbn75-8.3.1"],from=(name,value)=>[limit(name,"≥",value,"мм")];
+ if(site==="industrial")return {actual,references,reason:"Діаметр для виробничих стоків визначають технологічним розрахунком (п. 8.3.1).",warn:true,text:"Діаметр виробничої каналізації підтвердьте технологічним розрахунком: п. 8.3.1 допускає тоді навіть менше 150 мм. Найменші швидкості беруть за галузевими нормами; таблиця 6 підходить лише для стоків, близьких до побутових."};
+ if(site==="inlet")return {actual,references,reason:"П. 8.3.1 окремого діаметра для приєднання дощоприймача не наводить.",warn:true,text:"Для приєднання дощоприймача п. 8.3.1 окремого діаметра не наводить, перевірте його вручну."};
  if(!need){
-  if(ID>=largest)return {ok:true,text:`Внутрішній діаметр ${id} мм не менший за ${largest} мм, найбільшу з вимог п. 8.3.1 для цієї мережі.${rare}`};
+  if(ID>=largest)return {actual,references,limits:from("Найбільша з вимог п. 8.3.1 для цієї мережі",largest),ok:true,text:`Внутрішній діаметр ${id} мм не менший за ${largest} мм, найбільшу з вимог п. 8.3.1 для цієї мережі.${rare}`};
   const list=net==="domestic"?"вулична 200 мм, внутрішньоквартальна 150 мм, малоповерхова забудова зі стоками до 300 м³/добу 150 мм":"вулична 250 мм, внутрішньоквартальна 200 мм";
-  return {warn:true,text:`Найменший діаметр за п. 8.3.1 не перевірено: вкажіть розташування мережі. Вимоги: ${list}.`};
+  return {actual,references,reason:"Розташування мережі не вказано, а від нього залежить найменший діаметр.",warn:true,text:`Найменший діаметр за п. 8.3.1 не перевірено: вкажіть розташування мережі. Вимоги: ${list}.`};
  }
- if(ID>=need)return {ok:true,text:`Внутрішній діаметр ${id} мм; найменший за п. 8.3.1 ${need} мм.${rare}`};
- if(nominal!==null&&nominal<need)return {ok:false,text:`Діаметр труби ${nominal} мм менший за найменший ${need} мм за п. 8.3.1.`};
- return {warn:true,text:`Внутрішній діаметр ${id} мм менший за ${need} мм за п. 8.3.1${nominal!==null?`, а позначення труби (${nominal} мм) ні`:", умовний діаметр не вказано"}. ДБН не уточнює, який діаметр брати, перевірте вручну.`};
+ if(ID>=need)return {actual,references,limits:from("Найменший діаметр за п. 8.3.1",need),ok:true,text:`Внутрішній діаметр ${id} мм; найменший за п. 8.3.1 ${need} мм.${rare}`};
+ if(nominal!==null&&nominal<need)return {actual:fact("Діаметр із позначення труби",nominal,"мм"),references,limits:from("Найменший діаметр за п. 8.3.1",need),ok:false,text:`Діаметр труби ${nominal} мм менший за найменший ${need} мм за п. 8.3.1.`};
+ return {actual,references,limits:from("Найменший діаметр за п. 8.3.1",need),reason:"ДБН не уточнює, чи діаметр у п. 8.3.1 є внутрішнім, чи умовним.",warn:true,text:`Внутрішній діаметр ${id} мм менший за ${need} мм за п. 8.3.1${nominal!==null?`, а позначення труби (${nominal} мм) ні`:", умовний діаметр не вказано"}. ДБН не уточнює, який діаметр брати, перевірте вручну.`};
 }
 // velocity: швидкість за найбільшого розрахункового наповнення та її межа, якщо вона визначена.
 function checkSlope(i,ID,nominal,material,net,site,velocity){
  const at=(a,b)=>a>=b-1e-12,slope=fmt(i,5);
  // Без розташування дощової мережі невідомо, чи це приєднання дощоприймача, тому «Виконано» не пишемо.
  const inletUnknown=net==="storm"&&!site&&!at(i,inletSlope),inletNote=inletUnknown?" Вкажіть розташування мережі: для приєднання дощоприймача потрібно не менше 0,02.":"";
- const pass=text=>inletUnknown?{warn:true,text:text+inletNote}:{ok:true,text};
- if(site==="inlet")return at(i,inletSlope)?{ok:true,text:`Ухил ${slope}; найменший для приєднання дощоприймача за п. 8.5.1 0,02.`}:{ok:false,text:`Ухил ${slope} менший за найменший для приєднання дощоприймача 0,02 (п. 8.5.1).`};
+ const actual=fact("Ухил i",i),references=["dbn75-8.5.1"],inletLimit=limit("Приєднання дощоприймача","≥",inletSlope),inletReason="Розташування не вказано: для приєднання дощоприймача межа інша.";
+ const pass=(text,facts)=>inletUnknown?{actual,references,...facts,limits:[...facts.limits,inletLimit],reason:inletReason,warn:true,text:text+inletNote}:{actual,references,...facts,ok:true,text};
+ if(site==="inlet")return at(i,inletSlope)?{actual,references,limits:[inletLimit],ok:true,text:`Ухил ${slope}; найменший для приєднання дощоприймача за п. 8.5.1 0,02.`}:{actual,references,limits:[inletLimit],ok:false,text:`Ухил ${slope} менший за найменший для приєднання дощоприймача 0,02 (п. 8.5.1).`};
  const d=nominal??ID;
- if(d<150)return {warn:true,text:"Для труб менших за 150 мм п. 8.5.1 ухилу не наводить, перевірте його вручну."+inletNote};
- if(nominal===null&&d>200&&d<250&&!at(i,minSlope[200][0]))return {warn:true,text:`Умовний діаметр не вказано. Якщо це труба 200 мм, рекомендований найменший ухил ${fmt(minSlope[200][0],3)} (п. 8.5.1), а у вас ${slope}. Перевірте вручну.`+inletNote};
+ if(d<150)return {actual,references,reason:"П. 8.5.1 не наводить ухилу для труб, менших за 150 мм.",warn:true,text:"Для труб менших за 150 мм п. 8.5.1 ухилу не наводить, перевірте його вручну."+inletNote};
+ if(nominal===null&&d>200&&d<250&&!at(i,minSlope[200][0]))return {actual,references,limits:[limit("Рекомендований для труби 200 мм","≥",minSlope[200][0])],reason:"Умовний діаметр не вказано, тому невідомо, чи це труба 200 мм.",warn:true,text:`Умовний діаметр не вказано. Якщо це труба 200 мм, рекомендований найменший ухил ${fmt(minSlope[200][0],3)} (п. 8.5.1), а у вас ${slope}. Перевірте вручну.`+inletNote};
  if(d>200){
-  if(site==="industrial")return {warn:true,text:"Найменший ухил виробничої каналізації залежить від найменшої швидкості за галузевими нормами, перевірте його вручну (п. 8.5.1, примітка 2 до таблиці 6)."};
-  if(!velocity)return {warn:true,text:"Найменший ухил залежить від найменшої швидкості за таблицею 6 (п. 8.5.1), а її для цієї труби треба визначити вручну."+inletNote};
+  if(site==="industrial")return {actual,references:["dbn75-8.5.1","dbn75-t6-n2"],reason:"Найменшу швидкість, від якої залежить ухил, для виробничих стоків беруть за галузевими нормами.",warn:true,text:"Найменший ухил виробничої каналізації залежить від найменшої швидкості за галузевими нормами, перевірте його вручну (п. 8.5.1, примітка 2 до таблиці 6)."};
+  if(!velocity)return {actual,references,reason:"Найменшу швидкість за таблицею 6, від якої залежить ухил, для цієї труби треба визначити вручну.",warn:true,text:"Найменший ухил залежить від найменшої швидкості за таблицею 6 (п. 8.5.1), а її для цієї труби треба визначити вручну."+inletNote};
   const text=`Швидкість за найбільшого розрахункового наповнення з ухилом ${slope} ${fmt(velocity.v,3)} м/с; найменша ${fmt(velocity.min,2)} м/с (п. 8.5.1).`;
-  return velocity.v>=velocity.min?pass(text):{ok:false,text};
+  const facts={actual:fact("Швидкість за найбільшого розрахункового наповнення",velocity.v,"м/с"),limits:[limit("Найменша швидкість","≥",velocity.min,"м/с")],references:["dbn75-8.5.1","dbn75-8.4.1",...(velocity.references??[])]};
+  return velocity.v>=velocity.min?pass(text,facts):{...facts,ok:false,text};
  }
  const rows=d===150||d===200?[d]:[150,200],plastic=["pvc","pe","pp"].includes(material),known=!["corrugated","other"].includes(material);
  const good=Math.max(...rows.map(x=>minSlope[x][0])),low=Math.min(...rows.map(x=>minSlope[x][plastic||!known?2:1]));
  const forPipe=rows.length===1?`для труби ${d} мм`:"для труб 150 і 200 мм (вашого діаметра в п. 8.5.1 немає)";
+ const limits=rows.flatMap(x=>[limit(`Рекомендований для труби ${x} мм`,"≥",minSlope[x][0]),...(plastic?[]:[limit(`Виняток для труби ${x} мм`,"≥",minSlope[x][1])]),...(plastic||!known?[limit(`Виняток для пластмасової труби ${x} мм`,"≥",minSlope[x][2])]:[])]);
  const values=(k)=>rows.map(x=>fmt(minSlope[x][k],3)).join(" і ");
- if(at(i,good))return pass(`Ухил ${slope}; рекомендований найменший ${forPipe} ${values(0)} (п. 8.5.1).`);
+ if(at(i,good))return pass(`Ухил ${slope}; рекомендований найменший ${forPipe} ${values(0)} (п. 8.5.1).`,{limits});
  const exception=known?values(plastic?2:1):`${values(1)}, для пластмасових ${values(2)}`;
- if(at(i,low))return {warn:true,text:`Ухил ${slope}: рекомендований найменший ${forPipe} ${values(0)}, виняток ${exception} (п. 8.5.1). Виняток допускається лише для окремих ділянок за місцевими умовами, його треба обґрунтувати.${inletNote}`};
- return {ok:false,text:`Ухил ${slope} менший навіть за виняток ${exception} ${forPipe} (п. 8.5.1).`};
+ if(at(i,low))return {actual,references,limits,reason:"Виняток допускається лише для окремих ділянок за місцевими умовами, його треба обґрунтувати.",warn:true,text:`Ухил ${slope}: рекомендований найменший ${forPipe} ${values(0)}, виняток ${exception} (п. 8.5.1). Виняток допускається лише для окремих ділянок за місцевими умовами, його треба обґрунтувати.${inletNote}`};
+ return {actual,references,limits,ok:false,text:`Ухил ${slope} менший навіть за виняток ${exception} ${forPipe} (п. 8.5.1).`};
 }
+// Перевірка має текст для екрана й структуровані дані для проєкту та звіту: що порівняли (actual), межі (limits),
+// чому немає автоматичного висновку (reason) і на які пункти спирається (references, назви в assets/projects-sewer-hydraulics.js).
+const fact=(name,value,unit="")=>({name,value,unit}),limit=(name,op,value,unit="")=>({name,op,value,unit});
+// ЯДРО: кінець.
 function metric(k,v,u,cls){return `<div class="metric${cls?" "+cls:""}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u||""}</div></div>`;}
 function status(msg,kind="warn"){return `<div class="status ${kind}">${msg}</div>`;}
 function chip(x){return `<span>${x}</span>`;}
@@ -441,11 +467,15 @@ function selectedNu(){
  return num("nuValue");
 }
 // Записи відомості показуємо лише як текст: у назві ділянки можуть бути знаки розмітки.
+const INPUT_IDS=["network","mode","material","pipeClass","pipeSize","diameter","od","site","calcMethod","viscosityMode","nuValue","roughness","manningN","deltaValue","a2Value","flow","fill","slope","returnPeriod","designation","segmentName"];
+const hasInputs=x=>!!x.inputs&&!!x.results&&INPUT_IDS.every(id=>typeof x.inputs[id]==="string");
 function renderHistory(){
  const items=history.list();
- $("historyBody").innerHTML=items.length?items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.segment||"—")}${history.isUnsaved(x)?'<span class="unsaved no-print">не збережено</span>':""}</td><td>${esc(x.network)}</td><td>${esc(x.designation||"ID "+x.ID+" мм")}</td><td>${esc(x.ID||"—")}</td><td>${esc(x.i||"—")}</td><td>${esc(x.Q)}</td><td>${esc(x.fill)}</td><td>${esc(x.v)}</td><td>${esc(x.method||"—")}<br>${esc(x.roughness||"—")}</td><td>${esc(x.notes||"—")}</td><td class="no-print"><button class="mini" type="button" data-del="${esc(x.id)}">Видалити</button></td></tr>`).join(""):'<tr><td colspan="12">Поки порожньо. Виконайте розрахунок і натисніть «Додати до відомості».</td></tr>';
- $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>history.save(history.list().filter(x=>String(x.id)!==b.dataset.del))));
- const problem=history.problem();$("historyState").textContent=problem;$("historyState").hidden=!problem;$("historyStored").hidden=!!problem;
+ $("historyBody").innerHTML=items.length?items.map((x,i)=>`<tr${editing?.key===String(x.id)?' class="editing"':""}><td>${i+1}</td><td>${esc(x.segment||"—")}${history.isUnsaved(x)?'<span class="unsaved no-print">не збережено</span>':""}</td><td>${esc(x.network)}</td><td>${esc(x.designation||"ID "+x.ID+" мм")}</td><td>${esc(x.ID||"—")}</td><td>${esc(x.i||"—")}</td><td>${esc(x.Q)}</td><td>${esc(x.fill)}</td><td>${esc(x.v)}</td><td>${esc(x.method||"—")}<br>${esc(x.roughness||"—")}</td><td>${esc(x.notes||"—")}</td><td class="no-print">${hasInputs(x)?`<button class="mini" type="button" data-edit="${esc(x.id)}">Змінити</button>`:""}<button class="mini" type="button" data-del="${esc(x.id)}">Видалити</button>${hasInputs(x)?"":'<span class="row-note">Лише перегляд: недостатньо вихідних даних</span>'}</td></tr>`).join(""):'<tr><td colspan="12">Поки порожньо. Виконайте розрахунок і натисніть «Додати до відомості».</td></tr>';
+ $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{if(editing?.key===b.dataset.del)stopEditing();history.save(history.list().filter(x=>String(x.id)!==b.dataset.del));}));
+ $("historyBody").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>startEditing(b.dataset.edit)));
+ if(editing)showEditing();
+ const problem=history.problem();$("historyState").textContent=problem;$("historyState").hidden=!problem;$("historyStored").hidden=!!problem||!!projectSheet;
 }
 function run(){
  const Ql=num("flow"),i=num("slope"),Dmm=num("diameter"),D=Dmm/1000,material=$("material").value,mode=$("mode").value;
@@ -469,6 +499,7 @@ function run(){
  if(!(D>0)){showError($("pipeSize").value==="manual"||$("diameter").value?"Внутрішній діаметр ID має бути числом, більшим за нуль.":"Введіть внутрішній діаметр ID: для цієї труби він залежить від товщини стінки й покриття.","warn");return;}
  if(!(i>0&&Number.isFinite(i+D)&&(mode==="capacity"||(Ql>0&&Number.isFinite(Ql))))){showError(mode==="capacity"?"Ухил має бути числом, більшим за нуль.":"Витрата й ухил мають бути числами, більшими за нуль.");return;}
  if(method==="delta"&&$("viscosityMode").value==="manual"&&!(nu>0)){showError("Введіть додатну кінематичну в'язкість ν.");return;}
+ // ЯДРО: початок.
  const q=Ql/1000;let h,r,roots=[],notes=[];
  let maxFill=network==="domestic"?(allowedFill(Dmm)??1):1;
  if(mode==="capacity"){
@@ -489,53 +520,101 @@ function run(){
  let checks=[],slopeVelocity=null;
  if(network==="domestic"){
   const lim=allowedFill(Dmm);
-  if(lim!==null&&$("site").value==="industrial")checks.push({warn:true,text:`Наповнення ${fmt(fill*100,1)} %; для побутової мережі граничне за таблицею 6 — ${fmt(lim*100,0)} %. П. 8.4.1 встановлює його саме для господарсько-побутової каналізації, тому для виробничих стоків межу візьміть за галузевими нормами або технологічним розрахунком і перевірте вручну.`});
-  else if(lim!==null)checks.push({ok:fill<=lim+1e-8,text:`Наповнення ${fmt(fill*100,1)} %; граничне за таблицею 6 — ${fmt(lim*100,0)} %.`});
-  else checks.push({warn:true,text:`Внутрішній діаметр ${fmt(Dmm,1)} мм не потрапляє в жоден рядок таблиці 6, а ДБН не уточнює, чи брати умовний. Межу наповнення перевірте вручну.`});
+  const industrial=$("site").value==="industrial",fillFacts={id:"fill-domestic",actual:fact("Наповнення h/D",fill),references:["dbn75-8.4.1","dbn75-8.4.7","dbn75-t6"],limits:lim===null?[]:[limit("Найбільше h/D за таблицею 6","≤",lim)],reason:industrial?"Таблиця 6 і п. 8.4.1 задають наповнення для господарсько-побутової мережі. Для виробничих стоків межу беруть за галузевими нормами або технологічним розрахунком.":lim===null?"Внутрішній діаметр не потрапляє в жоден рядок таблиці 6.":""};
+  if(lim!==null&&industrial)checks.push({...fillFacts,warn:true,text:`Наповнення ${fmt(fill*100,1)} %; для побутової мережі граничне за таблицею 6 — ${fmt(lim*100,0)} %. П. 8.4.1 встановлює його саме для господарсько-побутової каналізації, тому для виробничих стоків межу візьміть за галузевими нормами або технологічним розрахунком і перевірте вручну.`});
+  else if(lim!==null)checks.push({...fillFacts,ok:fill<=lim+1e-8,text:`Наповнення ${fmt(fill*100,1)} %; граничне за таблицею 6 — ${fmt(lim*100,0)} %.`});
+  else checks.push({...fillFacts,warn:true,text:`Внутрішній діаметр ${fmt(Dmm,1)} мм не потрапляє в жоден рядок таблиці 6, а ДБН не уточнює, чи брати умовний. Межу наповнення перевірте вручну.`});
   const vmin=minVelocity(Dmm,lim||fill,material);
-  if(vmin!==null&&$("site").value==="industrial")checks.push({warn:true,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; за таблицею 6 мінімальна ${fmt(vmin,2)} м/с. Для виробничих стоків межу беруть за галузевими нормами, перевірте вручну.`});
-  else if(vmin!==null)checks.push({ok:r.v>=vmin,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; мінімальна ${fmt(vmin,2)} м/с.`});
-  else checks.push({warn:true,text:"Мінімальну швидкість автоматично не визначено для цієї комбінації діаметра/наповнення."});
-  if(lim!==null&&vmin!==null)slopeVelocity={v:calcAt(D,D*lim,i,method,p).v,min:vmin};
+  // Примітка 1 діє для пластмасових труб 1000–2000 мм, примітка 2 для виробничих стоків.
+  const note1=["pvc","pe","pp"].includes(material)&&Dmm>=1000&&Dmm<=2000&&vmin!==null?["dbn75-t6-n1"]:[];
+  const speedFacts={id:"velocity-min",actual:fact("Швидкість v",r.v,"м/с"),references:["dbn75-8.4.1","dbn75-t6",...note1,...(industrial?["dbn75-t6-n2"]:[])],limits:vmin===null?[]:[limit("Найменша швидкість за таблицею 6","≥",vmin,"м/с")],reason:industrial?"Найменшу швидкість для виробничих стоків беруть за галузевими нормами або даними експлуатації (примітка 2 до таблиці 6).":vmin===null?"Для цього діаметра й наповнення таблиця 6 значення не дає.":""};
+  if(vmin!==null&&industrial)checks.push({...speedFacts,warn:true,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; за таблицею 6 мінімальна ${fmt(vmin,2)} м/с. Для виробничих стоків межу беруть за галузевими нормами, перевірте вручну.`});
+  else if(vmin!==null)checks.push({...speedFacts,ok:r.v>=vmin,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; мінімальна ${fmt(vmin,2)} м/с.`});
+  else checks.push({...speedFacts,warn:true,text:"Мінімальну швидкість автоматично не визначено для цієї комбінації діаметра/наповнення."});
+  if(lim!==null&&vmin!==null)slopeVelocity={v:calcAt(D,D*lim,i,method,p).v,min:vmin,references:["dbn75-t6",...note1]};
  }else{
   const P=num("returnPeriod"),vStorm=full.v;
   const special=Math.abs(P-.33)<.0001,vmin=special?.6:minVelocity(Dmm,1,material),both=special?null:stormPlasticRange(Dmm,material);
+  const speedFacts={id:"velocity-min",actual:fact("Швидкість за повного перерізу",vStorm,"м/с"),references:["dbn75-8.4.1","dbn75-t6",...(special?["dbn75-t6-n4"]:both?["dbn75-t6-n1"]:[])],
+   limits:both?[limit("За приміткою 1 до таблиці 6 (H/D = 0,80)","≥",both[0],"м/с"),...(both[1]===null?[]:[limit("За рядком таблиці 6","≥",both[1],"м/с")])]:vmin===null?[]:[limit(special?"За приміткою 4 до таблиці 6 (P = 0,33 року)":"Найменша швидкість за таблицею 6","≥",vmin,"м/с")],reason:""};
   if(both&&(both[1]===null||vStorm>=both[0]&&vStorm<both[1])){
-   checks.push({warn:true,text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с. Примітка 1 до таблиці 6 дає для пластмасових труб ${fmt(both[0],2)} м/с за наповнення H/D = 0,80, ${both[1]===null?"а рядка для цього діаметра в таблиці немає":`а сам рядок таблиці ${fmt(both[1],2)} м/с`}. Чи діє примітка за повного заповнення, ДБН не вказує, тому межу перевірте вручну.`});
-  }else if(both)checks.push({ok:vStorm>=both[1],text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с; мінімальна для перевірки ${fmt(vStorm>=both[1]?both[1]:both[0],2)} м/с.`});
-  else if(vmin!==null)checks.push({ok:vStorm>=vmin,text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с; мінімальна для перевірки ${fmt(vmin,2)} м/с.`});
-  else checks.push({warn:true,text:`Для P=${fmt(P,2)} роки критерій мінімальної швидкості потрібно звірити з таблицею 6 та примітками ДБН.`});
-  if(both)slopeVelocity=both[1]===null||vStorm>=both[0]&&vStorm<both[1]?null:{v:vStorm,min:vStorm>=both[1]?both[1]:both[0]};
-  else if(vmin!==null)slopeVelocity={v:vStorm,min:vmin};
-  checks.push({warn:true,text:"Розрахункове наповнення дощової мережі додатково перевірити за пп. 8.4.1 та 8.4.7 ДБН."});
+   checks.push({...speedFacts,reason:"Примітка 1 до таблиці 6 говорить про H/D = 0,80 і не вказує, чи діє за повного заповнення.",warn:true,text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с. Примітка 1 до таблиці 6 дає для пластмасових труб ${fmt(both[0],2)} м/с за наповнення H/D = 0,80, ${both[1]===null?"а рядка для цього діаметра в таблиці немає":`а сам рядок таблиці ${fmt(both[1],2)} м/с`}. Чи діє примітка за повного заповнення, ДБН не вказує, тому межу перевірте вручну.`});
+  }else if(both)checks.push({...speedFacts,ok:vStorm>=both[1],text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с; мінімальна для перевірки ${fmt(vStorm>=both[1]?both[1]:both[0],2)} м/с.`});
+  else if(vmin!==null)checks.push({...speedFacts,ok:vStorm>=vmin,text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с; мінімальна для перевірки ${fmt(vmin,2)} м/с.`});
+  else checks.push({...speedFacts,reason:"Для цього діаметра таблиця 6 значення не дає.",warn:true,text:`Для P=${fmt(P,2)} роки критерій мінімальної швидкості потрібно звірити з таблицею 6 та примітками ДБН.`});
+  if(both)slopeVelocity=both[1]===null||vStorm>=both[0]&&vStorm<both[1]?null:{v:vStorm,min:vStorm>=both[1]?both[1]:both[0],references:["dbn75-t6","dbn75-t6-n1"]};
+  else if(vmin!==null)slopeVelocity={v:vStorm,min:vmin,references:["dbn75-t6",...(special?["dbn75-t6-n4"]:[])]};
+  checks.push({id:"fill-storm",actual:fact("Наповнення h/D",fill),references:["dbn75-8.4.7","dbn75-8.4.1"],reason:"Розрахункове наповнення дощової мережі залежить від умов п. 8.4.7, яких калькулятор не знає.",warn:true,text:"Розрахункове наповнення дощової мережі додатково перевірити за пп. 8.4.1 та 8.4.7 ДБН."});
  }
  const vmax=maxVelocity(material,network);
- checks.push({ok:r.v<=vmax,text:`Швидкість у робочому режимі ${fmt(r.v,3)} м/с; попередня межа vmax ${fmt(vmax,1)} м/с. Перевірте класифікацію матеріалу за п. 8.4.3.`});
+ checks.push({id:"velocity-max",actual:fact("Швидкість v",r.v,"м/с"),limits:[limit("Найбільша швидкість за п. 8.4.3","≤",vmax,"м/с")],references:["dbn75-8.4.3"],ok:r.v<=vmax,text:`Швидкість у робочому режимі ${fmt(r.v,3)} м/с; попередня межа vmax ${fmt(vmax,1)} м/с. Перевірте класифікацію матеріалу за п. 8.4.3.`});
  const nominal=nominalDiameter(),site=$("site").value;
- checks.push(checkDiameter(Dmm,nominal,network,site),checkSlope(i,Dmm,nominal,material,network,site,slopeVelocity));
- if(method==="manning")checks.push({warn:true,text:"Швидкість і наповнення пораховано за Маннінгом. Це довідковий метод, у ДБН В.2.5-75 його немає."});
- if(material==="corrugated")checks.push({warn:true,text:"Гофрована труба: кругова модель за ID є спрощенням; потрібна перевірка профілю."});
+ checks.push({id:"diameter-min",...checkDiameter(Dmm,nominal,network,site)},{id:"slope-min",...checkSlope(i,Dmm,nominal,material,network,site,slopeVelocity)});
+ if(method==="manning")checks.push({id:"method-reference",result:"caution",reason:"Метод Маннінга довідковий, у ДБН В.2.5-75:2013 його немає.",warn:true,text:"Швидкість і наповнення пораховано за Маннінгом. Це довідковий метод, у ДБН В.2.5-75 його немає."});
+ if(material==="corrugated")checks.push({id:"corrugated",reason:"Гофровану трубу пораховано як гладку круглу за внутрішнім діаметром. Це спрощення розрахунку, а не норма.",warn:true,text:"Гофрована труба: кругова модель за ID є спрощенням; потрібна перевірка профілю."});
+ checks=checks.map(c=>({actual:null,limits:[],reason:"",references:[],...c,result:c.result??(c.warn?"manual":c.ok?"passed":"failed")}));
+ // Стан ділянки — найгірший результат її перевірок. Кілька розв'язків глибини теж є застереженням.
+ const state=["failed","manual","caution"].find(x=>checks.some(c=>c.result===x))??(roots.length>1?"caution":"passed");
+ // ЯДРО: кінець.
  notes.push(...checks.filter(c=>c.ok===false||c.warn).map(c=>c.text));
- const allPass=checks.every(c=>c.ok!==false&&!c.warn);
- $("resultIntro").className="status "+(allPass?"ok":checks.some(c=>c.ok===false)?"bad":"warn");
- $("resultIntro").textContent=allPass?"Перевірені вимоги ДБН виконано.":checks.some(c=>c.ok===false)?"Є невиконані вимоги, дивіться перевірки.":"Частину вимог потрібно перевірити вручну.";
+ $("resultIntro").className="status "+{passed:"ok",failed:"bad",manual:"warn",caution:"warn"}[state];
+ $("resultIntro").textContent={passed:"Перевірені вимоги ДБН виконано.",failed:"Є невиконані вимоги, дивіться перевірки.",manual:"Частину вимог потрібно перевірити вручну.",caution:"Вимоги виконано, є застереження."}[state];
  const methodValue=method==="delta"?`Δ=${fmt(p.deltaCm,6)} см; a₂=${fmt(p.a2,2)}`:method==="n1"?`n₁=${fmt(p.n1,5)}`:`nₘ=${fmt(p.nManning,5)}`;
- const source=method==="delta"?md.source:method==="n1"?(md.n1!==null?md.n1Source:"Ручне значення користувача; джерело треба зазначити в проєкті."):(md.manningSource||"Ручне значення користувача; джерело треба зазначити в проєкті.");
+ const parameters=usedParameters({Dmm,i,Ql,material,mode,method,p}),own="Ручне значення користувача; джерело треба зазначити в проєкті.";
+ // Джерело називаємо лише для табличного числа. Змінене вручну табличному джерелу не приписуємо.
+ const manual=parameters.some(x=>["delta","a2","n1","nManning"].includes(x.id)&&x.origin==="input"),source=manual?own:method==="delta"?md.source:method==="n1"?md.n1Source:md.manningSource;
  const bad=checks.some(c=>c.ok===false),fillText=fmt(fill*100,2),vText=fmt(r.v,3),qText=fmt(r.Q*1000,2);
  const mainMetric=mode==="capacity"?metric("Витрата за заданого наповнення",qText,"л/с",bad?"bad":""):metric("Наповнення h/D",fillText,"%",bad?"bad":"");
  $("metrics").innerHTML=mainMetric+metric("Швидкість v",vText,"м/с")+(mode==="capacity"?metric("Наповнення h/D",fillText,"%"):"")+metric("Найбільша витрата повної труби",fmt(full.Q*1000,2),"л/с");
  $("restMetrics").innerHTML=metric("Гідравлічний радіус R",fmt(r.R,5),"м")+metric("Площа потоку A",fmt(r.A,5),"м²")+metric("Частка витрати повної труби",fmt(actualQ/full.Q*100,1),"%")+(method==="delta"?metric("Число Рейнольдса Re",fmt(r.Re,0)):metric("Швидкість повної труби",fmt(full.v,3),"м/с"))+metric("Опір труби",methodValue);
  setQuick(`<span>h/D <strong>${fillText} %</strong></span><span>v <strong>${vText} м/с</strong></span><u>${bad?"Є невиконані вимоги":"До результату"}</u>`);
- drawScheme(Dmm,fill,vText,bad);showSteps({r,p,D,fill,i,method,actualQ});
- $("roughnessSource").textContent=`Застосовано: ${methodValue}. Джерело: ${source}.`;
+ drawScheme(Dmm,fill,vText,bad);const steps=showSteps({r,p,D,fill,i,method,actualQ});
+ $("roughnessSource").textContent=`Застосовано: ${methodValue}. Джерело: ${source.replace(/\.$/,"")}.`;
  $("checks").innerHTML=checks.map(c=>status(c.text,c.warn?"warn":c.ok?"ok":"bad")).join("");
  let rows=[["Тип мережі",network==="domestic"?"Господарсько-побутова":"Дощова"],["Матеріал",md.name],["Метод",methodLabel],["Параметри опору",methodValue],["Джерело параметрів",source],["ν",method==="delta"?nu.toExponential(3)+" м²/с":"не застосовується"],["Re",method==="delta"?fmt(r.Re,0):"не застосовується"],["λ",method==="delta"?fmt(r.lambda,6):"не застосовується"],["nₘ",method==="manning"?fmt(p.nManning,5):"не застосовується"],["ID",fmt(Dmm,2)+" мм"],["OD",$("od").value?fmt(num("od"),2)+" мм":"не задано"],["Q",fmt(actualQ*1000,3)+" л/с"],["Ухил",fmt(i,5)],["Наповнення",fmt(fill*100,2)+" %"],["Швидкість",fmt(r.v,3)+" м/с"],["Швидкість повного перерізу",fmt(full.v,3)+" м/с"],["Пропускна здатність повного перерізу",fmt(full.Q*1000,3)+" л/с"],["A",fmt(r.A,5)+" м²"],["χ",fmt(r.chi,5)+" м"],["R",fmt(r.R,5)+" м"]];
  if(method==="n1")rows.push(["C",fmt(r.C,4)],["y",fmt(r.y,5)]);
  if(method==="manning")rows.push(["Формула", "v=(1/nₘ)·R^(2/3)·√i"],["Примітка", "Метод Маннінга не є методом формул 8.2.1 ДБН"]);
- $("intermediate").innerHTML=`<table class="data-table">${rows.map(x=>row(x[0],x[1])).join("")}${roots.length>1?row("Інші корені h/D",roots.slice(1).map(x=>fmt(x/D*100,2)+" %").join("; ")):""}</table>`;
- $("normative").innerHTML=`<p>${method==="manning"?"Метод Маннінга є довідковим альтернативним інженерним розрахунком і не замінює основний метод ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1.":"Нормативна основа: ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1, формули "+(method==="delta"?"(10), (14), (15) та таблиця 5":"(10)–(13)")+"."} Нормативні перевірки за пп. 8.3.1, 8.4.1, 8.4.3, 8.4.7, 8.5.1 та таблицями 5–6 показано біля результату. Де написано «Перевірте», автоматичного висновку немає.</p><p>${methodLabel}. ${source}.</p><p>Це автоматизована частина перевірок; повний нормативний висновок здійснює проєктувальник.</p>`;
- lastResult={id:Date.now(),segment:$("segmentName").value.trim(),network:(network==="domestic"?"Госп.-побутова":"Дощова")+(site?`. ${siteName()}`:""),Q:fmt(actualQ*1000,3),ID:fmt(Dmm,1),OD:$("od").value||"",designation:$("designation").value,fill:fmt(fill*100,2)+" %",v:fmt(r.v,3),R:fmt(r.R,5),i:fmt(i,5),method:methodLabel,roughness:methodValue,source,Re:method==="delta"?fmt(r.Re,0):"—",lambda:method==="delta"?fmt(r.lambda,6):"—",material:md.name,notes:notes.join(" | ")||"Зауважень за перевіреними критеріями немає",checks};
+ if(roots.length>1)rows.push(["Інші корені h/D",roots.slice(1).map(x=>fmt(x/D*100,2)+" %").join("; ")]);
+ $("intermediate").innerHTML=`<table class="data-table">${rows.map(x=>row(x[0],x[1])).join("")}</table>`;
+ $("normative").innerHTML=`<p>${method==="manning"?"Метод Маннінга є довідковим альтернативним інженерним розрахунком і не замінює основний метод ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1.":"Нормативна основа: ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1, формули "+(method==="delta"?"(10), (14), (15) та таблиця 5":"(10)–(13)")+"."} Нормативні перевірки за пп. 8.3.1, 8.4.1, 8.4.3, 8.4.7, 8.5.1 та таблицями 5–6 показано біля результату. Де написано «Перевірте», автоматичного висновку немає.</p><p>${methodLabel}. ${source.replace(/\.$/,"")}.</p><p>Це автоматизована частина перевірок; повний нормативний висновок здійснює проєктувальник.</p>`;
+ lastResult={id:Date.now(),segment:$("segmentName").value.trim(),network:(network==="domestic"?"Госп.-побутова":"Дощова")+(site?`. ${siteName()}`:""),Q:fmt(actualQ*1000,3),ID:fmt(Dmm,1),OD:$("od").value||"",designation:$("designation").value,fill:fmt(fill*100,2)+" %",v:fmt(r.v,3),R:fmt(r.R,5),i:fmt(i,5),method:methodLabel,roughness:methodValue,source,Re:method==="delta"?fmt(r.Re,0):"—",lambda:method==="delta"?fmt(r.lambda,6):"—",material:md.name,notes:notes.join(" | ")||"Зауважень за перевіреними критеріями немає",checks,
+  calcVersion:CALC_VERSION,methodVersion:METHOD_VERSION,normsCheckedAt:NORMS_CHECKED_AT,calculatedAt:new Date().toISOString(),state,status:$("resultIntro").textContent,networkName:network==="domestic"?"Господарсько-побутова":"Дощова",site:siteName(),nominal,pipeNote:$("diameterSource").textContent,
+  results:{Q:actualQ,Qfull:full.Q,v:r.v,vFull:full.v,D,h,R:r.R,chi:r.chi,A:r.A,fill,i,theta:r.theta,nu:p.nu??null,Re:r.Re??null,lambda:r.lambda??null,deltaCm:p.deltaCm??null,a2:p.a2??null,n1:p.n1??null,y:r.y??null,C:r.C??null,nManning:p.nManning??null},
+  parameters,steps,solution:{kind:mode==="capacity"?"given":"solved",count:mode==="capacity"?1:roots.length,others:roots.slice(1).map(x=>x/D)},rows};
  $("addSegment").disabled=false;$("addState").textContent="";updateSummary();
+}
+// Кожне число, що пішло у формули: повна точність, звідки воно (origin, reference) і набір бібліотеки, якщо взято з таблиці.
+function usedParameters({Dmm,i,Ql,material,mode,method,p}){
+ const out=[],md=materials[material],data=pipeData[material],size=$("pipeSize").value,chosen=!!data&&size!=="manual"&&size!=="";
+ const add=(id,symbol,name,value,unit,origin,reference,dataset=null,note="")=>out.push({id,symbol,name,value,unit,origin,reference,dataset,note});
+ const user=(id,symbol,name,value,unit,note)=>add(id,symbol,name,value,unit,"input","user",null,note);
+ const pipe=`pipe-${material}`,dataset={pvc:"PIPE-SEWER-PVC",pp:"PIPE-SEWER-PP",pe:"PIPE-SEWER-PE",concrete:"PIPE-SEWER-CONCRETE",ceramic:"PIPE-SEWER-CERAMIC",castiron:"PIPE-SEWER-CASTIRON",corrugated:"PIPE-SEWER-CORRUGATED",steel:"PIPE-STEEL-10220"}[material];
+ const entry=chosen?(data.kind==="polymer"?data.classes[$("pipeClass").value]:data.sizes)[Number(size)]:null;
+ if(entry&&data.kind==="polymer"){
+  add("OD","OD","Зовнішній діаметр",entry[0],"мм","table",pipe,dataset);add("e","e","Найменша товщина стінки",entry[1],"мм","table",pipe,dataset);
+ }else if(entry&&data.kind!=="id")add("OD","OD","Зовнішній діаметр",data.kind==="profile"?entry[0]:entry[1],"мм","table",pipe,dataset);
+ const tabular=!entry||data.kind==="manual"?null:data.kind==="polymer"?Number((entry[0]-2*entry[1]).toFixed(1)):entry[1];
+ if(tabular!==null&&Dmm===tabular)data.kind==="polymer"?add("D","D","Внутрішній діаметр",Dmm,"мм","computed",pipe,dataset,"D = OD − 2·e. Це оцінка, фактичний діаметр уточнюйте за виробом."):add("D","D","Внутрішній діаметр",Dmm,"мм","table",pipe,dataset);
+ else user("D","D","Внутрішній діаметр",Dmm,"мм","");
+ user("i","i","Ухил",i,"","");
+ if(mode==="capacity")user("fill","h/D","Наповнення",num("fill"),"","");else user("Q","Q","Витрата",Ql,"л/с","");
+ if(network==="storm")user("P","P","Період одноразового перевищення розрахункової інтенсивності дощу",num("returnPeriod"),"років","На витрату не впливає, потрібен для найменшої швидкості.");
+ if(method==="delta"){
+  const t5="Таблиця 5 дає рекомендоване значення.";
+  md.delta!==null?add("delta","Δ","Еквівалентна шорсткість",p.deltaCm,"см","table","dbn75-t5","DBN75-T5",t5):user("delta","Δ","Еквівалентна шорсткість",p.deltaCm,"см","");
+  md.a2!==null?add("a2","a₂","Коефіцієнт шорсткості",p.a2,"","table","dbn75-t5","DBN75-T5",t5):user("a2","a₂","Коефіцієнт шорсткості",p.a2,"","");
+  const fluid=$("viscosityMode").value;
+  if(fluid==="domestic")add("nu","ν","Кінематична в’язкість побутових стоків",p.nu,"м²/с","table","dstu-40","HYD-VISCOSITY");
+  else if(fluid==="water10")add("nu","ν","Кінематична в’язкість води за 10 °C",p.nu,"м²/с","table","iec-63461","HYD-VISCOSITY",network==="storm"?"Для дощового стоку це припущення, а не норма.":"");
+  else user("nu","ν","Кінематична в’язкість",p.nu,"м²/с","");
+  add("g","g","Прискорення вільного падіння",9.80665,"м/с²","constant",null);
+ }else if(method==="n1"){
+  p.n1===md.n1?add("n1","n₁","Коефіцієнт шорсткості",p.n1,"","table","lukynykh","HYD-SEWER-N"):user("n1","n₁","Коефіцієнт шорсткості",p.n1,"","");
+ }else{
+  const preset=network==="storm"&&md.manningStorm!==undefined?md.manningStorm:md.manning;
+  p.nManning===preset?add("nManning","nₘ","Коефіцієнт Маннінга",p.nManning,"","table",material==="pvc"?"uni-bell":"ppi","HYD-SEWER-N"):user("nManning","nₘ","Коефіцієнт Маннінга",p.nManning,"","");
+ }
+ return out;
 }
 // Що вибрано в згорнутому блоці, видно в його заголовку. Якщо там бракує даних, блок відкривається сам.
 function updateSummary(){
@@ -555,28 +634,30 @@ function drawScheme(Dmm,fill,v,bad){
  <path class="dim loss" d="M${tx} ${y}V${cy+R}M${cx+half+6} ${y}H${tx+6}M${cx+20} ${cy+R}H${tx+6}"/><text class="num" x="${tx+14}" y="${Math.min(cy+R-22,y+h/2)}">h = ${fmt(fill*Dmm,0)} мм</text><text x="${tx+14}" y="${Math.min(cy+R-4,y+h/2+18)}">v = ${v} м/с</text></svg>`;
 }
 const sig=v=>Number.isFinite(v)?Number(v.toPrecision(5)).toLocaleString("uk-UA",{maximumFractionDigits:10}).replace("-","−"):"—";
+// formula — позначення формули в паспорті методики, value — повне число, substitution — підстановка з п'ятьма значущими цифрами.
 function showSteps({r,p,D,fill,i,method,actualQ}){
- const s=[];
- s.push(["Кут змоченої дуги θ",`2·arccos(1 − 2·${sig(fill)})`,`${sig(r.theta)} рад`]);
- s.push(["Площа потоку A",`${sig(D)}²/8·(${sig(r.theta)} − sin ${sig(r.theta)})`,`${sig(r.A)} м²`]);
- s.push(["Гідравлічний радіус R",`A/χ = ${sig(r.A)}/${sig(r.chi)}`,`${sig(r.R)} м`]);
+ const s=[],step=(id,title,formula,substitution,value,unit="")=>s.push({id,title,formula,substitution,value,unit});
+ step("theta","Кут змоченої дуги θ","theta",`2·arccos(1 − 2·${sig(fill)})`,r.theta,"рад");
+ step("A","Площа потоку A","area",`${sig(D)}²/8·(${sig(r.theta)} − sin ${sig(r.theta)})`,r.A,"м²");
+ step("R","Гідравлічний радіус R","radius",`A/χ = ${sig(r.A)}/${sig(r.chi)}`,r.R,"м");
  if(method==="delta"){
-  s.push(["Число Рейнольдса Re",`v·4R/ν = ${sig(r.v)}·4·${sig(r.R)}/${sig(p.nu*1e6)}·10⁻⁶`,sig(r.Re)]);
-  s.push(["Коефіцієнт λ, формула (15)",`1/√λ = −2·lg(${sig(p.deltaCm)}/(13,68·${sig(r.R*100)}) + ${sig(p.a2)}/${sig(r.Re)})`,sig(r.lambda)]);
-  s.push(["Швидкість v із формули (14)",`√(8·R·g·i/λ) = √(8·${sig(r.R)}·9,80665·${sig(i)}/${sig(r.lambda)})`,`${sig(r.v)} м/с`]);
+  step("Re","Число Рейнольдса Re","reynolds",`v·4R/ν = ${sig(r.v)}·4·${sig(r.R)}/${sig(p.nu*1e6)}·10⁻⁶`,r.Re);
+  step("lambda","Коефіцієнт λ, формула (15)","dbn-15",`1/√λ = −2·lg(${sig(p.deltaCm)}/(13,68·${sig(r.R*100)}) + ${sig(p.a2)}/${sig(r.Re)})`,r.lambda);
+  step("v","Швидкість v із формули (14)","dbn-14",`√(8·R·g·i/λ) = √(8·${sig(r.R)}·9,80665·${sig(i)}/${sig(r.lambda)})`,r.v,"м/с");
  }else if(method==="n1"){
-  s.push(["Показник y, формула (13)",`2,5·√${sig(p.n1)} − 0,13 − 0,75·√${sig(r.R)}·(√${sig(p.n1)} − 0,1)`,sig(r.y)]);
-  s.push(["Коефіцієнт C, формула (12)",`${sig(r.R)}^${sig(r.y)}/${sig(p.n1)}`,sig(r.C)]);
-  s.push(["Швидкість v, формула (11)",`${sig(r.C)}·√(${sig(r.R)}·${sig(i)})`,`${sig(r.v)} м/с`]);
- }else s.push(["Швидкість v за Маннінгом",`(1/${sig(p.nManning)})·${sig(r.R)}^(2/3)·√${sig(i)}`,`${sig(r.v)} м/с`]);
- s.push(["Витрата Q, формула (10)",`${sig(r.A)}·${sig(r.v)}·1000`,`${sig(r.Q*1000)} л/с`]);
- $("steps").innerHTML=s.map(x=>`<li><strong>${x[0]}</strong><span>${x[1]}</span><em>${x[2]}</em></li>`).join("");
+  step("y","Показник y, формула (13)","dbn-13",`2,5·√${sig(p.n1)} − 0,13 − 0,75·√${sig(r.R)}·(√${sig(p.n1)} − 0,1)`,r.y);
+  step("C","Коефіцієнт C, формула (12)","dbn-12",`${sig(r.R)}^${sig(r.y)}/${sig(p.n1)}`,r.C);
+  step("v","Швидкість v, формула (11)","dbn-11",`${sig(r.C)}·√(${sig(r.R)}·${sig(i)})`,r.v,"м/с");
+ }else step("v","Швидкість v за Маннінгом","manning",`(1/${sig(p.nManning)})·${sig(r.R)}^(2/3)·√${sig(i)}`,r.v,"м/с");
+ step("Q","Витрата Q, формула (10)","dbn-10",`${sig(r.A)}·${sig(r.v)}·1000`,r.Q*1000,"л/с");
+ $("steps").innerHTML=s.map(x=>`<li><strong>${x.title}</strong><span>${x.substitution}</span><em>${sig(x.value)}${x.unit?" "+x.unit:""}</em></li>`).join("");
+ return s;
 }
 function row(k,v){return `<tr><td>${k}</td><td>${v}</td></tr>`;}
-$("domesticTab").addEventListener("click",()=>{setNetwork("domestic");run();});
-$("stormTab").addEventListener("click",()=>{setNetwork("storm");run();});
-$("solveMode").addEventListener("click",()=>{setMode("solve");run();});
-$("capacityMode").addEventListener("click",()=>{setMode("capacity");run();});
+$("domesticTab").addEventListener("click",()=>{setNetwork("domestic");run();onSheetChange();});
+$("stormTab").addEventListener("click",()=>{setNetwork("storm");run();onSheetChange();});
+$("solveMode").addEventListener("click",()=>{setMode("solve");run();onSheetChange();});
+$("capacityMode").addEventListener("click",()=>{setMode("capacity");run();onSheetChange();});
 function setMode(mode){$("mode").value=mode;$("solveMode").setAttribute("aria-pressed",String(mode==="solve"));$("capacityMode").setAttribute("aria-pressed",String(mode==="capacity"));$("fillField").hidden=mode!=="capacity";$("flowField").hidden=mode==="capacity";}
 $("material").addEventListener("change",()=>{$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;renderPipeInfo();updateMethodControls();});
 // Зміна класу жорсткості лишає вибраний діаметр, якщо він є в обох класах.
@@ -591,16 +672,70 @@ $("viscosityMode").addEventListener("change",updateMethodControls);
 $("diameter").addEventListener("input",()=>{$("diameterSource").textContent="ID задано вручну; саме це значення використовується в розрахунку.";});
 // Перерахунок одразу після зміни. Назва й позначення на числа не впливають, вони лише дозволяють додати ділянку ще раз.
 document.querySelectorAll(".input-panel input,.input-panel select").forEach(el=>{
- if(["segmentName","designation"].includes(el.id)){el.addEventListener("input",()=>{if(lastResult){$("addSegment").disabled=false;$("addState").textContent="";}});return;}
- el.addEventListener(el.tagName==="SELECT"?"change":"input",run);
+ if(["segmentName","designation"].includes(el.id)){el.addEventListener("input",()=>{if(lastResult){$("addSegment").disabled=false;$("addState").textContent="";}onSheetChange();});return;}
+ el.addEventListener(el.tagName==="SELECT"?"change":"input",()=>{run();onSheetChange();});
 });
-$("addSegment").addEventListener("click",()=>{
- if(!lastResult)return;
- const saved=history.save([...history.list(),{...lastResult,id:Date.now(),segment:$("segmentName").value.trim(),designation:$("designation").value}]);
- $("addSegment").disabled=true;$("addState").className="add-state "+(saved?"ok":"bad");
- $("addState").textContent=saved?"Ділянку додано до відомості.":"Ділянку показано у відомості, але зберегти її в браузері не вдалося.";
+// Поля форми як текст. Мережа — це кнопки, а розмір труби зберігається самим числом, бо номер рядка в таблиці може змінитися.
+const captureInputs=()=>Object.fromEntries(INPUT_IDS.map(id=>[id,id==="network"?network:id==="pipeSize"?(nominalDiameter()===null?$(id).value:String(nominalDiameter())):$(id).value]));
+// Заповнює форму й рахує один раз. Порядок важливий: від мережі залежать розташування й рідина, від матеріалу розміри,
+// від розміру діаметри. Збережений діаметр ставиться після розміру, тому розрахунок бере саме його.
+// Повертає поля, які не прийняли збереженого значення.
+function restoreInputs(values){
+ const rejected=[],set=id=>{$(id).value=values[id];if($(id).value!==values[id])rejected.push(id);};
+ if(!sites[values.network])rejected.push("network");else setNetwork(values.network);
+ if(!["solve","capacity"].includes(values.mode))rejected.push("mode");else setMode(values.mode);
+ set("material");$("roughness").dataset.material=$("material").value;
+ set("pipeClass");renderPipeInfo();
+ const data=pipeData[$("material").value],list=!data?[]:data.kind==="polymer"?data.classes[$("pipeClass").value]??[]:data.sizes,at=list.findIndex(x=>String(x[0])===values.pipeSize);
+ if(["","manual"].includes(values.pipeSize))$("pipeSize").value=values.pipeSize;else if(at>=0)$("pipeSize").value=String(at);else rejected.push("pipeSize");
+ applyPipeSize();
+ for(const id of ["diameter","od","site","calcMethod","viscosityMode"])set(id);
+ updateMethodControls();
+ for(const id of ["nuValue","roughness","manningN","deltaValue","a2Value","flow","fill","slope","returnPeriod","designation","segmentName"])set(id);
+ run();return rejected;
+}
+// Ділянка у формі «не додана», якщо поля змінено після відкриття, скидання, додавання чи оновлення.
+const formChanged=()=>JSON.stringify(captureInputs())!==cleanInputs,markFormClean=()=>{cleanInputs=JSON.stringify(captureInputs());};
+const fieldLabel=id=>"«"+({network:"Мережа",mode:"Що визначити"}[id]??document.querySelector(`label[for="${id}"]`)?.firstChild.textContent.trim()??id)+"»";
+const rowOf=key=>history.list().findIndex(x=>String(x.id)===key);
+// «Змінити»: поля ділянки повертаються у форму. Рядок оновлюється лише після «Оновити ділянку».
+// quiet: ділянку відкриває сама сторінка, тому без прокручування.
+function startEditing(key,quiet=false){
+ const row=history.list()[rowOf(key)];if(!row||!hasInputs(row))return;
+ if(formChanged()&&!confirm("Змінені у формі дані ще не внесено до відомості. Відкрити вибрану ділянку замість них?"))return;
+ const before=editing?editing.before:captureInputs(),current=captureInputs(),rejected=restoreInputs(row.inputs);
+ if(rejected.length){restoreInputs(current);alert("Цю ділянку можна лише переглядати: поточна версія калькулятора не приймає збережених значень полів "+rejected.map(fieldLabel).join(", ")+".");return;}
+ editing={key,before};markFormClean();renderHistory();onSheetChange();
+ if(quiet)return;
+ document.querySelector(".input-panel").scrollIntoView({block:"start"});$("segmentName").focus({preventScroll:true});
+}
+function showEditing(){
+ const i=editing?rowOf(editing.key):-1,row=history.list()[i];
+ $("editNote").hidden=$("cancelEdit").hidden=!editing;
+ $("editNote").textContent=editing?"Редагується ділянка "+(row?(i+1)+(row.segment?" «"+row.segment+"»":""):"")+". Відомість зміниться після «Оновити ділянку».":"";
+ $("addSegment").textContent=editing?"Оновити ділянку":"Додати до відомості";
+}
+function stopEditing(){editing=null;showEditing();}
+$("cancelEdit").addEventListener("click",()=>{const {before}=editing;stopEditing();restoreInputs(before);markFormClean();renderHistory();onSheetChange();});
+// Додає ділянку з форми або оновлює ту, що редагується. Повертає true, якщо ділянка є у відомості.
+function addToSheet(){
+ if(!lastResult)return false;
+ const list=history.list(),at=editing?rowOf(editing.key):-1,was=list[at],id=was?.itemId??crypto.randomUUID?.();
+ const record={...lastResult,segment:$("segmentName").value.trim(),designation:$("designation").value,itemId:id,inputs:captureInputs()};
+ // Якщо нічого не змінилося, лишається й час розрахунку: інакше та сама ділянка виглядала б зміненою.
+ if(was){record.id=was.id;if(was.calcVersion===CALC_VERSION&&INPUT_IDS.every(x=>was.inputs[x]===record.inputs[x]))record.calculatedAt=was.calculatedAt;list[at]=record;}
+ else{if(projectSheet)record.id=id;else{record.id=Date.now();while(list.some(x=>x.id===record.id))record.id++;}list.push(record);}
+ const saved=history.save(list),row=history.list().find(x=>x.id===record.id),kept=!!row&&JSON.stringify(row.inputs)===JSON.stringify(record.inputs),done=was?"Ділянку оновлено":"Ділянку додано до відомості";
+ if(kept){stopEditing();markFormClean();$("addSegment").disabled=true;renderHistory();onSheetChange();}
+ $("addState").className="add-state "+(saved?"ok":"bad");
+ $("addState").textContent=!kept?"Браузер не дав записати зміну. У відомості лишилися попередні числа, а введені дані є у формі.":projectSheet?done+". Щоб зберегти редакцію в проєкті, натисніть «Зберегти зміни».":saved?done+".":"Ділянку показано у відомості, але зберегти її в браузері не вдалося.";
+ return kept;
+}
+$("addSegment").addEventListener("click",addToSheet);
+$("clearHistory").addEventListener("click",()=>{
+ if(!history.list().length||!confirm(projectSheet?"Прибрати всі ділянки з відомості розрахунку? Збережені редакції лишаться.":"Видалити всі ділянки з відомості на цьому пристрої?"))return;
+ stopEditing();$("addState").textContent="";history.save([]);
 });
-$("clearHistory").addEventListener("click",()=>{if(history.list().length&&confirm("Видалити всі ділянки з відомості на цьому пристрої?"))history.save([]);});
 $("printHistory").addEventListener("click",()=>window.print());
 function resetFields(){
  $("flow").value=25;$("slope").value=.005;$("material").value="concrete";$("pipeClass").value="SN4";$("returnPeriod").value=1;$("fill").value=.7;
@@ -609,13 +744,13 @@ function resetFields(){
  $("roughness").value=materials.concrete.n1;$("roughness").dataset.material="concrete";
  renderPipeInfo();$("diameterSource").textContent="";setMode("solve");setNetwork("domestic");
 }
-$("reset").addEventListener("click",()=>{resetFields();run();});
+$("reset").addEventListener("click",()=>{stopEditing();resetFields();run();markFormClean();renderHistory();onSheetChange();});
 $("example").addEventListener("click",()=>{
- resetFields();$("segmentName").value="К1–К2";$("material").value="pvc";$("pipeClass").value="SN8";$("material").dispatchEvent(new Event("change"));
- $("pipeSize").value=[...$("pipeSize").options].find(o=>o.textContent==="DN/OD 315").value;applyPipeSize();run();
+ stopEditing();resetFields();$("segmentName").value="К1–К2";$("material").value="pvc";$("pipeClass").value="SN8";$("material").dispatchEvent(new Event("change"));
+ $("pipeSize").value=[...$("pipeSize").options].find(o=>o.textContent==="DN/OD 315").value;applyPipeSize();run();markFormClean();renderHistory();onSheetChange();
 });
 $("printDate").textContent=new Date().toLocaleDateString("uk-UA");
-renderSites();renderPipeInfo();$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();run();
+renderSites();renderPipeInfo();$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();run();markFormClean();
 // Формули з номерами ДБН В.2.5-75:2013, п. 8.2.1. Калькулятор позначає витрату Q і площу A, у ДБН це q і ω.
 const lg="<mi mathvariant=\"normal\">lg</mi>",rootN=M.r(M.n("n",1)),RI=M.r(M.i("R")+M.o("·")+M.i("i"));
 $("book").innerHTML=Calc.formulas([
@@ -630,6 +765,14 @@ $("book").innerHTML=Calc.formulas([
  {title:"Геометрія перерізу круглої труби",no:"в",eq:M.i("θ")+M.o("=")+M.m(2)+M.o("·")+"<mi>arccos</mi>"+M.o("(")+M.m(1)+M.o("−")+M.f(M.m(2)+M.i("h"),M.i("D"))+M.o(")"),where:[["h","глибина води в трубі, м"],["D","внутрішній діаметр, м"]]},
  {no:"г",eq:M.i("A")+M.o("=")+M.f(M.p(M.i("D"),M.m(2)),M.m(8))+M.o("(")+M.i("θ")+M.o("−")+"<mi>sin</mi>"+M.i("θ")+M.o(")")+M.o(",")+"<mspace width=\"1em\"/>"+M.i("χ")+M.o("=")+M.f(M.i("D")+M.o("·")+M.i("θ"),M.m(2))+M.o(",")+"<mspace width=\"1em\"/>"+M.i("R")+M.o("=")+M.f(M.i("A"),M.i("χ")),where:[["χ","змочений периметр, м"]]},
 ]);
+// Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно, лише без кнопки збереження в проєкт.
+const projectsLoaded=typeof VKProjects!=="undefined"&&typeof VKSewerHydraulics!=="undefined";
+if(projectsLoaded)VKSewerHydraulics.connect({
+ COMPARE_MODE,PROJECT_MODE,CALC_VERSION,METHOD_VERSION,projectSheet,
+ result:()=>lastResult&&{...lastResult,inputs:captureInputs()},statusText:()=>$("resultIntro").textContent,captureInputs,restoreInputs,formChanged,markFormClean,fieldLabel,
+ editingKey:()=>editing?.key??null,startEditing,stopEditing,addToSheet,getHistory:()=>history.list(),renderHistory,hasInputs,watch:f=>{onSheetChange=f;},formatNumber:sig
+});
+else if(PROJECT_MODE){$("projectBar").textContent="Не вдалося завантажити модуль проєктів. Оновіть сторінку. Збережені розрахунки не змінено.";$("projectBar").hidden=false;}
 })();
 </script>
 </body></html>

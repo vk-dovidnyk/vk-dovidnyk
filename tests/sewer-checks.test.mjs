@@ -131,6 +131,57 @@ test("дощова мережа: решту випадків правило дл
   });
 });
 
+test("найбільша швидкість за п. 8.4.3: перед межею, на ній і після неї", async () => {
+  // Метал 8, ПЕ 7, інші 4 м/с у побутовій мережі; метал 10, інші 7 м/с у дощовій.
+  const limits = { domestic: { steel: 8, castiron: 8, pe: 7, concrete: 4, ceramic: 4, pvc: 4, pp: 4 }, storm: { steel: 10, castiron: 10, pe: 7, concrete: 7, ceramic: 7, pvc: 7, pp: 7 } };
+  const cases = [], expected = [];
+  for (const [network, list] of Object.entries(limits)) for (const [material, v] of Object.entries(list)) for (const [k, kind] of [[1 - 1e-9, "ok"], [1 + 1e-9, "bad"]]) { cases.push({ network, material, D: 400, fill: 0.5, slope: slopeFor(v * k, 0.4, 0.5) }); expected.push(kind); }
+  assert.deepEqual(kinds(await calculate(cases), "vmax"), expected);
+});
+
+test("найменший діаметр за п. 8.3.1: кожне розташування перед межею, на ній і після неї", async () => {
+  const cases = [], expected = [];
+  for (const [network, site, need] of [["domestic", "street", 200], ["domestic", "block", 150], ["domestic", "lowrise", 150], ["storm", "street", 250], ["storm", "block", 200]])
+    for (const [D, kind] of [[need - 0.1, "warn"], [need, "ok"], [need + 0.1, "ok"]]) { cases.push({ network, site, D, fill: 0.5, slope: 0.01 }); expected.push(kind); }
+  // Розташування не вказано: висновок є лише тоді, коли виконано найбільшу з вимог. Приєднання дощоприймача межі не має.
+  for (const [network, D, kind] of [["domestic", 199.9, "warn"], ["domestic", 200, "ok"], ["storm", 249.9, "warn"], ["storm", 250, "ok"]]) { cases.push({ network, D, fill: 0.5, slope: 0.01 }); expected.push(kind); }
+  cases.push({ network: "storm", site: "inlet", D: 200, fill: 0.5, slope: 0.03 });
+  expected.push("warn");
+  assert.deepEqual(kinds(await calculate(cases), "diameter"), expected);
+});
+
+test("найменший ухил за п. 8.5.1: 150 і 200 мм з винятками, дощоприймач", async () => {
+  const cases = [], expected = [];
+  for (const [D, main, exception, plastic] of [[150, 0.008, 0.007, 0.006], [200, 0.007, 0.005, 0.004]]) for (const [material, low] of [["concrete", exception], ["pvc", plastic]])
+    for (const [slope, kind] of [[main + 0.0001, "ok"], [main, "ok"], [main - 0.0001, "warn"], [low, "warn"], [low - 0.0001, "bad"]]) { cases.push({ site: "block", material, D, fill: 0.5, slope }); expected.push(kind); }
+  for (const [slope, kind] of [[0.0199, "bad"], [0.02, "ok"], [0.0201, "ok"]]) { cases.push({ network: "storm", site: "inlet", D: 200, fill: 0.5, slope }); expected.push(kind); }
+  const got = await calculate(cases);
+  got.forEach((x, i) => assert.equal(x.slope[0], expected[i], `${JSON.stringify(cases[i])} ${x.slope[1]}`));
+});
+
+test("витрата біля граничної: вміщується, не вміщується, кілька розв'язків глибини", async () => {
+  // Пропускна здатність за Маннінгом, порахована тут окремо.
+  const flowAt = (D, fill, slope) => { const t = fill >= 1 ? 2 * Math.PI : 2 * Math.acos(1 - 2 * fill), A = D * D / 8 * (t - Math.sin(t)); return A * (A / (t * D / 2)) ** (2 / 3) * Math.sqrt(slope) / N * 1000; };
+  const solve = (network, flow) => page.evaluate(({ network, flow }) => {
+    const $ = (id) => document.getElementById(id), set = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+    $(network === "storm" ? "stormTab" : "domesticTab").click();
+    $("solveMode").click();
+    set("diameter", 300); set("slope", 0.005); set("flow", flow);
+    return { text: $("resultIntro").textContent, fill: parseFloat($("metrics").textContent.replace(/^\D*/, "").replace(",", ".")), can: !$("addSegment").disabled, other: $("intermediate").textContent.includes("Інші корені") };
+  }, { network, flow });
+  await calculate([{ D: 300, fill: 0.5, slope: 0.005 }]);
+  const limit = flowAt(0.3, 0.7, 0.005), full = flowAt(0.3, 1, 0.005);
+  assert.deepEqual([(await solve("domestic", limit * (1 - 1e-6))).fill, (await solve("domestic", limit * (1 - 1e-6))).can], [70, true]);
+  const over = await solve("domestic", limit * (1 + 1e-6));
+  assert.equal(over.can, false);
+  assert.match(over.text, /не має розв’язку в межах h\/D ≤ 0,7/);
+  // Дощова мережа: понад витрату повної труби глибин дві, береться менша.
+  assert.equal((await solve("storm", full * 0.99)).other, false);
+  const several = await solve("storm", full * 1.03);
+  assert.ok(several.can && several.other && several.fill < 94);
+  assert.equal((await solve("storm", full * 1.08)).can, false);
+});
+
 test("посилання на ДБН ведуть на чинні картки реєстру", async () => {
   const { readFileSync, readdirSync } = await import("node:fs");
   const root = new URL("../", import.meta.url), files = ["calculators", "reference", "data/library", "data/library/normative"].flatMap((dir) => readdirSync(new URL(dir + "/", root)).filter((x) => /\.(html|md|txt|csv)$/.test(x)).map((x) => `${dir}/${x}`));
