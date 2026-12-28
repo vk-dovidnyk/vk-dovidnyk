@@ -428,6 +428,91 @@ test("чернетка: автозапис до секунди, продовже
   assert.deepEqual(await store(page, "async (s) => (await s.listDrafts()).length"), 0);
 });
 
+// Затримує запис чернеток: транзакція не завершується, доки window.hold не стане false або "abort".
+const holdDrafts = (page) => page.evaluate(() => {
+  const put = IDBObjectStore.prototype.put;
+  window.hold = true;
+  window.held = 0;
+  IDBObjectStore.prototype.put = function (...args) {
+    const request = put.apply(this, args), store = this;
+    if (store.name === "drafts" && window.hold) {
+      window.held++;
+      const wait = () => { if (window.hold === "abort") store.transaction.abort(); else if (window.hold) store.count().onsuccess = wait; };
+      wait();
+    }
+    return request;
+  };
+});
+const status = (page) => page.textContent("#projectBar .project-status");
+
+test("чернетка: «записано» лише після завершення запису, перерваний запис лишає останній підтверджений стан", async () => {
+  const { page: first, id } = await twoSections();
+  await first.close();
+  let page = await openCalculation(id);
+  await fill(page, { flow: 6.1 });
+  await shown(page, "Чернетку записано о");
+  await holdDrafts(page);
+  await fill(page, { flow: 6.2 });
+  // Нова зміна ще не в чернетці, і панель про це каже, хоча попередній запис був.
+  assert.match(await status(page), /Записую чернетку….*Попередній запис о/);
+  await page.waitForFunction(() => window.held > 0);
+  await page.waitForTimeout(500);
+  assert.doesNotMatch(await status(page), /Чернетку записано/);
+  // Вкладку закрито посеред запису.
+  await page.close();
+  page = await openCalculation(id);
+  await barButton(page, "Продовжити чернетку").click();
+  await page.waitForFunction(() => document.getElementById("flow").value === "6.1");
+
+  // Зміна під час запису: підтвердження стосується лише записаного, далі йде новий запис.
+  await holdDrafts(page);
+  await fill(page, { flow: 6.3 });
+  await page.waitForFunction(() => window.held === 1);
+  await fill(page, { flow: 6.4 });
+  await page.evaluate(() => { window.hold = false; });
+  await shown(page, "Чернетку записано о");
+  assert.equal(await store(page, "async (s) => { const [x] = await s.listDrafts(); return (await s.getDraft(x.draftId)).editing.inputs.flow; }"), "6.4");
+});
+
+test("чернетка: скасований браузером запис видно, аварійний файл містить поточний стан", async () => {
+  const { page: first, id } = await twoSections();
+  await first.close();
+  const page = await openCalculation(id);
+  await fill(page, { flow: 7.1 });
+  await shown(page, "Чернетку записано о");
+  await holdDrafts(page);
+  await fill(page, { flow: 7.2 });
+  await page.waitForFunction(() => window.held === 1);
+  await page.evaluate(() => { window.hold = "abort"; });
+  await shown(page, "Чернетку не записано");
+  assert.match(await status(page), /Чернетку не записано\. Браузер не зміг виконати запис.*Останній вдалий запис о/);
+  await fill(page, { segment: "Після збою", flow: 7.3 });
+  const [download] = await Promise.all([page.waitForEvent("download"), barButton(page, "Зберегти аварійний файл").click()]);
+  const [draft] = JSON.parse(readFileSync(await download.path(), "utf8")).payload.drafts;
+  assert.deepEqual([draft.items.length, draft.editing.changed, draft.editing.inputs.flow, draft.editing.inputs.segment], [2, true, "7.3", "Після збою"]);
+  // У сховищі лишився останній підтверджений стан.
+  const stored = () => store(page, "async (s) => { const [x] = await s.listDrafts(); return (await s.getDraft(x.draftId)).editing.inputs.flow; }");
+  assert.equal(await stored(), "7.1");
+  // Коли запис знову працює, повідомлення про помилку зникає.
+  await page.evaluate(() => { window.hold = false; });
+  await fill(page, { flow: 7.4 });
+  await shown(page, "Чернетку записано о");
+  assert.doesNotMatch(await status(page), /не записано/);
+  assert.equal(await stored(), "7.4");
+});
+
+test("чернетка: невдале збереження редакції не залишає останні зміни без запису", async () => {
+  const { page: first, id } = await twoSections();
+  await first.close();
+  const page = await openCalculation(id);
+  await page.evaluate(() => { window.realAdd = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = () => { throw new DOMException("повно", "QuotaExceededError"); }; });
+  // Одразу після зміни, поки автозапис ще не почався.
+  await page.evaluate(() => { document.querySelector("[data-del]").click(); document.querySelector("#projectBar .btn.primary").click(); document.getElementById("saveSubmit").click(); });
+  await page.waitForSelector("#saveError:not([hidden])");
+  await shown(page, "Чернетку записано о");
+  assert.deepEqual(await store(page, "async (s) => (await s.listDrafts()).map((x) => x.itemCount)"), [1]);
+});
+
 test("дві вкладки: попередження, окремі чернетки, конфлікт не перезаписує розрахунок", async () => {
   const { page: first, id } = await twoSections();
   await first.close();
@@ -660,6 +745,32 @@ test("порівняння: ізоляція, жодного запиту піс
   assert.deepEqual([inside.answers, inside.valid], [1, true]);
   assert.deepEqual(inside.probe, { log: [], network: "заблоковано", origin: "null" });
   assert.equal(requests.length, loaded);
+});
+
+test("режим порівняння: лише вкладена сторінка з ?compare і #compare", async () => {
+  const page = await open();
+  await add(page, { segment: "А", flow: 10 });
+  // Звичайна сторінка читає відомість зі сховища й на запит порівняння не відповідає.
+  const inside = async (address) => page.evaluate(async (src) => {
+    const frame = document.createElement("iframe"), nonce = VKProjects.newId();
+    let answered = false;
+    addEventListener("message", (e) => { if (e.source === frame.contentWindow && e.data?.nonce === nonce) answered = true; });
+    frame.src = src;
+    await new Promise((ok) => { frame.onload = ok; document.body.append(frame); });
+    frame.contentWindow.postMessage({ type: "vk-compare", protocol: 1, nonce, items: projectAdapter.createSnapshot().items.map(({ itemId, inputs }) => ({ itemId, inputs })) }, "*");
+    await new Promise((ok) => setTimeout(ok, 400));
+    const rows = frame.contentDocument.querySelectorAll("[data-del]").length;
+    frame.remove();
+    return { answered, rows };
+  }, address);
+  assert.deepEqual(await inside(PAGE + "?compare#compare"), { answered: true, rows: 0 });
+  assert.deepEqual(await inside(PAGE + "#compare"), { answered: false, rows: 1 });
+  assert.deepEqual(await inside(PAGE + "?compare"), { answered: false, rows: 1 });
+  const top = await open(PAGE + "?compare#compare");
+  assert.deepEqual(await cells(top, 2), ["А"]);
+  assert.ok(await top.isVisible("#saveToProject"));
+  await add(top, { segment: "Б", flow: 11 });
+  assert.deepEqual(JSON.parse(await local(top)).map((x) => x.segment), ["А", "Б"]);
 });
 
 test("порівняння без відповіді: повідомлення й повтор, збережені числа доступні", async () => {

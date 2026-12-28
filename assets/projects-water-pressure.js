@@ -130,7 +130,7 @@ const VKWaterPressure = (() => {
   }
 
   // Прихована ізольована копія сторінки. Дозволено лише виконання її коду: ні сховища, ні форми, ні навігації.
-  // Параметр compare в адресі потрібен, бо браузер може не відкрити всередині сторінки ту саму адресу.
+  // Режим вмикають разом ?compare і #compare. Параметр потрібен ще й тому, що браузер може не відкрити всередині сторінки ту саму адресу.
   async function calculateIsolated(items) {
     const frame = document.createElement("iframe"), nonce = VKProjects.newId(), out = [];
     frame.setAttribute("sandbox", "allow-scripts");
@@ -220,7 +220,7 @@ const VKWaterPressure = (() => {
     if (host.COMPARE_MODE) { answerComparisons(host); return null; }
 
     // calculation === null: звичайна відомість або чернетка, з якої ще немає збереженої редакції.
-    const state = { project: null, calculation: null, revision: null, baseItems: [], items: [], draftId: VKProjects.newId(), labels: { title: "", object: "", system: "" }, draftSavedAt: null, draftError: "", drafts: [], openedElsewhere: false, stopped: "", notice: "", ready: false, leaving: false };
+    const state = { project: null, calculation: null, revision: null, baseItems: [], items: [], draftId: VKProjects.newId(), labels: { title: "", object: "", system: "" }, draftSavedAt: null, draftError: "", changeNo: 0, writtenNo: 0, drafts: [], openedElsewhere: false, stopped: "", notice: "", ready: false, leaving: false };
     const itemByRecord = new WeakMap();
     let storePromise = null, lock = null, draftTimer = 0, draftWork = Promise.resolve();
 
@@ -259,25 +259,29 @@ const VKWaterPressure = (() => {
       calculationTitle: state.labels.title, object: state.labels.object, system: state.labels.system, baseRevisionId: state.revision?.id ?? null, ...adapter.captureDraft()
     });
     // Записи чернетки йдуть один за одним. Якщо всі зміни скасовано, чернетка вкладки зникає.
+    // Сховище відповідає лише після завершення транзакції, тому draftSavedAt і writtenNo — це останній підтверджений стан.
     function writeDraft() {
       clearTimeout(draftTimer);
       draftTimer = 0;
       return draftWork = draftWork.then(async () => {
         if (!state.ready || state.stopped) return;
         try {
-          const store = await openStore();
+          const store = await openStore(), changeNo = state.changeNo;
           if (unsaved() || !state.calculation) state.draftSavedAt = (await store.saveDraft(draftNow())).savedAt;
           else if (state.draftSavedAt) { await store.discardDraft(state.draftId); state.draftSavedAt = null; }
           state.draftError = "";
+          state.writtenNo = changeNo;
         } catch (error) { state.draftError = explain(error); }
         render();
       });
     }
+    const draftWritten = () => state.changeNo === state.writtenNo;
     // Викликати, коли зміни вже не можна відкладати: вкладку приховують, закривають або база оновлюється.
     function flushDraft() { return draftTimer ? writeDraft() : draftWork; }
     function changed() {
       if (!host.PROJECT_MODE || !state.ready) return;
       state.notice = "";
+      state.changeNo++;
       clearTimeout(draftTimer);
       draftTimer = setTimeout(writeDraft, DRAFT_DELAY);
       render();
@@ -305,8 +309,11 @@ const VKWaterPressure = (() => {
     /* ----- Панель проєкту ----- */
 
     function statusText() {
-      if (state.draftError) return `Чернетку не записано. ${state.draftError}`;
-      const saved = state.draftSavedAt ? ` Чернетку записано о ${new Date(state.draftSavedAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}.` : "";
+      const time = state.draftSavedAt && new Date(state.draftSavedAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+      if (state.draftError) return `Чернетку не записано. ${state.draftError}` + (time ? ` Останній вдалий запис о ${time}.` : "");
+      // «Записано» пишемо, лише коли підтверджений запис містить останню зміну.
+      const pending = !draftWritten(), earlier = time ? ` Попередній запис о ${time}.` : "";
+      const saved = pending ? (state.stopped ? " Останні зміни в чернетку не записано." : " Записую чернетку…") + earlier : time ? ` Чернетку записано о ${time}.` : "";
       if (!state.calculation) return "Це чернетка: збереженої редакції ще немає." + saved;
       if (sheetChanged()) return "Є незбережені зміни." + saved;
       return host.formChanged() ? "Ділянку у формі змінено, але до відомості не внесено." + saved : "Незбережених змін немає.";
@@ -328,7 +335,7 @@ const VKWaterPressure = (() => {
       const status = line("project-status" + (state.draftError ? " bad" : unsavedNow ? " warn" : ""), statusText());
       status.setAttribute("role", "status");
       const actions = el("div", { className: "actions" });
-      if (state.stopped) actions.append(button("Оновити сторінку", () => { state.leaving = true; location.reload(); }, true), ...(unsavedNow ? [recoveryButton(notify)] : []));
+      if (state.stopped) actions.append(button("Оновити сторінку", () => { state.leaving = draftWritten(); location.reload(); }, true), ...(unsavedNow ? [recoveryButton(notify)] : []));
       else {
         const save = button(calculation ? "Зберегти зміни" : "Зберегти в проєкт", () => openDialog(calculation ? "revision" : "new"), true);
         save.disabled = !!calculation && !unsavedNow;
@@ -371,12 +378,13 @@ const VKWaterPressure = (() => {
         await applyDraft(store, draft);
         await loadDrafts();
         render();
-      } catch (error) { notify(explain(error)); }
+      } catch (error) { notify(explain(error)); keepUnfinished(); }
     }
     async function applyDraft(store, draft) {
       state.ready = false;
       state.draftId = draft.draftId;
       state.draftSavedAt = draft.savedAt;
+      state.writtenNo = state.changeNo;
       if (draft.baseRevisionId) {
         state.revision = (await store.listRevisions(draft.calculationId)).find((x) => x.id === draft.baseRevisionId);
         state.baseItems = (await store.getSnapshot(draft.baseRevisionId)).items;
@@ -438,7 +446,7 @@ const VKWaterPressure = (() => {
     function setAddress() { history.replaceState(null, "", state.calculation ? addressOf("calculation", state.calculation.id) : addressOf("draft", state.draftId)); }
     async function leaveProject() {
       await flushDraft();
-      if (unsaved() && !confirm(state.draftSavedAt && !state.draftError ? "Незбережені зміни лишаться чернеткою в цьому розрахунку. Повернутися до звичайної відомості?" : "Незбережені зміни зникнуть. Повернутися до звичайної відомості?")) return;
+      if (unsaved() && !confirm(draftWritten() && state.draftSavedAt ? "Незбережені зміни лишаться чернеткою в цьому розрахунку. Повернутися до звичайної відомості?" : "Останні зміни в чернетку не записано, і вони зникнуть. Повернутися до звичайної відомості?")) return;
       state.leaving = true;
       history.replaceState(null, "", location.pathname);
       location.reload();
@@ -538,7 +546,12 @@ const VKWaterPressure = (() => {
       const actions = [], say = (message) => box.querySelector("p").textContent = message, { code, details } = error;
       if (["conflict", "in-trash", "not-found"].includes(code) && mode === "revision") {
         actions.push(button("Зберегти як новий розрахунок", () => openDialog("copy")));
-        if (code === "conflict") actions.push(button("Відкрити актуальну редакцію", async () => { await writeDraft(); state.leaving = true; location.reload(); }));
+        if (code === "conflict") actions.push(button("Відкрити актуальну редакцію", async () => {
+          await writeDraft();
+          if (!draftWritten()) return say(`Зміни не записано в чернетку, тому сторінку не оновлено. ${state.draftError}`);
+          state.leaving = true;
+          location.reload();
+        }));
       } else if (!["conflict", "in-trash", "not-found", "too-long", "empty-field", "too-many"].includes(code)) actions.push(recoveryButton(say));
       const path = details?.path ?? "", field = !path.includes("items[") && $(FIELD_OF[path.split(".").pop()]);
       if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); }
@@ -565,7 +578,12 @@ const VKWaterPressure = (() => {
         VKProjects.requestPersistence();
         busy = false;
         dialog.close();
-      } catch (error) { busy = false; showError(error); }
+      } catch (error) {
+        busy = false;
+        showError(error);
+        // Відкладений запис скасовано на початку збереження; без повтору останні зміни не потрапили б і в чернетку.
+        keepUnfinished();
+      }
       renderDialog();
       render();
     }
@@ -585,7 +603,7 @@ const VKWaterPressure = (() => {
       await loadDrafts();
       keepUnfinished();
     }
-    // Після збереження чернетки вже немає, а незавершена ділянка у формі ще є: записуємо її знову.
+    // Записує в чернетку те, що ще не збережено: незавершену ділянку після збереження редакції або всі зміни після невдалого.
     function keepUnfinished() { clearTimeout(draftTimer); draftTimer = setTimeout(writeDraft, 0); }
     // Звичайна відомість лишається на місці; розрахунок у проєкті відкривається окремою дією.
     function showSaved(project, calculation, revision, replaced) {
@@ -620,7 +638,8 @@ const VKWaterPressure = (() => {
     if (host.PROJECT_MODE) {
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushDraft(); });
       addEventListener("pagehide", flushDraft);
-      addEventListener("beforeunload", (event) => { if (unsaved() && !state.leaving) event.preventDefault(); });
+      // Запис під час закриття браузер може перервати, тому починаємо його якомога раніше.
+      addEventListener("beforeunload", (event) => { flushDraft(); if (unsaved() && !state.leaving) event.preventDefault(); });
       openProjectPage();
     }
     return adapter;

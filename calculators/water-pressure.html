@@ -359,9 +359,10 @@ const $=id=>document.getElementById(id);
 const STORAGE="vk-water-pressure-history-v1";
 const CALC_VERSION=$("calcVersion").textContent,METHOD_VERSION="1.2";
 let lastResult=null;
-// Режим сторінки визначає адреса, і до закриття він не змінюється. compare — прихована копія для порівняння чисел.
+// Режим сторінки визначає адреса, і до закриття він не змінюється. compare — прихована копія для порівняння чисел:
+// лише вкладена сторінка, у якої в адресі є і ?compare, і #compare.
 // У режимі проєкту відомість живе в пам'яті сторінки: ключ звичайної відомості не читається й не змінюється.
-const COMPARE_MODE=parent!==window&&location.hash==="#compare",PROJECT_MODE=!COMPARE_MODE&&/^#(calculation|draft)=/.test(location.hash);
+const COMPARE_MODE=parent!==window&&location.hash==="#compare"&&new URLSearchParams(location.search).has("compare"),PROJECT_MODE=!COMPARE_MODE&&/^#(calculation|draft)=/.test(location.hash);
 const projectSheet=COMPARE_MODE||PROJECT_MODE?{records:[],save(list){this.records=list;}}:null;
 // Поля, за якими форма відкривається такою самою. Порядок важливий: від матеріалу залежать розміри, від розміру — товщина стінки.
 const INPUT_IDS=["material","steelSeries","peGrade","peSdr","pipeSize","steelWall","steelWallManual","segment","segmentUse","flow","flowUnit","length","idMode","manualId","waterTemp","nu","steelState","conditionFactor","localMode","localPercent","zeta","initialPressure","elevationDirection","elevationDifference"];
@@ -961,7 +962,7 @@ run();markFormClean();
 </script>
 <script src="../assets/site.js"></script>
 <script src="../assets/projects.js?v=8f326e0f"></script>
-<script src="../assets/projects-water-pressure.js?v=9608282e"></script>
+<script src="../assets/projects-water-pressure.js?v=ee3703cb"></script>
 <script>
 // Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно.
 const projectsLoaded=typeof VKProjects!=="undefined"&&typeof VKWaterPressure!=="undefined";
