@@ -121,3 +121,94 @@ test("T = 24 год для житла позначено як припущенн
   assert.equal(await t(), "20");
   await page.close();
 });
+
+/* ---------- Кліматичний район за місцем ---------- */
+
+const PLACE = { uzhhorod: "UA21100230010016545" };
+const flows = (page) => page.locator("#peakRows, .flows, #rows").allInnerTexts();
+async function pick(page, query, name) {
+  await page.evaluate(() => { document.getElementById("siteMore").open = true; });
+  await page.fill("#siteSearch", query);
+  const found = page.locator("#siteList button", { hasText: name }).first();
+  await found.click();
+  await page.waitForFunction((x) => document.getElementById("siteNow").textContent.startsWith(x), name);
+}
+
+test("район за місцем: I, II, IIIА, IIIБ потрапляють у потрібний стовпець, вихідний район не змінюється сам", async () => {
+  const { page, errors } = await open();
+  assert.equal(await page.inputValue("#climate"), "2");
+  assert.equal(await page.textContent("#siteNow"), "не вибрано");
+  // Райони з рисунка норми, стовпці з таблиць А.1 і А.2.
+  for (const [query, name, zone, row] of [["Київ", "Київ", "I", "1"], ["Одеса", "Одеса", "II", "2"], ["Івано-Франківськ", "Івано-Франківськ", "IIIА", "3"], ["Ужгород", "Ужгород", "IIIБ", "3"]]) {
+    await pick(page, query, name);
+    assert.equal(await page.textContent("#siteNow"), `${name}, район ${zone}`);
+    assert.equal(await page.inputValue("#climate"), row, name);
+    assert.match(await page.textContent("#siteStatus"), /Визначено за схематичною картою/);
+    assert.match(await page.textContent("#siteSource"), /ДСТУ-Н Б В\.1\.1-27:2010.*GEO-ARCH-CLIMATE, дані частково перевірено/);
+  }
+  assert.match(await page.textContent("#siteStatus"), /це стовпець району III\./);
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
+test("район за місцем дає ті самі витрати, що й той самий район, вибраний у полі", async () => {
+  const { page, add } = await open();
+  await add(8, 100, "", "3");
+  const manual = await flows(page);
+  // Таблиця А.2: 140 л/добу × 1,15 для III району × 100 мешканців = 16,1 м³ за середню добу.
+  assert.match(manual.join(" "), /\s16,1\s/);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector("#a5Doubts table"));
+  await page.click("#clear");
+  await page.selectOption("#consumer", "8");
+  await page.fill("#qty", "100");
+  await page.click("#add");
+  const second = await flows(page);
+  await pick(page, "Ужгород", "Ужгород");
+  assert.deepEqual(await flows(page), manual);
+  assert.notDeepEqual(second, manual);
+  assert.match(await page.textContent("#conditions"), /Кліматичний район III за місцем: Ужгород, район IIIБ, за схематичною картою/);
+  // Ручна зміна видна, повернути район можна однією кнопкою.
+  await page.selectOption("#climate", "1");
+  assert.match(await page.textContent("#conditions"), /Кліматичний район I, змінено вручну/);
+  assert.match(await page.textContent("#siteStatus"), /У полі стоїть район I: змінено вручну/);
+  await page.getByRole("button", { name: "Повернути район III" }).click();
+  assert.deepEqual(await flows(page), manual);
+  await page.close();
+});
+
+test("біля межі район вибирає інженер, для району V норм немає", async () => {
+  const { page, errors } = await open();
+  await pick(page, "Галич, Івано", "Галич");
+  assert.equal(await page.textContent("#siteNow"), "Галич: виберіть район");
+  assert.equal(await page.inputValue("#climate"), "2", "без рішення інженера поле не змінюється");
+  assert.match(await page.textContent("#siteStatus"), /До межі районів приблизно/);
+  await page.getByRole("button", { name: "Район IIIА" }).click();
+  assert.equal(await page.inputValue("#climate"), "3");
+  assert.match(await page.textContent("#conditions"), /район IIIА, вибрано інженером/);
+  await pick(page, "Сімферополь", "Сімферополь");
+  await page.getByRole("button", { name: "Район V", exact: true }).click();
+  assert.equal(await page.inputValue("#climate"), "3", "для району V стовпця немає, тому поле не змінено");
+  assert.match(await page.textContent("#siteStatus"), /Для району V у таблицях А\.1 і А\.2 норм немає/);
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
+test("місце з адреси: пункт, точка й рішення; на сервер нічого з цього не надсилається", async () => {
+  const context = await browser.newContext(), page = await context.newPage(), asked = [];
+  page.on("request", (x) => asked.push(x.url().split("#")[0]));
+  const go = async (hash) => { await page.goto("about:blank"); await page.goto(base + "calculators/water-consumption-dbn-64.html" + hash); };
+  await go(`#place=${PLACE.uzhhorod}`);
+  await page.waitForFunction(() => document.getElementById("siteNow").textContent === "Ужгород, район IIIБ");
+  // Точка біля лінії I–II важливіша за район, прочитаний для міста; рішення взято лише з наявних варіантів.
+  await go(`#place=${PLACE.uzhhorod}&point=48.45,32.26&set=arch-climate:I`);
+  await page.waitForFunction(() => document.getElementById("siteNow").textContent === "Ужгород, район I");
+  assert.equal(await page.inputValue("#climate"), "1");
+  await go(`#place=${PLACE.uzhhorod}&point=48.45,32.26&set=arch-climate:IV`);
+  await page.waitForFunction(() => document.getElementById("siteNow").textContent === "Ужгород: виберіть район");
+  assert.equal(await page.inputValue("#climate"), "2");
+  await go("#place=<img src=x onerror=alert(1)>");
+  await page.waitForFunction(() => document.getElementById("siteStatus").textContent.includes("немає в довіднику"));
+  assert.ok(asked.every((x) => !/UA21|48\.45|place=/.test(x)));
+  await context.close();
+});

@@ -3,11 +3,18 @@
 const VKPlaces = (() => {
   "use strict";
   const root = new URL("../", document.currentScript.src);
-  // ID і дата звірки набору такі самі, як у data/library/catalog.csv; це перевіряє tests/places.test.mjs.
+  const DSTU27 = "ДСТУ-Н Б В.1.1-27:2010";
+  // ID, дата звірки і стан набору такі самі, як у data/library/catalog.csv; це перевіряє tests/places.test.mjs.
   const DATASETS = {
-    rain: { id: "DBN75-RAIN", verified: "2026-12-28", file: "data/library/normative/dbn-v2-5-75-tables-a1-a9-rainfall.csv", document: "ДБН В.2.5-75:2013 зі Зміною № 1", url: "https://e-construction.gov.ua/laws_detail/3871703014750291581" },
-    links: { id: "GEO-RAIN-KATOTTG", verified: "2026-12-28", file: "data/library/geography/dbn75-rain-katottg.csv" },
-    places: { id: "GEO-KATOTTG", verified: "2026-12-28", file: "data/library/geography/katottg-places.csv" },
+    rain: { id: "DBN75-RAIN", verified: "2026-12-28", status: "partially_verified", file: "data/library/normative/dbn-v2-5-75-tables-a1-a9-rainfall.csv", document: "ДБН В.2.5-75:2013 зі Зміною № 1", url: "https://e-construction.gov.ua/laws_detail/3871703014750291581" },
+    precipitation: { id: "DSTU27-T29", verified: "2026-12-28", status: "partially_verified", file: "data/library/normative/dstu-n-b-v1-1-27-table-29-precipitation.csv", document: DSTU27 },
+    snow: { id: "DSTU27-T29-SNOW", verified: "2026-12-28", status: "partially_verified", file: "data/library/normative/dstu-n-b-v1-1-27-table-29-snow-cover.csv", document: DSTU27 },
+    archClimate: { id: "GEO-ARCH-CLIMATE", verified: "2026-12-28", status: "partially_verified", file: "data/library/geography/arch-climate-zones.geojson", document: DSTU27, url: "https://e-construction.gov.ua/laws_detail/3874277768581612585" },
+    cClim: { id: "GEO-CCLIM", verified: "2026-12-28", status: "partially_verified", file: "data/library/geography/c-clim-zones.geojson", document: "ДБН В.2.5-75:2013 зі Зміною № 1", url: "https://e-construction.gov.ua/laws_detail/3871703014750291581" },
+    outline: { id: "GEO-UA-OUTLINE", verified: "2026-12-28", status: "partially_verified", file: "data/library/geography/ukraine-outline.geojson" },
+    links: { id: "GEO-RAIN-KATOTTG", verified: "2026-12-28", status: "partially_verified", file: "data/library/geography/dbn75-rain-katottg.csv" },
+    links27: { id: "GEO-DSTU27-KATOTTG", verified: "2026-12-28", status: "partially_verified", file: "data/library/geography/dstu27-katottg.csv" },
+    places: { id: "GEO-KATOTTG", verified: "2026-12-28", status: "partially_verified", file: "data/library/geography/katottg-places.csv" },
   };
   const CATEGORIES = { M: "місто", X: "селище", C: "село", K: "місто зі спеціальним статусом" };
   const RANK = { K: 0, M: 0, X: 1, C: 2 };
@@ -35,10 +42,13 @@ const VKPlaces = (() => {
   function once(name, load) {
     return loading[name] ??= load().catch((e) => { delete loading[name]; throw e; });
   }
-  async function table(name) {
+  async function file(name) {
     const response = await fetch(new URL(DATASETS[name].file, root));
     if (!response.ok) throw new Error(`${DATASETS[name].id}: ${response.status}`);
-    const rows = parseCsv(await response.text());
+    return response;
+  }
+  async function table(name) {
+    const rows = parseCsv(await (await file(name)).text());
     if (!rows.length) throw new Error(`${DATASETS[name].id}: порожньо`);
     return rows;
   }
@@ -99,25 +109,127 @@ const VKPlaces = (() => {
     return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  // Найближчі до точки населені пункти: з них користувач вибирає свій.
+  async function around(lat, lon, limit = 6) {
+    const found = [];
+    for (const { place } of (await places()).values()) {
+      // Груба перевірка за градусами дешевша за відстань, а пунктів майже 30 тисяч.
+      if (place.lat === null || Math.abs(place.lat - lat) > 0.6 || Math.abs(place.lon - lon) > 0.9) continue;
+      found.push({ place, distanceKm: distanceKm(lat, lon, place.lat, place.lon) });
+    }
+    return found.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, limit);
+  }
+
+  /* ---------- Таблиця 29 ДСТУ-Н Б В.1.1-27 ---------- */
+
+  const MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+  // Опади й дні зі сніговим покривом надруковано в одній таблиці, але це дві окремі характеристики.
+  // Координати запису: пункт, з яким його пов'язано. Метеостанція могла стояти не в центрі пункту.
+  const table29 = (name, unit) => once(name, async () => {
+    const [rows, links, known] = await Promise.all([table(name), once("links27", () => table("links27")), places()]);
+    return rows.map((x) => {
+      const link = links.find((l) => l.name === x.name && l.region === x.region), at = known.get(link?.katottg_code)?.place;
+      return { name: x.name, currentName: x.current_name, region: x.region, note: x.note ?? "", lat: at?.lat ?? null, lon: at?.lon ?? null,
+        ...Object.fromEntries(MONTHS.map((_, i) => [`m${i + 1}`, number(x[`m${i + 1}_${unit}`])])), ...("year_mm" in x && { year: number(x.year_mm) }) };
+    });
+  });
+
+  /* ---------- Райони з нормативних рисунків ---------- */
+
+  const outline = () => once("outline", async () => JSON.parse(await (await file("outline")).text()));
+  // Шар містить накреслені межі (border) і райони (zone). Опис формату: data/library/geography/README.md.
+  const zoneLayer = (name) => once(name, async () => {
+    const { vk, features } = JSON.parse(await (await file(name)).text());
+    const kind = (k) => features.filter((x) => x.properties.kind === k);
+    return { ...vk, borders: kind("border").map((x) => ({ between: x.properties.between, line: x.geometry.coordinates })),
+      zones: kind("zone").map((x) => ({ value: x.properties.value, geometry: x.geometry, polygons: x.geometry.type === "Polygon" ? [x.geometry.coordinates] : x.geometry.coordinates })) };
+  });
+  function inside(polygons, lon, lat) {
+    let odd = false;
+    for (const rings of polygons) for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [x1, y1] = ring[i], [x2, y2] = ring[j];
+      if ((y1 > lat) !== (y2 > lat) && lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1) odd = !odd;
+    }
+    return odd;
+  }
+  // Найменша відстань від точки до ламаної, км. На таких відстанях досить плоского наближення навколо точки.
+  function lineDistanceKm(line, lon, lat) {
+    const ky = 6371 * Math.PI / 180, kx = ky * Math.cos(lat * Math.PI / 180);
+    let best = Infinity;
+    for (let i = 1; i < line.length; i++) {
+      const ax = (line[i - 1][0] - lon) * kx, ay = (line[i - 1][1] - lat) * ky, dx = (line[i][0] - line[i - 1][0]) * kx, dy = (line[i][1] - line[i - 1][1]) * ky;
+      const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return best;
+  }
+  // Контур України спрощено, тому пункт на узбережжі чи кордоні може опинитися трохи поза ним.
+  const OUTLINE_KM = 5;
+  function zoneAt(layer, lat, lon) {
+    const own = layer.zones.find((z) => inside(z.polygons, lon, lat));
+    if (own) return own.value;
+    const [near] = layer.zones.map((z) => ({ value: z.value, km: Math.min(...z.polygons.flat().map((ring) => lineDistanceKm(ring, lon, lat))) })).sort((a, b) => a.km - b.km);
+    return near.km <= OUTLINE_KM ? near.value : null;
+  }
+  const km = (value) => `${value < 10 ? value.toFixed(1).replace(".", ",") : Math.round(value)} км`;
+  // Район місця. point: точка будівництва, якщо її показано на карті; інакше береться точка населеного пункту.
+  // Повертає один район (confirmed) або кілька можливих (check), з яких вибирає інженер.
+  function zonesOf(layer, place, point) {
+    const read = layer.readFromFigure[place?.code], at = point ?? place, located = typeof at?.lat === "number";
+    if (!point && read) return read.length === 1 ? { status: "confirmed", values: read, note: "Місто нанесено на рисунок норми, район прочитано з нього." }
+      : { status: "check", values: read, note: "На рисунку норми місто стоїть на самій межі районів." };
+    if (!located) return { values: [], note: "У довіднику немає координат цього пункту. Покажіть точку будівництва на карті." };
+    const own = zoneAt(layer, at.lat, at.lon);
+    if (own === null) return { values: [], note: "Точка поза межами нормативної карти." };
+    if (read?.length === 1 && read[0] === own) return { status: "confirmed", values: read, note: "Місто нанесено на рисунок норми, точка будівництва в тому самому районі." };
+    const strip = layer.accuracy.stripKm, near = layer.borders.map((b) => ({ ...b, km: lineDistanceKm(b.line, at.lon, at.lat) })).filter((b) => b.km < strip), distance = Math.min(...near.map((b) => b.km));
+    if (!near.length) return { status: "confirmed", values: [own], note: `До межі понад ${strip} км.` };
+    return { status: "check", values: [...new Set([own, ...near.flatMap((b) => b.between)])], distanceKm: distance, note: `До межі районів приблизно ${km(distance)}, а похибка схематичної карти до ${strip} км.` };
+  }
+
   /* ---------- Нормативний профіль ---------- */
 
   // Кожна характеристика має власне джерело, одиницю, ID набору та дату його звірки; в один набір їх не зведено.
+  // records і links: запис таблиці, пов'язаний із пунктом. layer: район з оцифрованого рисунка.
+  const rainLinks = () => once("links", () => table("links")), links27 = () => once("links27", () => table("links27"));
+  const byName = (r, l) => r.name === l.name && r.region === (l.climate_region ?? l.region);
+  const months = (unit) => MONTHS.map((x, i) => [`m${i + 1}`, x, unit]);
   const CHARACTERISTICS = [
-    { id: "rain-a1", title: "Параметри дощу", clause: "таблиця А.1", has: (r) => r.inA1, params: [
+    { id: "arch-climate", title: "Архітектурно-будівельний кліматичний район", clause: "рисунок 1; те саме креслення: ДБН Б.2.2-12:2019, додаток Б", dataset: "archClimate" },
+    { id: "c-clim", title: "Географічний параметр C_clim", clause: "рисунок 1", dataset: "cClim" },
+    { id: "rain-a1", title: "Параметри дощу", clause: "таблиця А.1", dataset: "rain", records: rainRecords, links: rainLinks, has: (r) => r.inA1, params: [
       ["q20", "q₂₀", "л/(с·га)"], ["n1", "n₁", ""], ["n2", "n₂", ""], ["n3", "n₃", ""], ["n4", "n₄", ""], ["gamma", "γ", ""], ["mr", "mᵣ", ""]] },
-    { id: "rain-a9", title: "Найбільша добова кількість опадів", clause: "таблиця А.9", has: (r) => typeof r.a9 === "number", params: [["a9", "Hₘₐₓ", "мм/добу"]] },
+    { id: "rain-a9", title: "Найбільша добова кількість опадів", clause: "таблиця А.9", dataset: "rain", records: rainRecords, links: rainLinks, has: (r) => typeof r.a9 === "number", params: [["a9", "Hₘₐₓ", "мм/добу"]] },
+    { id: "precipitation", title: "Опади за рік і за місяцями", clause: "таблиця 29", dataset: "precipitation", records: () => table29("precipitation", "mm"), links: links27, has: () => true, params: [["year", "за рік", "мм"], ...months("мм")] },
+    { id: "snow-days", title: "Дні зі сніговим покривом за місяцями", clause: "таблиця 29", dataset: "snow", records: () => table29("snow", "days"), links: links27, has: () => true, params: months("дні") },
   ];
-  // Записи таблиці, пов'язані з пунктом. status: confirmed (той самий пункт) або check (зв'язок має підтвердити інженер).
-  async function profile(code) {
-    const [records, links] = await Promise.all([rainRecords(), once("links", () => table("links"))]);
-    const mine = links.filter((l) => l.katottg_code === code);
-    return CHARACTERISTICS.map(({ id, title, clause, has, params }) => {
-      const found = mine.flatMap((l) => records.filter((r) => r.name === l.name && r.region === l.climate_region && has(r)).map((record) => ({ record, status: l.status, note: l.note })));
-      const { id: dataset, verified, document, url } = DATASETS.rain;
-      return { id, title, dataset, verified, document, clause, url, found: found.map(({ record, status, note }) => ({ name: recordName(record), region: record.region, status, note,
-        values: params.map(([key, symbol, unit]) => ({ key, symbol, unit, value: record[key] })) })) };
-    });
+  const about = ({ id, title, clause, dataset }) => {
+    const { id: datasetId, verified, status, document, url } = DATASETS[dataset];
+    return { id, title, dataset: datasetId, datasetStatus: status, verified, document, clause, url };
+  };
+  const valuesOf = (c, record) => c.params.map(([key, symbol, unit]) => ({ key, symbol, unit, value: record[key] ?? null }));
+
+  // found: значення для місця. status: confirmed або check (вибір має підтвердити інженер). note: чому саме так або чому нічого немає.
+  // point: {lat, lon} точки будівництва. ids: лише потрібні характеристики, щоб не завантажувати решту.
+  async function profile(code, { point = null, ids = null } = {}) {
+    const here = await place(code);
+    return Promise.all(CHARACTERISTICS.filter((c) => !ids || ids.includes(c.id)).map(async (c) => {
+      if (!c.records) {
+        const layer = await zoneLayer(c.dataset), { status, values, note, distanceKm: distance } = zonesOf(layer, here, point);
+        return { ...about(c), kind: "zone", note, distanceKm: distance ?? null, found: values.map((value) => ({ name: value.replace(".", ","), region: "", status, note, value })) };
+      }
+      const [records, links] = await Promise.all([c.records(), c.links()]);
+      const found = links.filter((l) => l.katottg_code === code).flatMap((l) => records.filter((r) => byName(r, l) && c.has(r)).map((r) => ({ name: recordName(r), region: r.region, status: l.status, note: l.note || r.note || "", value: `${r.name}|${r.region}`, values: valuesOf(c, r) })));
+      return { ...about(c), kind: "record", note: found.length ? "" : `У ${c.clause.replace("таблиця", "таблиці")} цього пункту немає.`, found };
+    }));
+  }
+  // Найближчі записи таблиці з координатами. Це підказка: жоден не вибирається сам, рішення за інженером.
+  async function nearest(id, { lat, lon }, limit = 3) {
+    const c = CHARACTERISTICS.find((x) => x.id === id);
+    if (!c?.records || typeof lat !== "number") return [];
+    return (await c.records()).filter((r) => c.has(r) && r.lat !== null).map((r) => ({ name: recordName(r), region: r.region, lat: r.lat, lon: r.lon, distanceKm: distanceKm(lat, lon, r.lat, r.lon), value: `${r.name}|${r.region}`, values: valuesOf(c, r) }))
+      .sort((a, b) => a.distanceKm - b.distanceKm).slice(0, limit);
   }
 
-  return { DATASETS, parseCsv, clean, distanceKm, rainRecords, rainCities, recordName, places, place, find, describe, label, profile };
+  return { DATASETS, MONTHS, parseCsv, clean, distanceKm, formatKm: km, rainRecords, rainCities, recordName, places, place, find, around, describe, label, outline, zoneLayer, zoneAt, zonesOf, records: (id) => CHARACTERISTICS.find((x) => x.id === id).records(), profile, nearest };
 })();

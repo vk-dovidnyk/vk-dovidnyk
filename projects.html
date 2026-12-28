@@ -27,6 +27,8 @@ main p{margin:0}
 .list div{min-width:0}
 .project{gap:18px;scroll-margin-top:12px}
 .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+.site{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 24px;padding:14px 16px;border-radius:10px;background:var(--bg)}.site>div:first-child{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}.site h3{margin:0 0 2px;font-size:15px;font-weight:600}
+.object-site{display:block;margin-top:2px;font-size:14px;font-weight:400}.object-site .link{margin-right:10px}
 .saved-state{min-height:1.5em;font-size:14px;color:var(--muted)}.saved-state.bad{color:var(--bad)}
 .calcs{width:100%;border-collapse:collapse;font-size:15px}
 .calcs th,.calcs td{padding:12px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -92,7 +94,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 <nav class="menu" id="menu" aria-label="Розділи сайту">
 <div><a href="projects.html" aria-current="page">Проєкти</a><a href="library.html">Моя бібліотека</a></div>
 <div><p>Калькулятори</p><a href="calculators/water-pressure.html">Напірний водопровід</a><a href="calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="calculators/roof-runoff.html">Дощовий стік з покрівлі</a><a href="calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
-<div><p>Довідники</p><a href="reference/pipe-tables.html">Гідравлічні таблиці</a><a href="map.html">Карта дощових характеристик</a></div>
+<div><p>Довідники</p><a href="reference/pipe-tables.html">Гідравлічні таблиці</a><a href="map.html">Карта кліматичних даних</a></div>
 <div><p>Норми й методики</p><a href="reference/normative.html">Нормативна база</a><a href="methodology.html">Методика карти</a><a href="about.html">Про довідник</a></div>
 </nav></div></div>
 <div class="content">
@@ -124,15 +126,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
-<script src="assets/projects.js?v=ea5fd751"></script>
-<script src="assets/projects-report.js?v=f5294666"></script>
+<script src="assets/projects.js?v=616dc3ca"></script>
+<script src="assets/projects-report.js?v=c95e2efd"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
 (() => {
   "use strict";
   const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" }, "sewer-hydraulics": { name: "Самопливна каналізація", page: "calculators/sewer-hydraulics.html" } };
-  const FIELDS = [["name", "Назва проєкту"], ["code", "Шифр"], ["client", "Замовник"], ["place", "Місце"], ["author", "Виконавець"], ["note", "Примітка"]];
+  const FIELDS = [["name", "Назва проєкту"], ["code", "Шифр"], ["client", "Замовник"], ["place", "Адреса чи ділянка"], ["author", "Виконавець"], ["note", "Примітка"]];
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => x !== null && x !== "" && x !== false)); return node; };
   // data-key повертає фокус клавіатури на ту саму кнопку після оновлення списку.
@@ -293,8 +295,54 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     panel.replaceChildren(
       el("div", { className: "head" }, el("h2", { id: "projectTitle" }, project.name), el("div", { className: "actions" }, state.calculations.some((x) => x.supported) && button("Звіт PDF", () => askReport(), { key: "report" }), button("Зберегти у файл", askExportProject, { key: "export" }), button("Видалити проєкт", trashProject, { key: "trash-project" }))),
       line("small", exportState(project.lastExport, project.projectDataVersion, "Файл цього проєкту")),
-      el("div", {}, fields, saved),
+      el("div", {}, fields, saved), siteBlock(project),
       ...loose.map(draftNote), renderCalculations());
+  }
+
+  /* ---------- Місце будівництва ----------
+     Місце вибирають на сторінці карти: сюди довідник пунктів не завантажується, бо ця сторінка не звертається до мережі.
+     Запит і відповідь передаються через sessionStorage цієї вкладки, тому в адресі немає ні назви проєкту, ні місця. */
+
+  const REQUEST = "vk-site-request", RESULT = "vk-site-result";
+  const siteOf = (project, object) => (object === null ? project.site : project.objectSites?.find((x) => x.object === object)?.site) ?? null;
+  // Адреса сторінки з готовим місцем: код пункту, точка й рішення інженера стоять після # і на сервер не надсилаються.
+  const siteHash = (x) => "#" + new URLSearchParams({ place: x.code, ...(x.point && { point: `${x.point.lat},${x.point.lon}` }), ...(x.decisions.length && { set: x.decisions.map((d) => `${d.id}:${d.value}`).join(";") }) });
+  function siteBlock(project) {
+    const { site } = project, choose = button(site ? "Змінити місце" : "Вибрати місце на карті", () => chooseSite(null), { key: "site" });
+    const link = (text, href, key) => keyed(el("a", { className: "btn", href }, text), key);
+    return el("div", { className: "site" },
+      el("div", {}, el("h3", {}, "Місце будівництва"), ...(site ? siteLines(site) : [line("small", "Не вибрано. За місцем визначаються параметри дощу, кліматичний район та інші дані з норм.")])),
+      el("div", { className: "actions" }, site && link("Характеристики місця", "map.html" + siteHash(site), "site-map"), site && link("Водоспоживання", "calculators/water-consumption-dbn-64.html" + siteHash(site), "site-water"), choose,
+        site && button("Прибрати", () => storeSite(null, null), { key: "site-remove", label: "Прибрати місце будівництва" })));
+  }
+  const siteLines = (x) => [line("", VKProjects.siteText(x)), x.point && line("small", `Точка будівництва: ${VKProjects.coordinates(x.point)}`), ...x.decisions.map((d) => line("small", `Вибрано інженером: ${d.text}`))].filter(Boolean);
+  function objectSite(object) {
+    const own = siteOf(state.project, object);
+    return el("span", { className: "object-site" }, own ? `Місце: ${VKProjects.siteText(own)}` : "Місце: як у проєкті", " ",
+      button(own ? "Змінити" : "Інше місце", () => chooseSite(object), { className: "link", key: `site:${object}`, label: `Вибрати місце об’єкта ${quoted(object)}` }),
+      own && keyed(el("a", { className: "link", href: "map.html" + siteHash(own), ariaLabel: `Характеристики місця об’єкта ${quoted(object)}` }, "Характеристики"), `site-map:${object}`),
+      own && button("Як у проєкті", () => storeSite(object, null), { className: "link", key: `site-remove:${object}`, label: `Для об’єкта ${quoted(object)} взяти місце проєкту` }));
+  }
+  const chooseSite = (object) => run(() => {
+    const { project } = state;
+    try { sessionStorage.removeItem(RESULT); sessionStorage.setItem(REQUEST, JSON.stringify({ projectId: project.id, project: project.name, object, site: siteOf(project, object) })); }
+    catch { throw new VKProjects.ProjectsError("session", "Браузер не дозволяє передати вибір між сторінками. Перевірте, чи не заблоковано дані сайту."); }
+    location.assign("map.html#select");
+  });
+  const storeSite = (object, site) => run((store) => saveSite(store, state.project.id, object, site));
+  async function saveSite(store, projectId, object, site) {
+    const { project } = await store.getProject(projectId), before = siteOf(project, object);
+    await store.setSite(projectId, project.metaVersion, { object, site });
+    select(projectId);
+    await refresh();
+    const what = object === null ? "Місце будівництва" : `Місце об’єкта ${quoted(object)}`;
+    notify(`${site ? `${what}: ${VKProjects.siteText(site)}.` : object === null ? "Місце будівництва прибрано." : `Для об’єкта ${quoted(object)} діє місце проєкту.`} Збережених розрахунків це не змінює.`, undo(() => storeSite(object, before)));
+  }
+  // Повернення з карти. Склад запису ще раз перевіряє сховище.
+  async function takeSite() {
+    let picked = null;
+    try { picked = JSON.parse(sessionStorage.getItem(RESULT)); sessionStorage.removeItem(RESULT); sessionStorage.removeItem(REQUEST); } catch { return; }
+    if (picked) await run((store) => saveSite(store, picked.projectId, picked.object, picked.site));
   }
 
   function renderCalculations() {
@@ -304,7 +352,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     for (const x of state.calculations) groups.set(x.object, [...groups.get(x.object) ?? [], x]);
     let number = 0;
     const rows = [...groups].flatMap(([object, list]) => [
-      ...(object ? [el("tr", { className: "strip" }, el("th", { colSpan: 6, scope: "colgroup" }, object))] : []),
+      ...(object ? [el("tr", { className: "strip" }, el("th", { colSpan: 6, scope: "colgroup" }, el("span", { className: "object-name" }, object), objectSite(object)))] : []),
       ...list.flatMap((x) => calculationRows(x, ++number))
     ]);
     return el("div", {},
@@ -730,6 +778,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     if ($("noticeText").textContent) notify("");
     for (const id of ["newProject", "openFile"]) $(id).disabled = false;
     await refresh();
+    await takeSite();
     renderPersistence();
   })();
 })();

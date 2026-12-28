@@ -1,323 +1,414 @@
-<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="assets/brand-mark.svg">
-<title>Карта дощових характеристик України — ДБН В.2.5-75:2013 | ВК / ЗВК Довідник</title>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c6a83">
+<title>Карта будівельної кліматології України для проєктування ВК | ВК / ЗВК Довідник</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="assets/site.css">
 <style>
-:root{--navy:#153a56;--blue:#176da8;--pale:#edf5fa;--ink:#1c2d3d;--muted:#68798a;--line:#e1e8ef}
-*{box-sizing:border-box}html,body{height:100%;margin:0;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--ink)}
-#app{height:100%;display:grid;grid-template-columns:380px 1fr}
-aside{display:flex;flex-direction:column;min-height:0;background:#fff;border-right:1px solid var(--line);z-index:500}
-header{padding:19px 20px 17px;background:linear-gradient(130deg,#12344e,#1d6d9f);color:white}
-.kicker{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;opacity:.82;font-weight:700}
-h1{font-size:20px;line-height:1.22;margin:7px 0;font-weight:750}
-header p{margin:0;color:#dceaf4;font-size:11px;line-height:1.5}
-.content{padding:14px 16px;overflow:auto;min-height:0}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
-.stat{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fbfcfe}
-.stat b{display:block;font-size:22px;color:var(--blue);line-height:1.2}.stat span{font-size:10px;color:var(--muted)}
-.searchwrap{position:relative;margin-bottom:10px}#search{width:100%;height:40px;border:1px solid #d2dce6;border-radius:9px;padding:0 12px 0 35px;font-size:13px;outline:none}
-#search:focus{border-color:#75add1;box-shadow:0 0 0 3px #e5f2fa}.searchicon{position:absolute;left:12px;top:10px;color:#8394a5}
-.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
-.filter{border:1px solid #dce4eb;border-radius:18px;padding:6px 10px;font-size:10px;background:white;color:#526579;cursor:pointer}
-.filter.active{background:#e8f3fa;border-color:#a8cde4;color:#145d8d;font-weight:700}
-.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 3px;border-bottom:1px solid #edf0f4;cursor:pointer}
-.item:hover{background:#f5f9fc}.nm{font-size:12px;font-weight:650}.sub{font-size:10px;color:var(--muted);margin-top:3px}
-.pill{font-size:9px;color:#45627c;background:#edf3f7;border-radius:12px;padding:4px 7px;white-space:nowrap}
-details{margin-top:13px;border:1px solid #eadfbe;background:#fffbf0;border-radius:10px;padding:10px}
-summary{font-size:11px;font-weight:700;cursor:pointer;color:#74571c}
-details p,.missing{font-size:10px;line-height:1.5;color:#776b51}
-.note{font-size:10px;line-height:1.5;color:#78869a;margin-top:12px}
-#map{height:100%;width:100%;background:#e9eef3}
-.leaflet-container{font:12px Inter,"Segoe UI",Arial,sans-serif}
-.dot{width:13px;height:13px;border-radius:50%;background:#176da8;border:2px solid white;box-shadow:0 1px 5px #18344f88;transition:transform .12s,background .12s}
-.leaflet-marker-icon:hover .dot{background:#f28b27;transform:scale(1.7)}
-.leaflet-popup-content-wrapper{border-radius:11px;box-shadow:0 6px 25px #20364b2b}.leaflet-popup-content{line-height:1.45;min-width:235px;max-width:310px;margin:13px 15px}
-.ptitle{font-size:14px;font-weight:750;color:#153e60}.pmeta{color:#718095;font-size:10px}
-.params{margin-top:8px;padding-top:8px;border-top:1px solid #e7edf2}
-.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px}
-.pv{background:#f2f6f9;border-radius:6px;padding:6px 8px;font-size:10px;color:#5a6a7b}
-.pv b{display:block;font-size:13px;color:#193d5c;margin-top:2px}
-.nblock{grid-column:1/-1;background:#eaf2f7;border-radius:6px;padding:7px 8px;font-size:10px;color:#506579}
-.nblock b{display:block;font-size:12px;color:#193d5c;margin-top:3px;word-spacing:8px}
-.source{font-size:9px;color:#8190a0;margin-top:7px}.a9box{margin-top:8px;padding:8px 9px;background:#fff6e8;border:1px solid #f1dfbd;border-radius:7px;font-size:10px;color:#75531d}.a9box b{display:block;font-size:15px;color:#6c4810;margin-top:2px}
-@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:42% 58%}aside{border:0;border-bottom:1px solid var(--line)}header{padding:11px 15px}h1{font-size:16px}.content{padding:9px 13px}.stats{margin-bottom:7px}.stat{padding:6px 9px}.stat b{font-size:18px}}
-
-
-.nearby-tools{margin:-3px 0 11px}
-#nearestSearch{width:100%;min-height:35px;border:1px solid #b9d8d6;border-radius:8px;background:#edf7f6;color:#155e61;font:700 11px Inter,"Segoe UI",Arial,sans-serif;cursor:pointer;padding:8px 10px}
-#nearestSearch:hover{background:#dff0ee}
-#nearestSearch:disabled{opacity:.6;cursor:wait}
-#nearestStatus{font-size:10px;line-height:1.45;color:#526a78;margin-top:6px;overflow-wrap:anywhere}
-#nearestStatus:empty{display:none}
-.geocode-credit{font-size:9px;color:#8a97a6;margin-top:4px}
-.geocode-credit a{color:#647f91}
-.nearest-heading{font-size:11px;font-weight:750;color:#244a61;line-height:1.4;padding:8px 3px 4px}
-.nearest-item{border:1px solid #dce9eb;border-radius:8px;padding:9px 10px;margin:5px 0;background:#f5faf9}
-.nearest-item:hover{background:#edf6f5}
-.nearest-item .nm{color:#174c65}
-.nearest-item .sub{line-height:1.4}
-.nearest-distance{font-size:10px;color:#145f60;background:#e1f0ee;border-radius:12px;padding:4px 7px;white-space:nowrap}
-.item.choice{width:100%;border:0;border-bottom:1px solid #edf0f4;background:none;color:inherit;font:inherit;text-align:left}.choice .nm,.choice .sub{display:block}
-.nearby-note{font-size:9px;line-height:1.45;color:#778796;padding:6px 3px}
-.target-dot{width:19px;height:19px;border:3px solid #fff;border-radius:50%;background:#159b91;box-shadow:0 0 0 3px #159b9166,0 2px 8px #16364b66}
-
-</style><meta name="description" content="Інтерактивна карта параметрів дощового стоку в Україні за таблицями А.1 та А.9 ДБН В.2.5-75:2013. Пошук населених пунктів і довідкових характеристик.">
+main{max-width:none;gap:14px;padding-top:20px;padding-bottom:20px}
+h1{font-size:clamp(24px,2.4vw,32px)}
+.map-page{display:grid;grid-template-columns:minmax(340px,400px) minmax(0,1fr);grid-template-areas:"find map" "card map";grid-template-rows:auto 1fr;gap:14px;align-items:start}
+.find{grid-area:find;display:flex;flex-direction:column;gap:12px;padding:16px}
+.place{grid-area:card;display:flex;flex-direction:column;gap:12px;padding:16px;scroll-margin-top:12px}
+.map-box{grid-area:map;position:sticky;top:14px;display:flex;flex-direction:column;gap:8px}
+#map{height:calc(100vh - 270px);min-height:400px;border:1px solid var(--line);border-radius:12px;background:#eef3f6;font:14px var(--sans);z-index:0}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:0;list-style:none;font-size:14px}
+.legend li{display:flex;align-items:center;gap:7px}.legend i{flex:none;width:16px;height:12px;border-radius:3px;border:1px solid rgb(22 38 47/.35)}.legend i.zone{opacity:.55}.legend i.dot{width:13px;height:13px;border-radius:50%}.legend i.line{height:0;border:0;border-top:3px solid var(--ink);border-radius:0}.legend i.strip{background:rgb(22 38 47/.18);border:0}
+.scheme{margin:0;font-size:14px;line-height:1.4;color:var(--warn)}
+.tiles{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}.tiles input{flex:none;width:18px;height:18px;accent-color:var(--accent)}
+.find p{margin:0}.leaflet-control-attribution{font-size:11px}
+.results{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}.results:empty{display:none}
+.results li+li{border-top:1px solid var(--line)}
+.pick{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;background:none;color:var(--ink);font:400 15px/1.35 var(--sans);text-align:left;cursor:pointer}.pick:hover{background:var(--bg)}.pick:focus-visible{outline-offset:-3px}
+.pick span,.sub{display:block;font-size:14px;color:var(--muted)}
+.place h2{overflow-wrap:anywhere}.place p{margin:0}
+.trait{display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid var(--line)}
+.trait h3{margin:0;font-size:15px;font-weight:600}
+.value{font-size:22px;font-weight:700;line-height:1.25}.value small{font-size:14px;font-weight:400;color:var(--muted)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:6px;margin:0}.nums div{padding:5px 8px;border-radius:6px;background:var(--bg)}.nums dt{font-size:13px;color:var(--muted)}.nums dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.warn{color:var(--warn)}.source{font-size:13px;line-height:1.4;color:var(--muted)}
+.choose{display:grid;gap:2px;margin:0;padding:10px 12px;border:0;border-radius:8px;background:var(--warn-bg)}.choose legend{float:left;width:100%;padding:0 0 4px;font-size:14px;font-weight:600}
+.choose label{display:flex;align-items:flex-start;gap:9px;min-height:36px;padding:5px 0;font-size:15px;line-height:1.35;cursor:pointer}.choose input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+.link{padding:4px 0;border:0;background:none;color:var(--accent);font:600 14px var(--sans);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:hover{color:var(--ink)}
+.mode{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 20px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--tint)}.mode p{margin:0;overflow-wrap:anywhere}
+.take{position:sticky;bottom:0;margin:0 -16px -16px;padding:12px 16px;border-top:1px solid var(--line);border-radius:0 0 12px 12px;background:var(--panel)}.take .btn{flex:1 1 auto}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}a.btn:hover{border-color:var(--ink)}
+details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
+.leaflet-popup-content{font:14px/1.4 var(--sans);margin:12px 14px;min-width:210px}.leaflet-popup-content p{margin:0 0 6px}.leaflet-popup-content .nums{grid-template-columns:repeat(4,1fr);margin-bottom:6px}
+.zone-name{padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font:700 19px var(--sans);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}.zone-name::before{display:none}
+.leaflet-container a.leaflet-popup-close-button{width:32px;height:32px;line-height:32px}
+@media(pointer:coarse){.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px}}
+@media(max-width:1080px){
+ .map-page{grid-template-columns:minmax(0,1fr);grid-template-areas:"find" "map" "card";grid-template-rows:none}
+ .map-box{position:static}#map{height:min(62vh,560px);min-height:320px}
+}
+@media(max-width:420px){.layers{grid-template-columns:1fr}}
+</style>
+<script>document.documentElement.classList.add("js")</script>
+<meta name="description" content="Інтерактивна карта для проєктування водопостачання й каналізації: кліматичні райони, C_clim, параметри дощу, добові й річні опади з ДБН і ДСТУ. Пошук населеного пункту, джерело і стан перевірки кожного значення.">
 <link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/map.html">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="uk_UA">
 <meta property="og:site_name" content="ВК / ЗВК Довідник">
-<meta property="og:title" content="Карта дощових характеристик України — ДБН В.2.5-75:2013 | ВК / ЗВК Довідник">
-<meta property="og:description" content="Інтерактивна карта параметрів дощового стоку в Україні за таблицями А.1 та А.9 ДБН В.2.5-75:2013. Пошук населених пунктів і довідкових характеристик.">
+<meta property="og:title" content="Карта будівельної кліматології України для проєктування ВК | ВК / ЗВК Довідник">
+<meta property="og:description" content="Інтерактивна карта для проєктування водопостачання й каналізації: кліматичні райони, C_clim, параметри дощу, добові й річні опади з ДБН і ДСТУ. Пошук населеного пункту, джерело і стан перевірки кожного значення.">
 <meta property="og:url" content="https://vk-dovidnyk.github.io/vk-dovidnyk/map.html">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Карта дощових характеристик України — ДБН В.2.5-75:2013 | ВК / ЗВК Довідник">
-<meta name="twitter:description" content="Інтерактивна карта параметрів дощового стоку в Україні за таблицями А.1 та А.9 ДБН В.2.5-75:2013. Пошук населених пунктів і довідкових характеристик.">
-</head><body><a href="index.html" style="position:fixed;right:14px;top:12px;z-index:2000;background:#153a56;color:#fff;text-decoration:none;padding:9px 13px;border-radius:9px;font:600 12px Segoe UI,Arial,sans-serif;box-shadow:0 2px 10px #0002">← ВК Довідник</a>
-<div id="app"><aside><header><div class="kicker">Інженерний довідник · Україна</div>
-<h1>Параметри дощового стоку</h1><p>Таблиці А.1 та А.9 · ДБН В.2.5-75:2013<br>Параметри стоку та максимальні добові опади</p></header>
-<div class="content"><div class="stats"><div class="stat"><b id="nmap">—</b><span>географічних точок</span></div><div class="stat"><b id="nmiss">—</b><span>записів без координат</span></div></div>
-<div class="searchwrap"><span class="searchicon">⌕</span><input id="search" placeholder="Пошук населеного пункту або об’єкта…"></div>
-<div class="nearby-tools">
-<button id="nearestSearch" type="button">Знайти 2 найближчі точки</button>
-<div id="nearestStatus" role="status" aria-live="polite"></div>
-<div class="geocode-credit">Населені пункти: КАТОТТГ, координати <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL)</div>
+<meta name="twitter:title" content="Карта будівельної кліматології України для проєктування ВК | ВК / ЗВК Довідник">
+<meta name="twitter:description" content="Інтерактивна карта для проєктування водопостачання й каналізації: кліматичні райони, C_clim, параметри дощу, добові й річні опади з ДБН і ДСТУ. Пошук населеного пункту, джерело і стан перевірки кожного значення.">
+</head>
+<body>
+<a class="skip" href="#main">До вмісту</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="index.html"><img src="assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<div><a href="projects.html">Проєкти</a><a href="library.html">Моя бібліотека</a></div>
+<div><p>Калькулятори</p><a href="calculators/water-pressure.html">Напірний водопровід</a><a href="calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="calculators/roof-runoff.html">Дощовий стік з покрівлі</a><a href="calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="reference/pipe-tables.html">Гідравлічні таблиці</a><a href="map.html" aria-current="page">Карта кліматичних даних</a></div>
+<div><p>Норми й методики</p><a href="reference/normative.html">Нормативна база</a><a href="methodology.html">Методика карти</a><a href="about.html">Про довідник</a></div>
+</nav></div></div>
+<div class="content">
+<main id="main">
+<div class="page-head"><h1>Карта кліматичних даних</h1><a href="methodology.html">Звідки дані та як ними користуватися</a></div>
+<div class="mode" id="mode" hidden><p id="modeText"></p><button class="btn" id="cancel" type="button">Повернутися без змін</button></div>
+<div class="map-page">
+<section class="panel find" aria-label="Пошук і шари карти">
+<div class="field"><label for="search">Населений пункт, об’єкт таблиці або назва району</label><input id="search" type="search" placeholder="Наприклад, Східниця, Львівська" autocomplete="off"></div>
+<p class="hint" id="status" role="status">Знайдіть пункт або натисніть місце на карті.</p>
+<ul class="results" id="results"></ul>
+<div class="layers">
+<div class="field"><label for="zones">Райони</label><select id="zones"><option value="arch-climate">Кліматичні райони</option><option value="c-clim">C_clim</option><option value="">Не показувати</option></select></div>
+<div class="field"><label for="points">Точки з таблиць</label><select id="points"><option value="">Не показувати</option><option value="rain-a1">Дощ, q₂₀ та n</option><option value="rain-a9">Добові опади</option><option value="precipitation">Опади за рік</option><option value="snow-days">Дні зі снігом</option></select></div>
 </div>
-<div class="filters"><button class="filter active" data-filter="all">Усі записи</button><button class="filter" data-filter="a1">Лише А.1</button><button class="filter" data-filter="a9">Лише А.9</button><button class="filter" data-filter="both">А.1 + А.9</button><button class="filter" data-filter="review">З приміткою</button></div>
-<div id="results"></div>
-<details><summary>Записи, які залишилися без точки на карті</summary><p>Немає достатньо надійної прив’язки, щоб виставити маркер без припущень:</p><div id="missing" class="missing"></div></details>
-<div class="note">Дані А.1 і А.9 відображаються незалежно: прочерк у таблиці А.9 збережено як «—». Якщо точку А.9 не вдалося однозначно прив’язати до координат, вона наведена в списку без координат.<br><br>Координати населених пунктів — за КАТОТТГ або зіставленням за назвою й регіоном. Спеціальні метеопункти та маяки — за окремими картографічними й гідрографічними джерелами. Позначки з приміткою мають історичну, орієнтовну або не повністю підтверджену прив’язку. Підкладка Esri потребує інтернету; координати точок і таблиці сторінка бере з бібліотеки довідника.</div>
-</div></aside><main id="map"></main></div>
-<script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script><script src="assets/places.js"></script><script>
-const map=L.map('map',{preferCanvas:true}).setView([48.7,31.3],6);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCAN, Esri Japan, METI, Esri China, TomTom, © OpenStreetMap contributors'}).addTo(map);
-const fmt=v=>v===null||v===undefined?'—':String(v).replace('.',',');
-const reviewRe=/потребує|орієнтов|ймовір|історичн|неповна|точне місце|зіставлення за кліматичним|ручне зіставлення/i;
-let records=[];
-function block(d){return `<div class="params"><div class="pmeta">${d.region||''}</div><div class="pgrid">
-<div class="pv">γ<b>${fmt(d.gamma)}</b></div><div class="pv">q₂₀, л/(с·га)<b>${fmt(d.q20)}</b></div>
-<div class="pv">mᵣ<b>${fmt(d.mr)}</b></div><div class="nblock">Показники n₁–n₄<b>n₁ ${fmt(d.n1)}　n₂ ${fmt(d.n2)}　n₃ ${fmt(d.n3)}　n₄ ${fmt(d.n4)}</b></div></div>
-${d.a9!==undefined?`<div class="a9box">Таблиця А.9 · Максимальна кількість опадів<b>${d.a9===null?'—':fmt(d.a9)+' мм/добу'}</b></div>`:''}<div class="source">${d.match||d.source||''}</div></div>`}
-function popup(group){let first=group[0],title=first.name;return `<div class="ptitle">${title}</div>${first.currentName&&first.currentName!==first.name?`<div class="pmeta">Сучасна назва: ${first.currentName}</div>`:''}${group.map(block).join('')}`}
-const groups=new Map();
-const markers=[];
-// Записи беруться з бібліотеки через спільний сервіс assets/places.js, копії таблиці на сторінці немає.
-async function loadRecords(){
- let all;
- try{all=await VKPlaces.rainRecords();}
- catch(error){
-  document.getElementById('results').textContent='Не вдалося завантажити дані карти. Перевірте з’єднання й оновіть сторінку.';
-  return;
- }
- records=all.filter(d=>d.onMap).map(d=>({...d,review:reviewRe.test(d.match)}));
- records.forEach(d=>{const key=d.lat.toFixed(5)+','+d.lon.toFixed(5);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(d)});
- groups.forEach(group=>{let d=group[0];let marker=L.marker([d.lat,d.lon],{icon:L.divIcon({className:'',html:'<div class="dot"></div>',iconSize:[17,17],iconAnchor:[8,8]}),title:d.name}).addTo(map).bindPopup(popup(group));markers.push({group,marker,review:group.some(x=>x.review)})});
- map.fitBounds(markers.map(x=>[x.group[0].lat,x.group[0].lon]),{padding:[25,25]});
- const missing=all.filter(d=>!d.onMap);
- document.getElementById('nmap').textContent=markers.length;
- document.getElementById('nmiss').textContent=missing.length;
- document.getElementById('missing').textContent=missing.map(x=>x.name+(x.a9!==undefined?' — А.9: '+(x.a9===null?'—':x.a9+' мм/добу'):'')).join(' · ');
- render();
-}
+</section>
+<div class="map-box"><div id="map" role="region" aria-label="Карта України"></div>
+<label class="tiles"><input id="tiles" type="checkbox"> Показати вулиці й дороги (підкладка Esri)</label>
+<ul class="legend" id="legend" aria-label="Умовні позначення"></ul>
+<p class="scheme" id="scheme" hidden></p>
+<details id="lost" hidden><summary id="lostTitle"></summary><p id="lostList"></p></details></div>
+<section class="panel place" id="place" aria-label="Характеристики місця" hidden></section>
+</div>
+</main>
+<footer>Населені пункти: КАТОТТГ. Координати й контур країни: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, ODbL. Остаточний вибір параметрів залишається за проєктувальником.</footer>
+</div>
+</div>
+<script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script src="assets/site.js"></script>
+<script src="assets/places.js"></script>
+<script>
+// Карта показує ті самі набори data/library, з яких складається нормативний профіль місця: усе через assets/places.js.
+// Увесь текст виводиться через textContent, тому назви проєктів і пунктів не стають розміткою.
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => x !== null && x !== undefined && x !== "" && x !== false)); return node; };
+  const button = (text, onclick, className = "btn") => el("button", { type: "button", className, onclick }, text);
+  const show = (v) => (v === null || v === undefined ? "—" : String(v).replace(".", ","));
+  const coordinates = ({ lat, lon }) => [lat, lon].map((v) => v.toFixed(4).replace(".", ",")).join("; ");
+  const FAILED = "Не вдалося завантажити дані. Перевірте з’єднання й спробуйте ще раз.";
+  const say = (text) => { $("status").textContent = text; };
 
-let filter='all';
-const results=document.getElementById('results');
-const search=document.getElementById('search');
-const nearestButton=document.getElementById('nearestSearch');
-const nearestStatus=document.getElementById('nearestStatus');
-const nearestLayer=L.layerGroup().addTo(map);
-let nearestMatches=null;
-let nearestPlaceLabel='';
-let searchToken=0;
-
-function escapeHtml(value){
- return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-function clearNearestSearch(){
- nearestMatches=null;
- nearestPlaceLabel='';
- nearestLayer.clearLayers();
- nearestStatus.textContent='';
-}
-function focusMarker(item){
- const d=item.group[0];
- map.setView([d.lat,d.lon],11);
- item.marker.openPopup();
-}
-function showNearestResults(place,nearest){
- clearNearestSearch();
- nearestMatches=nearest;
- nearestPlaceLabel=place.label;
- const target=L.marker([place.lat,place.lon],{
-  icon:L.divIcon({className:'',html:'<div class="target-dot"></div>',iconSize:[25,25],iconAnchor:[12,12]}),
-  title:place.label
- }).addTo(nearestLayer);
- target.bindPopup('<strong>'+escapeHtml(place.label)+'</strong><br><span style="font-size:11px">Місце, від якого визначено відстані</span>');
- nearest.forEach(item=>{
-  const d=item.group[0];
-  L.polyline([[place.lat,place.lon],[d.lat,d.lon]],{color:'#159b91',weight:2,dashArray:'6 6',opacity:.8}).addTo(nearestLayer);
-  L.circleMarker([d.lat,d.lon],{radius:12,color:'#dd792d',weight:2,fillColor:'#fff',fillOpacity:.15}).addTo(nearestLayer);
- });
- const bounds=[[place.lat,place.lon],...nearest.map(x=>[x.group[0].lat,x.group[0].lon])];
- map.fitBounds(bounds,{padding:[35,35],maxZoom:10});
- results.innerHTML='';
- const heading=document.createElement('div');
- heading.className='nearest-heading';
- heading.textContent='Дві найближчі точки до: '+place.label;
- results.appendChild(heading);
- nearest.forEach((item,index)=>{
-  const d=item.group[0];
-  const row=document.createElement('div');
-  row.className='item nearest-item';
-  const left=document.createElement('div');
-  left.innerHTML='<div class="nm"></div><div class="sub"></div>';
-  left.querySelector('.nm').textContent=(index+1)+'. '+d.name;
-  left.querySelector('.sub').textContent=(d.region||'Регіон не зазначено')+(item.review?' · запис має примітку':'');
-  const distance=document.createElement('span');
-  distance.className='nearest-distance';
-  distance.textContent=item.distance.toFixed(1).replace('.',',')+' км';
-  row.append(left,distance);
-  row.addEventListener('click',()=>focusMarker(item));
-  results.appendChild(row);
- });
- const note=document.createElement('div');
- note.className='nearby-note';
- note.textContent='Відстань по прямій від географічного центру населеного пункту до координат точки на карті. Це не відстань автомобільним маршрутом.';
- results.appendChild(note);
-}
-// На телефоні перелік лежить нижче видимої частини панелі.
-function revealResults(){if(matchMedia('(max-width:760px)').matches)nearestStatus.scrollIntoView({block:'start'});}
-// Кілька пунктів з однаковою назвою: який саме, вирішує користувач.
-function showChoice(found){
- results.innerHTML='';
- found.forEach(({place})=>{
-  const row=document.createElement('button');
-  row.type='button';
-  row.className='item choice';
-  row.innerHTML='<span><span class="nm"></span><span class="sub"></span></span>';
-  row.querySelector('.nm').textContent=place.name;
-  row.querySelector('.sub').textContent=VKPlaces.describe(place);
-  row.addEventListener('click',()=>showPlace(place));
-  results.appendChild(row);
- });
- revealResults();
-}
-async function showPlace(place){
- const requestToken=++searchToken;
- if(place.lat===null){
-  nearestStatus.textContent=VKPlaces.label(place)+': у довіднику немає координат цього пункту, тому відстані не визначено.';
-  return;
- }
- let rain;
- try{rain=(await VKPlaces.profile(place.code)).find(x=>x.id==='rain-a1');}
- catch(error){nearestStatus.textContent='Не вдалося завантажити дані. Перевірте з’єднання й спробуйте ще раз.';return;}
- if(requestToken!==searchToken)return;
- const nearest=markers.map(item=>{
-  const d=item.group[0];
-  return {...item,distance:VKPlaces.distanceKm(place.lat,place.lon,d.lat,d.lon)};
- }).sort((a,b)=>a.distance-b.distance).slice(0,2);
- filter='all';
- document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
- clearNearestSearch();
- render();
- showNearestResults({lat:place.lat,lon:place.lon,label:VKPlaces.label(place)},nearest);
- const own=rain.found.map(x=>'«'+x.name+'»'+(x.status==='check'?' (зв’язок із цим пунктом потребує перевірки'+(x.note?': '+x.note.charAt(0).toLowerCase()+x.note.slice(1):'')+')':'')).join(', ');
- nearestStatus.textContent='Знайдено: '+place.name+', '+VKPlaces.describe(place)+'. '+(own?'У таблиці А.1 є запис '+own+'.':'У таблиці А.1 цього пункту немає. Нижче дві найближчі точки довідника: це підказка, а не заміна.');
- revealResults();
-}
-async function findNearest(){
- const query=search.value.trim();
- if(!query){
-  nearestStatus.textContent='Спочатку введіть назву населеного пункту в поле пошуку.';
-  search.focus();
-  return;
- }
- nearestButton.disabled=true;
- const requestToken=++searchToken;
- clearNearestSearch();
- nearestStatus.textContent='Шукаю населений пункт…';
- try{
-  const found=await VKPlaces.find(query,40);
-  if(requestToken!==searchToken||search.value.trim()!==query)return;
-  const exact=found.filter(x=>x.exact),list=exact.length?exact:found;
-  if(!list.length){
-   nearestStatus.textContent='Такого населеного пункту в довіднику немає. Перевірте назву або допишіть область, наприклад: «Східниця, Львівська».';
-  }else if(list.length===1){
-   await showPlace(list[0].place);
-  }else{
-   showChoice(list);
-   nearestStatus.textContent=list.length===40?'Знайдено багато пунктів, показано 40. Допишіть область або район, наприклад: «Іванівка, Одеська».':'Знайдено кілька пунктів. Виберіть потрібний.';
-  }
- }catch(error){
-  if(requestToken===searchToken)nearestStatus.textContent='Не вдалося завантажити довідник населених пунктів. Перевірте з’єднання й спробуйте ще раз.';
- }finally{
-  nearestButton.disabled=false;
- }
-}
-document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{
- searchToken++;
- clearNearestSearch();
- document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));
- b.classList.add('active');
- filter=b.dataset.filter;
- render();
-}));
-function render(){
- results.innerHTML='';
- markers.forEach(x=>{
-  const g=x.group;
-  const show=filter==='all'||(filter==='a1'?g.some(d=>d.inA1):filter==='a9'?g.some(d=>d.a9!==undefined):filter==='both'?g.some(d=>d.inA1&&d.a9!==undefined):filter==='review'?x.review:!x.review);
-  if(show){if(!map.hasLayer(x.marker))x.marker.addTo(map);}
-  else if(map.hasLayer(x.marker))map.removeLayer(x.marker);
- });
- if(nearestMatches){
-  const heading=document.createElement('div');
-  heading.className='nearest-heading';
-  heading.textContent='Дві найближчі точки до: '+nearestPlaceLabel;
-  results.appendChild(heading);
-  nearestMatches.forEach((item,index)=>{
-   const d=item.group[0];
-   const row=document.createElement('div');
-   row.className='item nearest-item';
-   const left=document.createElement('div');
-   left.innerHTML='<div class="nm"></div><div class="sub"></div>';
-   left.querySelector('.nm').textContent=(index+1)+'. '+d.name;
-   left.querySelector('.sub').textContent=(d.region||'Регіон не зазначено')+(item.review?' · запис має примітку':'');
-   const distance=document.createElement('span');
-   distance.className='nearest-distance';
-   distance.textContent=item.distance.toFixed(1).replace('.',',')+' км';
-   row.append(left,distance);
-   row.addEventListener('click',()=>focusMarker(item));
-   results.appendChild(row);
-  });
-  const note=document.createElement('div');
-  note.className='nearby-note';
-  note.textContent='Відстань по прямій від географічного центру населеного пункту до координат точки на карті. Це не відстань автомобільним маршрутом.';
-  results.appendChild(note);
-  return;
- }
- const q=search.value.trim().toLowerCase();
- const list=records.filter(d=>(filter==='all'||(filter==='a1'?d.inA1:filter==='a9'?d.a9!==undefined&&!d.inA1:filter==='both'?d.a9!==undefined&&d.inA1:filter==='review'?d.review:!d.review))&&(d.name.toLowerCase().includes(q)||(d.currentName||'').toLowerCase().includes(q)||(d.region||'').toLowerCase().includes(q)));
- list.slice(0,180).forEach(d=>{
-  const e=document.createElement('div');
-  e.className='item';
-  const left=document.createElement('div');
-  left.innerHTML='<div class="nm"></div><div class="sub"></div>';
-  left.querySelector('.nm').textContent=d.name;
-  left.querySelector('.sub').textContent=d.region||'';
-  const pill=document.createElement('span');
-  pill.className='pill';
-  pill.textContent=d.review?'є примітка':'зіставлено';
-  e.append(left,pill);
-  e.onclick=()=>{
-   map.setView([d.lat,d.lon],11);
-   const g=groups.get(d.lat.toFixed(5)+','+d.lon.toFixed(5));
-   const m=markers.find(x=>x.group===g);
-   if(m)m.marker.openPopup();
+  // Кольори розрізняються й за порушень сприйняття кольору; назву району ще й написано на карті.
+  const ZONES = {
+    "arch-climate": { layer: "archClimate", title: "Район", colors: { I: "#56b4e9", II: "#e69f00", "IIIА": "#009e73", "IIIБ": "#cc79a7", IV: "#d55e00", V: "#0072b2" } },
+    "c-clim": { layer: "cClim", title: "C_clim =", colors: { "0.85": "#56b4e9", "1.00": "#e69f00" } }
   };
-  results.appendChild(e);
- });
-}
-search.addEventListener('input',()=>{searchToken++;clearNearestSearch();render();});
-search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();findNearest();}});
-nearestButton.addEventListener('click',findNearest);
-loadRecords();
-</script></body></html>
+  // Межі 500 і 600 мм: примітка до таблиці 24 ДБН В.2.5-75.
+  const PRECIPITATION = [[500, "#9ecae1", "до 500 мм"], [600, "#4292c6", "понад 500 до 600 мм"], [Infinity, "#08306b", "понад 600 мм"]];
+  const POINTS = {
+    "rain-a1": { has: (r) => r.inA1, main: (r) => `q₂₀ = ${show(r.q20)} л/(с·га)`, legend: "пункт таблиці А.1", params: [["q20", "q₂₀"], ["n1", "n₁"], ["n2", "n₂"], ["n3", "n₃"], ["n4", "n₄"], ["gamma", "γ"], ["mr", "mᵣ"]] },
+    "rain-a9": { has: (r) => r.a9 !== undefined, main: (r) => (r.a9 === null ? "у таблиці прочерк" : `${show(r.a9)} мм за добу`), legend: "пункт таблиці А.9", params: [["a9", "мм/добу"]] },
+    precipitation: { has: () => true, main: (r) => (r.year === null ? "річне число в копії не читається" : `${r.year} мм за рік`), color: (r) => (r.year === null ? "#fff" : PRECIPITATION.find(([limit]) => r.year <= limit)[1]), params: [["year", "рік"], ...VKPlaces.MONTHS.map((x, i) => [`m${i + 1}`, x])] },
+    "snow-days": { has: () => true, main: () => "дні зі сніговим покривом", legend: "метеостанція таблиці 29", params: VKPlaces.MONTHS.map((x, i) => [`m${i + 1}`, x]) }
+  };
+  const DOT = "#0c6a83";
+
+  /* ---------- Карта ---------- */
+
+  const map = L.map("map", { zoomSnap: 0.25, minZoom: 5, maxBounds: [[36, 8], [60, 54]], maxBoundsViscosity: 0.8 }).fitBounds([[44.3, 22.1], [52.4, 40.3]]);
+  map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, ODbL');
+  const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCAN, Esri Japan, METI, Esri China, TomTom" });
+  const layers = { outline: L.layerGroup().addTo(map), zones: L.layerGroup().addTo(map), points: L.layerGroup().addTo(map), place: L.layerGroup().addTo(map) };
+  const setTiles = (on) => { $("tiles").checked = on; if (on) tiles.addTo(map); else tiles.remove(); };
+  $("tiles").addEventListener("change", () => setTiles($("tiles").checked));
+  VKPlaces.outline().then((data) => L.geoJSON(data, { interactive: false, style: { color: "#53646e", weight: 1.5, fillColor: "#fff", fillOpacity: 0.12 } }).addTo(layers.outline)).catch(() => say(FAILED));
+
+  const sample = (style, className = "") => { const i = el("i", { className }); Object.assign(i.style, style); return i; };
+  const legend = { zones: [], points: [] };
+  const drawLegend = () => $("legend").replaceChildren(...[...legend.zones, ...legend.points].map(([mark, text]) => el("li", {}, mark, text)));
+
+  // Смуга обабіч межі показує похибку схематичного рисунка; її ширина на екрані відповідає кілометрам.
+  let strips = [];
+  const stripWeight = (km) => 2 * km * 1000 / (40075016.7 * Math.cos(48.5 * Math.PI / 180) / 2 ** (map.getZoom() + 8));
+  map.on("zoomend", () => { for (const { line, km } of strips) line.setStyle({ weight: stripWeight(km) }); });
+  let drawing = 0;
+  async function drawZones() {
+    const own = ++drawing, id = $("zones").value, set = ZONES[id];
+    const layer = set ? await VKPlaces.zoneLayer(set.layer) : null;
+    if (own !== drawing) return;
+    layers.zones.clearLayers();
+    strips = [];
+    legend.zones = [];
+    $("scheme").hidden = !layer;
+    if (layer) {
+      const flip = (line) => line.map(([lon, lat]) => [lat, lon]);
+      for (const z of layer.zones) L.geoJSON(z.geometry, { interactive: false, style: { stroke: false, fillColor: set.colors[z.value], fillOpacity: 0.32 } }).addTo(layers.zones);
+      for (const b of layer.borders) strips.push({ km: layer.accuracy.stripKm, line: L.polyline(flip(b.line), { interactive: false, color: "#16262f", opacity: 0.16, weight: stripWeight(layer.accuracy.stripKm), lineCap: "butt" }).addTo(layers.zones) });
+      for (const b of layer.borders) L.polyline(flip(b.line), { interactive: false, color: "#16262f", weight: 2.5 }).addTo(layers.zones);
+      for (const z of layer.zones) L.tooltip({ permanent: true, direction: "center", className: "zone-name", interactive: false }).setLatLng(LABELS[id][z.value]).setContent(z.value.replace(".", ",")).addTo(layers.zones);
+      legend.zones = [...layer.zones.map((z) => [sample({ background: set.colors[z.value] }, "zone"), `${z.value.replace(".", ",")}${layer.names ? ` ${layer.names[z.value]}` : ""}`]), [sample({}, "line"), "межа з рисунка норми"], [sample({}, "strip"), `${layer.accuracy.stripKm} км від межі: вибирає інженер`]];
+      $("scheme").textContent = `Схематична межа: ${layer.sources.map((x) => `${x.document}, ${x.clause}`).join("; ")}. Похибка рисунка до ${show(layer.accuracy.maxKm)} км. Не є геодезичною межею.`;
+    }
+    drawLegend();
+  }
+  const LABELS = { "arch-climate": { I: [50.1, 29.6], II: [47.9, 34.4], "IIIА": [48.75, 24.4], "IIIБ": [48.3, 23.1], IV: [44.42, 34.35], V: [44.82, 34.35] }, "c-clim": { "0.85": [49.4, 31.2], "1.00": [46.7, 33.6] } };
+
+  const recordTitle = (r) => VKPlaces.recordName(r);
+  function recordPopup(id, list) {
+    const set = POINTS[id];
+    return el("div", {}, list.flatMap((r) => [el("p", {}, el("strong", {}, recordTitle(r)), el("span", { className: "sub" }, r.region)), el("p", {}, set.main(r)), numbers(set.params.map(([key, symbol]) => ({ symbol, value: r[key] }))), (r.match || r.note) && el("p", { className: "source" }, r.match || r.note)]),
+      button("Характеристики цього місця", () => { map.closePopup(); pickPoint(list[0].lat, list[0].lon, { exact: false }); }, "link"));
+  }
+  const numbers = (list) => el("dl", { className: "nums" }, list.map((x) => el("div", {}, el("dt", {}, x.symbol), el("dd", {}, show(x.value)))));
+  const located = (r) => (r.onMap ?? true) && r.lat !== null;
+  let pointDrawing = 0;
+  async function drawPoints() {
+    const own = ++pointDrawing, id = $("points").value, set = POINTS[id];
+    const all = set ? (await VKPlaces.records(id)).filter(set.has) : [];
+    if (own !== pointDrawing) return;
+    layers.points.clearLayers();
+    legend.points = !set ? [] : id === "precipitation" ? PRECIPITATION.map(([, color, text]) => [sample({ background: color }, "dot"), text]) : [[sample({ background: DOT }, "dot"), set.legend]];
+    const groups = new Map();
+    for (const r of all.filter(located)) { const key = `${r.lat},${r.lon}`; groups.set(key, [...groups.get(key) ?? [], r]); }
+    for (const list of groups.values()) L.circleMarker([list[0].lat, list[0].lon], { radius: 6, color: "#fff", weight: 1.5, fillColor: set.color?.(list[0]) ?? DOT, fillOpacity: 1, className: "dot" })
+      .bindTooltip(`${recordTitle(list[0])}: ${set.main(list[0])}`).bindPopup(() => recordPopup(id, list), { maxWidth: 320 }).on("click", L.DomEvent.stopPropagation).addTo(layers.points);
+    const lost = all.filter((r) => !located(r));
+    $("lost").hidden = !lost.length;
+    $("lostTitle").textContent = `Записи без точки на карті: ${lost.length}`;
+    $("lostList").textContent = lost.map((r) => `${recordTitle(r)}, ${r.region}: ${set.main(r)}`).join(". ");
+    drawLegend();
+  }
+  const guarded = (work) => () => work().catch(() => say(FAILED));
+  $("zones").addEventListener("change", guarded(drawZones));
+  $("points").addEventListener("change", guarded(drawPoints));
+
+  /* ---------- Вибране місце ----------
+     place — населений пункт. point — точка будівництва, яку показав користувач; це не те саме, що центр пункту.
+     decisions — що вибрав інженер там, де норма не дає одного значення. */
+
+  const state = { place: null, point: null, near: [], decisions: new Map(), request: null };
+  let turn = 0;
+  const narrow = () => matchMedia("(max-width:1080px)").matches;
+
+  async function pickPoint(lat, lon, { exact = true } = {}) {
+    const own = ++turn;
+    say("Шукаю найближчі населені пункти…");
+    let near;
+    try { near = await VKPlaces.around(lat, lon); } catch { return say(FAILED); }
+    if (own !== turn) return;
+    if (!near.length) return say("Поблизу немає населених пунктів України. Натисніть місце в межах країни.");
+    await showPlace(near[0].place, { point: exact ? { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) } : null, near });
+  }
+  // Лишаються рішення лише для того самого місця.
+  async function showPlace(place, { point = null, near = [], decisions = new Map(), move = false } = {}) {
+    const own = ++turn;
+    let traits;
+    try { traits = await VKPlaces.profile(place.code, { point }); } catch { return say(FAILED); }
+    if (own !== turn) return;
+    Object.assign(state, { place, point, near, traits, decisions: new Map([...decisions].filter(([id, x]) => traits.some((t) => t.id === id) && x)) });
+    $("results").replaceChildren();
+    say(point ? "Точку будівництва показано на карті. Найближчий пункт вибрано, його можна змінити." : `Вибрано: ${place.name}, ${VKPlaces.describe(place)}.`);
+    drawPlace(move);
+    await renderPlace();
+    if (!state.request) history.replaceState(null, "", hash());
+    if (narrow()) $("place").scrollIntoView({ block: "nearest" });
+  }
+  function drawPlace(move) {
+    const { place, point } = state, at = point ?? place;
+    layers.place.clearLayers();
+    if (place.lat !== null) L.circleMarker([place.lat, place.lon], { interactive: false, radius: 9, color: "#b93a0b", weight: 3, fillColor: "#fff", fillOpacity: 0.85 }).addTo(layers.place);
+    if (point) {
+      if (place.lat !== null) L.polyline([[point.lat, point.lon], [place.lat, place.lon]], { interactive: false, color: "#b93a0b", weight: 2, dashArray: "5 5" }).addTo(layers.place);
+      L.circleMarker([point.lat, point.lon], { interactive: false, radius: 6, color: "#fff", weight: 2, fillColor: "#b93a0b", fillOpacity: 1 }).addTo(layers.place);
+    }
+    if (move && at.lat !== null) map.setView([at.lat, at.lon], Math.max(map.getZoom(), 9));
+  }
+  // Адреса з готовим місцем. Усе стоїть після #, тому на сервер не надсилається.
+  const hash = () => "#" + new URLSearchParams({ place: state.place.code, ...(state.point && { point: `${state.point.lat},${state.point.lon}` }), ...(state.decisions.size && { set: [...state.decisions].map(([id, x]) => `${id}:${x.value}`).join(";") }) });
+
+  /* ---------- Картка місця ---------- */
+
+  const STATUS = { normative_confirmed: "звірено з нормою", partially_verified: "дані частково перевірено", unverified: "дані не перевірено" };
+  const date = (x) => x.split("-").reverse().join(".");
+  const sourceLine = (t) => el("p", { className: "source" }, `${t.document}, ${t.clause}. Набір ${t.dataset}: ${STATUS[t.datasetStatus]}, ${date(t.verified)}. `, t.url && el("a", { href: t.url, target: "_blank", rel: "noopener" }, "Документ"));
+  const zoneTitle = (t, name) => (t.id === "arch-climate" ? `Район ${name}` : `C_clim = ${name}`);
+  function valuesOf(id, values) {
+    if (id === "precipitation") return [el("p", { className: "value" }, `${show(values[0].value)} `, el("small", {}, "мм за рік")), numbers(values.slice(1))];
+    if (id === "rain-a9") return [el("p", { className: "value" }, `${show(values[0].value)} `, el("small", {}, "мм за добу"))];
+    if (id === "rain-a1") return [numbers(values.map((v) => ({ ...v, symbol: v.unit ? `${v.symbol}, ${v.unit}` : v.symbol })))];
+    return [numbers(values)];
+  }
+  const brief = (id, values) => (id === "precipitation" ? `${show(values[0].value)} мм за рік` : id === "rain-a9" ? `${show(values[0].value)} мм за добу` : id === "rain-a1" ? `q₂₀ = ${show(values[0].value)}, n₁–n₄ = ${values.slice(1, 5).map((v) => show(v.value)).join("; ")}` : `січень ${show(values[0].value)}, лютий ${show(values[1].value)}, березень ${show(values[2].value)} дн.`);
+
+  // Вибір інженера: жоден варіант не позначено наперед.
+  function choice(trait, legendText, options) {
+    const chosen = state.decisions.get(trait.id);
+    return el("fieldset", { className: "choose" }, el("legend", {}, legendText), options.map((x) => {
+      const input = el("input", { type: "radio", name: `choice-${trait.id}`, value: x.value, checked: chosen?.value === x.value, onchange: () => { state.decisions.set(trait.id, { value: x.value, text: x.text }); renderPlace(trait.id); } });
+      return el("label", {}, input, el("span", {}, x.title, x.about && el("span", { className: "sub" }, x.about)));
+    }), chosen && button("Скасувати вибір", () => { state.decisions.delete(trait.id); renderPlace(trait.id); }, "link"));
+  }
+  const nearOptions = async (trait, at) => (await VKPlaces.nearest(trait.id, at)).map((x) => ({ value: x.value, record: x, title: `${x.name}, ${x.region}`, about: `${VKPlaces.formatKm(x.distanceKm)}; координати ${coordinates(x)}; ${brief(trait.id, x.values)}`, text: `${trait.title}: за пунктом ${x.name}, ${x.region}, ${VKPlaces.formatKm(x.distanceKm)}` }));
+  async function traitBlock(trait) {
+    const { place, point } = state, at = point ?? place, block = el("section", { className: "trait" }, el("h3", {}, trait.title));
+    block.dataset.trait = trait.id;
+    const sure = trait.found.filter((x) => x.status === "confirmed"), doubt = trait.found.filter((x) => x.status === "check");
+    if (trait.kind === "zone") {
+      if (sure.length) block.append(el("p", { className: "value" }, zoneTitle(trait, sure[0].name)), el("p", { className: "source" }, `Визначено за схематичною картою. ${trait.note}`));
+      else {
+        block.append(el("p", { className: "warn" }, trait.note));
+        if (doubt.length) block.append(choice(trait, "Який район узяти, вирішує інженер", doubt.map((x) => ({ value: x.value, title: zoneTitle(trait, x.name), text: zoneTitle(trait, x.name) }))));
+      }
+    } else {
+      for (const x of sure) block.append(...valuesOf(trait.id, x.values), ...[x.name !== place.name && el("p", { className: "source" }, `Запис таблиці: ${x.name}, ${x.region}.`), x.note && el("p", { className: "source" }, `${x.note}.`.replace("..", "."))].filter(Boolean));
+      if (!sure.length) {
+        // Непевний зв'язок треба підтвердити, відсутній замінює лише свідомий вибір аналога.
+        const options = [...doubt.map((x) => ({ value: x.value, values: x.values, title: `${x.name}, ${x.region}`, about: `${brief(trait.id, x.values)}. ${x.note}`, text: `${trait.title}: підтверджено запис ${x.name}, ${x.region}` })), ...(await nearOptions(trait, at)).filter((x) => !doubt.some((d) => d.value === x.value))];
+        const chosen = options.find((x) => x.value === state.decisions.get(trait.id)?.value);
+        if (chosen) block.append(...valuesOf(trait.id, chosen.values ?? chosen.record.values));
+        block.append(el("p", { className: "warn" }, doubt.length ? "Зв’язок запису таблиці з цим пунктом непевний, підтвердьте його." : trait.note));
+        if (options.length) block.append(el("details", { open: Boolean(chosen) || doubt.length > 0 }, el("summary", {}, doubt.length ? "Записи на вибір" : "Найближчі пункти таблиці"), choice(trait, "Який запис узяти, вирішує інженер", options), el("p", { className: "source" }, "Відстань по прямій. Висот пунктів у таблиці немає: у горах і біля моря перевірте, чи подібні умови.")));
+      }
+    }
+    block.append(sourceLine(trait));
+    return block;
+  }
+  async function renderPlace(focusTrait = null) {
+    const { place, point, near, traits, request } = state, own = turn;
+    // Рішення з адреси чи проєкту дійсне лише для наявного варіанта; значення без вибору з нього не беремо.
+    for (const [id, x] of [...state.decisions]) {
+      const trait = traits.find((t) => t.id === id);
+      if (trait.found.some((f) => f.status === "confirmed")) { state.decisions.delete(id); continue; }
+      if (x.text) continue;
+      const zone = trait.kind === "zone" && trait.found.find((f) => f.value === x.value), option = zone ? { text: zoneTitle(trait, zone.name) } : trait.found.filter((f) => f.value === x.value).map((f) => ({ text: `${trait.title}: підтверджено запис ${f.name}, ${f.region}` }))[0] ?? (await nearOptions(trait, point ?? place)).find((o) => o.value === x.value);
+      if (option) state.decisions.set(id, { value: x.value, text: option.text }); else state.decisions.delete(id);
+    }
+    const blocks = await Promise.all(traits.map(traitBlock));
+    if (own !== turn) return;
+    const far = point && place.lat !== null ? VKPlaces.distanceKm(point.lat, point.lon, place.lat, place.lon) : null, others = near.filter((x) => x.place.code !== place.code);
+    const water = el("a", { className: "btn", href: `calculators/water-consumption-dbn-64.html${hash()}` }, "Водоспоживання для цього місця");
+    $("place").hidden = false;
+    $("place").replaceChildren(
+      el("div", {}, el("h2", {}, place.name), el("p", { className: "small" }, VKPlaces.describe(place))),
+      ...(point ? [el("p", {}, `Точка будівництва: ${coordinates(point)}`, far !== null && el("span", { className: "sub" }, `За ${VKPlaces.formatKm(far)} від точки пункту на карті. Райони визначено за точкою будівництва.`)), button("Прибрати точку, лишити пункт", () => showPlace(place, { decisions: state.decisions }), "link")] : [el("p", { className: "source" }, place.lat === null ? "Координат цього пункту в довіднику немає." : "Районам відповідає точка пункту. Щоб указати точне місце, натисніть його на карті.")]),
+      ...(others.length ? [el("details", {}, el("summary", {}, "Будівництво в іншому пункті поруч"), el("ul", { className: "results" }, others.map((x) => el("li", {}, pick(x.place.name, `${VKPlaces.describe(x.place)}, ${VKPlaces.formatKm(x.distanceKm)}`, () => showPlace(x.place, { point, near }))))))] : []),
+      ...blocks,
+      el("div", { className: "actions take" }, request ? button("Вибрати це місце", takePlace, "btn primary") : water));
+    if (focusTrait) $("place").querySelector(`[data-trait="${focusTrait}"] input:checked, [data-trait="${focusTrait}"] input`)?.focus({ preventScroll: true });
+    if (!request) history.replaceState(null, "", hash());
+  }
+  const pick = (title, about, onclick) => el("button", { type: "button", className: "pick", onclick }, title, el("span", {}, about));
+
+  map.on("click", (event) => pickPoint(event.latlng.lat, event.latlng.lng));
+
+  /* ---------- Пошук ---------- */
+
+  const LIMIT = 40;
+  let typing;
+  async function search(enter = false) {
+    const query = $("search").value.trim(), own = ++turn;
+    clearTimeout(typing);
+    if (query.length < 2) { $("results").replaceChildren(); return say("Знайдіть пункт або натисніть місце на карті."); }
+    say("Шукаю…");
+    let found, rain;
+    try { [found, rain] = await Promise.all([VKPlaces.find(query, LIMIT), VKPlaces.rainRecords()]); } catch { if (own === turn) say(FAILED); return; }
+    if (own !== turn) return;
+    const text = VKPlaces.clean(query), exact = found.filter((x) => x.exact), list = exact.length ? exact : found;
+    const zones = Object.values((await VKPlaces.zoneLayer("archClimate").catch(() => null))?.names ?? {}).length ? await zoneMatches(text) : [];
+    // Маяки, метеостанції та інші записи, яких немає серед населених пунктів.
+    const known = new Set(found.map((x) => VKPlaces.clean(x.place.name))), seen = new Set(), records = rain.filter((r) => located(r) && VKPlaces.clean(`${r.name} ${r.currentName}`).includes(text) && ![r.name, r.currentName].some((n) => known.has(VKPlaces.clean(n)))
+      && !seen.has(`${r.lat},${r.lon}`) && seen.add(`${r.lat},${r.lon}`)); // Кілька записів однієї точки показує одне вікно.
+    if (own !== turn) return;
+    if (enter && list.length === 1 && !zones.length && !(!exact.length && records.length)) return showPlace(list[0].place, { move: true });
+    $("results").replaceChildren(...[
+      ...zones.map((z) => pick(`Район ${z.value}`, z.name, () => showZone(z.value))),
+      ...list.map(({ place }) => pick(place.name, VKPlaces.describe(place), () => showPlace(place, { move: true }))),
+      ...records.slice(0, 10).map((r) => pick(recordTitle(r), `Запис таблиць А.1 і А.9, ${r.region}`, () => showRecord(r)))
+    ].map((x) => el("li", {}, x)));
+    const count = list.length + zones.length + records.length;
+    say(!count ? "Такого пункту в довіднику немає. Перевірте назву або допишіть область, наприклад: «Східниця, Львівська»." : list.length === LIMIT ? `Знайдено багато пунктів, показано ${LIMIT}. Допишіть область або район.` : count === 1 ? "Знайдено, натисніть назву." : `Знайдено: ${count}. Виберіть потрібне.`);
+  }
+  async function zoneMatches(text) {
+    const { names } = await VKPlaces.zoneLayer("archClimate"), word = text.replace(/^район /, "");
+    // У назвах районів римські цифри латинські, а набирають їх і кирилицею.
+    const plain = (s) => VKPlaces.clean(s).replace(/і/g, "i").replace(/a/g, "а");
+    return Object.entries(names).filter(([value, name]) => plain(value) === plain(word) || (word.length > 3 && VKPlaces.clean(name).includes(word))).map(([value, name]) => ({ value, name }));
+  }
+  async function showZone(value) {
+    $("zones").value = "arch-climate";
+    await drawZones();
+    const { zones } = await VKPlaces.zoneLayer("archClimate");
+    map.fitBounds(L.geoJSON(zones.find((z) => z.value === value).geometry).getBounds(), { padding: [20, 20] });
+    say(`Показано район ${value}. Натисніть місце на карті, щоб побачити його характеристики.`);
+  }
+  async function showRecord(r) {
+    const id = r.inA1 ? "rain-a1" : "rain-a9";
+    $("points").value = id;
+    await drawPoints();
+    map.setView([r.lat, r.lon], 9);
+    layers.points.eachLayer((x) => { const at = x.getLatLng(); if (at.lat === r.lat && at.lng === r.lon) x.openPopup(); });
+    say(`Показано запис «${recordTitle(r)}».`);
+  }
+  $("search").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(search, 250); });
+  $("search").addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); search(true); } });
+
+  /* ---------- Вибір місця для проєкту ----------
+     Сторінка «Проєкти» лишає запит у sessionStorage цієї вкладки, карта так само повертає відповідь. Проєкт зберігає його сам. */
+
+  const REQUEST = "vk-site-request", RESULT = "vk-site-result";
+  const back = () => location.assign(`projects.html#project=${state.request.projectId}`);
+  function takePlace() {
+    const { place, point, decisions, request } = state, { code, name, category, region, raion, hromada, lat, lon } = place;
+    const site = { code, name, category, region, raion, hromada, lat, lon, point, dataset: VKPlaces.DATASETS.places.id, verified: VKPlaces.DATASETS.places.verified, decisions: [...decisions].map(([id, x]) => ({ id, value: x.value, text: x.text })) };
+    try { sessionStorage.setItem(RESULT, JSON.stringify({ projectId: request.projectId, object: request.object, site })); } catch { return say("Браузер не дозволив передати вибір до проєкту."); }
+    back();
+  }
+  const fromProject = () => { try { return JSON.parse(sessionStorage.getItem(REQUEST)); } catch { return null; } };
+  $("cancel").addEventListener("click", () => { try { sessionStorage.removeItem(REQUEST); } catch { /* нічого прибирати */ } back(); });
+
+  async function openAddress() {
+    const params = new URLSearchParams(location.hash.slice(1)), request = params.has("select") ? fromProject() : null;
+    state.request = request;
+    $("mode").hidden = !request;
+    let code = params.get("place"), point = null, decisions = new Map();
+    if (request) {
+      $("modeText").textContent = request.object === null ? `Виберіть місце будівництва для проєкту «${request.project}».` : `Виберіть місце об’єкта «${request.object}» у проєкті «${request.project}».`;
+      if (request.site) { code = request.site.code; point = request.site.point; decisions = new Map(request.site.decisions.map((x) => [x.id, { value: x.value, text: "" }])); }
+    } else {
+      const [lat, lon] = (params.get("point") ?? "").split(",").map(Number);
+      if (params.has("point") && Math.abs(lat - 48) < 8 && Math.abs(lon - 31) < 13) point = { lat, lon };
+      decisions = new Map((params.get("set") ?? "").split(";").filter(Boolean).map((x) => { const i = x.indexOf(":"); return [x.slice(0, i), { value: x.slice(i + 1), text: "" }]; }));
+    }
+    // У режимі вибору підкладку вимкнено: за нею сторонній сервер бачив би, яку ділянку переглядають.
+    setTiles(!request);
+    if (!code) return;
+    try {
+      const place = await VKPlaces.place(code);
+      if (place) await showPlace(place, { point, decisions, move: true }); else say("Пункту за цією адресою немає в довіднику. Знайдіть його за назвою.");
+    } catch { say(FAILED); }
+  }
+  addEventListener("hashchange", openAddress);
+  drawZones().catch(() => say(FAILED));
+  openAddress();
+})();
+</script>
+</body>
+</html>

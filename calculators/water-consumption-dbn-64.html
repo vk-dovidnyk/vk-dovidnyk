@@ -16,6 +16,8 @@
 .summary-table{min-width:1560px;font-size:13px}.summary-table th{text-align:center;vertical-align:middle;padding-inline:5px}.summary-table td{white-space:nowrap}.summary-table td:nth-child(2){white-space:normal;min-width:190px}.summary-table tfoot td{font-weight:600;background:var(--bg)}
 .summary-table td:last-child{position:sticky;right:0;background:var(--panel)}.summary-table tfoot td:last-child{background:var(--bg)}
 .peak-table{min-width:1080px;font-size:13px}
+.site-find{display:flex;flex-direction:column;gap:8px;padding:6px 0 10px}.site-find p{margin:0}.site-find :is(p,ul,div):empty{display:none}
+.site-list{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}.site-list li+li{border-top:1px solid var(--line)}.site-list button{display:block;width:100%;min-height:44px;padding:7px 12px;border:0;background:none;color:var(--ink);font:400 15px/1.35 var(--sans);text-align:left;cursor:pointer}.site-list button:hover{background:var(--bg)}.site-list span{display:block;font-size:14px;color:var(--muted)}
 .a3-type{max-width:620px;margin:10px 0}.a3-table{min-width:640px}.a3-table input{width:90px}
 @media(max-width:560px){.flows th,.flows td{padding-left:6px}.flows tbody tr:first-child th{padding-left:8px}.flows tbody tr:first-child td:last-child{padding-right:8px}.flows tbody tr:first-child td,.flows tbody tr:first-child td:nth-child(2){font-size:18px}.flows tbody th{font-size:14px}}
 @page{size:A4 landscape;margin:10mm}
@@ -32,7 +34,7 @@
 <nav class="menu" id="menu" aria-label="Розділи сайту">
 <div><a href="../projects.html">Проєкти</a><a href="../library.html">Моя бібліотека</a></div>
 <div><p>Калькулятори</p><a href="../calculators/water-pressure.html">Напірний водопровід</a><a href="../calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="../calculators/water-consumption-dbn-64.html" aria-current="page">Водоспоживання</a><a href="../calculators/roof-runoff.html">Дощовий стік з покрівлі</a><a href="../calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="../calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
-<div><p>Довідники</p><a href="../reference/pipe-tables.html">Гідравлічні таблиці</a><a href="../map.html">Карта дощових характеристик</a></div>
+<div><p>Довідники</p><a href="../reference/pipe-tables.html">Гідравлічні таблиці</a><a href="../map.html">Карта кліматичних даних</a></div>
 <div><p>Норми й методики</p><a href="../reference/normative.html">Нормативна база</a><a href="../methodology.html">Методика карти</a><a href="../about.html">Про довідник</a></div>
 </nav></div></div>
 
@@ -55,6 +57,9 @@
 <div class="field full" id="foodFields" hidden><div class="fields"><div class="field wide"><label for="foodSeats">Кількість посадкових місць n</label><input id="foodSeats" type="number" min="1" step="1"></div><div class="field wide"><label for="foodMode">Заклад</label><select id="foodMode"><option value="" selected disabled>Оберіть тип підприємства</option><option value="cafe">Кафе / їдальня відкритого типу</option><option value="canteen">Студентська / при підприємстві їдальня</option><option value="restaurant">Ресторан</option><option value="other">Інше (обґрунтувати)</option></select></div><div class="field wide"><label for="foodM">Кількість посадок m</label><input id="foodM" type="number" min="0.1" step="0.1" value="2"></div><div class="field wide"><label for="foodHours">Час роботи підприємства T, год</label><input id="foodHours" type="number" min="0.1" max="24" step="0.1"></div><div class="field wide"><label for="foodPsi">Коефіцієнт нерівномірності ψ</label><input id="foodPsi" type="number" min="0.17" max="1" step="0.01" value="0.45"></div></div><p class="hint" id="foodFormula"></p></div>
 <div class="field full hint" id="basis"></div>
 </div>
+<details class="more" id="siteMore"><summary>Кліматичний район за місцем <span class="now" id="siteNow">не вибрано</span></summary>
+<div class="site-find"><div class="field"><label for="siteSearch">Населений пункт</label><input id="siteSearch" type="search" placeholder="Наприклад, Східниця, Львівська" autocomplete="off"></div>
+<ul class="site-list" id="siteList"></ul><p class="hint" id="siteStatus" role="status"></p><div class="actions" id="siteChoice"></div><p class="hint" id="siteSource"></p></div></details>
 <details class="more"><summary>Кількість приладів <span class="now" id="devicesNow"></span></summary><div class="fields">
 <div class="field"><label for="devices">Усіх, N</label><input id="devices" type="number" min="0" step="1" placeholder="N = U"></div><div class="field"><label for="devicesHot">Гарячої води, Nh</label><input id="devicesHot" type="number" min="0" step="1" placeholder="Nh = U"></div><div class="field"><label for="devicesCold">Холодної води, Nc</label><input id="devicesCold" type="number" min="0" step="1" placeholder="Nc = U"></div></div></details>
 <details class="more"><summary>Правила розрахунку <span class="now" id="rulesNow"></span></summary><div class="fields">
@@ -213,7 +218,9 @@ function allItems(){return [...items,...(a3SummaryItem?[a3SummaryItem]:[])]}
 function render(){tb.innerHTML='';const all=allItems();let sums={tot:0,hot:0,cold:0},hours={tot:0,hot:0,cold:0},hourIncomplete=[];all.forEach((it,index)=>{const c=rowCalc(it),o=c.out;if(it.special!=='A3'){for(const k of ['tot','hot','cold']){sums[k]+=o[k].qDay;if(o[k].qHour!==null)hours[k]+=o[k].qHour}if(!c.hasT&&(it.special==='A1'||it.special==='A2'))hourIncomplete.push(it.name)}else{for(const k of ['tot','hot','cold'])if(o[k].qHour!==null)hours[k]+=o[k].qHour}const coldDay=it.special==='A3'?null:o.tot.qDay-o.hot.qDay;const tr=document.createElement('tr');const cells=[it.special==='A3'?'А.3':String(index+1),it.name,fmt(it.qty),it.unit,it.special==='A3'?'—':fmt(o.tot.qDay,3),it.special==='A3'?'—':fmt(o.hot.qDay,3),it.special==='A3'?'—':fmt(coldDay,3),fmt(it.nTot??'—',0),fmt(it.nHot??'—',0),fmt(it.nCold??'—',0),it.T?fmt(it.T,2)+(it.assumedT?'*':''):'—',fmt(o.tot.qHour,4),fmt(o.hot.qHour,4),fmt(o.cold.qHour,4),fmt(o.tot.specific,2),fmt(o.hot.specific,2),fmt(o.cold.specific,2),fmt(o.tot.kd,2),fmt(o.hot.kd,2),fmt(o.cold.kd,2),fmt(o.tot.qMax,3),fmt(o.hot.qMax,3),fmt(o.cold.qMax,3)];cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});const action=document.createElement('td');if(it.special!=='A3'){const del=document.createElement('button');del.className='mini no-print';del.type='button';del.setAttribute('aria-label','Видалити: '+it.name);del.title='Видалити';del.textContent='×';del.onclick=()=>{items=items.filter(x=>x.id!==it.id);render()};action.append(del)}tr.append(action);tb.append(tr)});
 const foot=$('summaryTotals');foot.innerHTML='';const trf=document.createElement('tr');const totalCells=['','Усього за споживачами','—','',fmt(sums.tot,3),fmt(sums.hot,3),fmt(sums.cold,3),'—','—','—','—',fmt(hours.tot,4),fmt(hours.hot,4),fmt(hours.cold,4),'—','—','—','—','—','—','—','—','—',''];totalCells.forEach(v=>{const td=document.createElement('td');td.textContent=v;trf.append(td)});foot.append(trf);$('warnings').textContent=(hourIncomplete.length?'Для окремих споживачів не задано T: '+hourIncomplete.join('; ')+'. ':'')+(a3SummaryItem?'Прилади за А.3 входять у годинні й секундні витрати, але не в добові: таблиця А.3 їх не дає.':'');$('emptyNote').hidden=all.length>0;showConditions();renderMaxFlows()}
 // Умови розрахунку видно біля результату й на друці.
-function showConditions(){$('conditions').textContent='Кліматичний район '+cl.selectedOptions[0].textContent+'. Підсумовування '+(sumMethod.value==='dbn'?'за ДБН, спільний розрахунок групи':'звичайне, сума максимумів')+'. Kd за кількістю '+(basis.value==='U'?'споживачів U':'приладів N')+'. Житло за '+(residentialTable.value==='A5'?'таблицею А.5':'таблицями А.6–А.9')+'.';$('rulesNow').textContent='Kd за '+(basis.value==='U'?'U':'N')+', житло за '+(residentialTable.value==='A5'?'А.5':'А.6–А.9')}
+// Звідки взято кліматичний район: заповнює блок «Кліматичний район за місцем» у кінці сторінки.
+let climateOrigin=()=>'';
+function showConditions(){$('conditions').textContent='Кліматичний район '+cl.selectedOptions[0].textContent+climateOrigin()+'. Підсумовування '+(sumMethod.value==='dbn'?'за ДБН, спільний розрахунок групи':'звичайне, сума максимумів')+'. Kd за кількістю '+(basis.value==='U'?'споживачів U':'приладів N')+'. Житло за '+(residentialTable.value==='A5'?'таблицею А.5':'таблицями А.6–А.9')+'.';$('rulesNow').textContent='Kd за '+(basis.value==='U'?'U':'N')+', житло за '+(residentialTable.value==='A5'?'А.5':'А.6–А.9')}
 function showDevices(){const v=id=>$(id).value.trim()||'U';$('devicesNow').textContent=['devices','devicesHot','devicesCold'].every(id=>!$(id).value.trim())?'не задано, береться U':'N = '+v('devices')+', Nh = '+v('devicesHot')+', Nc = '+v('devicesCold')}
 function addProblem(text){$('addState').className='add-state bad';$('addState').textContent=text}
 function addItem(){const d=data.find(x=>x[0]===+sel.value),n=Number(qty.value);if(!Number.isFinite(n)||n<=0){addProblem('Кількість розрахункових одиниць U має бути більшою за нуль.');return}if(d[9]==='A1'&&(!Number.isInteger(n)||n>40000)){addProblem('Для таблиць А.6–А.9 кількість споживачів U має бути цілим числом у межах 1–40 000.');return}
@@ -378,5 +385,77 @@ $('book').innerHTML=Calc.formulas([
  {no:"3",eq:M.t("q","hr min")+M.o("=")+qd+M.o("·")+M.t("k","min"),where:[[M.t("q","hr min"),"мінімальна годинна витрата, м³/год"],[M.t("k","min"),"коефіцієнт за таблицею 1 залежно від "+"k max"]]},
  {no:"4",eq:M.t("k","max")+M.o("=")+M.f(M.t("q","hr"),qd),where:[[M.t("q","hr"),"максимальна годинна витрата за таблицями А.5–А.9, м³/год"]]}
 ]);
+</script>
+<script src="../assets/places.js"></script>
+<script>
+// Кліматичний район за місцем. Район дає спільний сервіс assets/places.js, а поєднання районів у стовпці таблиць А.1 і А.2 належить цій методиці.
+(()=>{
+  'use strict';
+  const ROW={I:'1',II:'2','IIIА':'3','IIIБ':'3',IV:'4'}; // Району V у таблицях А.1 і А.2 немає.
+  const field=$('climate'),FAILED='Не вдалося завантажити довідник. Перевірте з’єднання або виберіть район самі.';
+  let site=null,turn=0,typing;
+  const say=text=>{$('siteStatus').textContent=text};
+  const button=(text,onclick,className='btn')=>{const b=document.createElement('button');b.type='button';b.className=className;b.textContent=text;b.onclick=onclick;return b};
+  const setRow=row=>{if(field.value!==row){field.value=row;field.dispatchEvent(new Event('change'))}else showConditions()};
+  const rowName=row=>field.querySelector(`option[value="${row}"]`).textContent;
+  climateOrigin=()=>site?.row?(field.value===site.row?` за місцем: ${site.place.name}, район ${site.zone}, ${site.engineer?'вибрано інженером':'за схематичною картою'} (${site.document})`:', змінено вручну'):'';
+  function drawSite(){
+    if(!site)return;
+    const {place,zone,row,trait,engineer}=site,parts=[`${VKPlaces.label(place)}.`];
+    if(zone)parts.push(`Район ${zone}${engineer?', вибрано інженером':''}.`,row?(rowName(row)===zone?'':`У таблицях ДБН В.2.5-64 це стовпець району ${rowName(row)}.`):'Для району V у таблицях А.1 і А.2 норм немає, тому поле не змінено. Виберіть район з обґрунтуванням.');
+    if(!zone||engineer)parts.push(trait.note);
+    else parts.push('Визначено за схематичною картою.');
+    if(row&&field.value!==row)parts.push(`У полі стоїть район ${rowName(field.value)}: змінено вручну.`);
+    say(parts.filter(Boolean).join(' '));
+    const candidates=trait.found.length>1?trait.found:[];
+    $('siteChoice').replaceChildren(...candidates.map(x=>{const b=button(`Район ${x.name}`,()=>useZone(x.value,true));b.setAttribute('aria-pressed',x.value===zone);if(x.value===zone)b.className='btn primary';return b}),...(row&&field.value!==row?[button(`Повернути район ${rowName(row)}`,()=>setRow(row))]:[]));
+    $('siteSource').replaceChildren(`${trait.document}, ${trait.clause}. Набір ${trait.dataset}, дані частково перевірено. `,Object.assign(document.createElement('a'),{href:'../map.html#'+new URLSearchParams({place:place.code,...(site.point&&{point:`${site.point.lat},${site.point.lon}`}),...(engineer&&{set:`arch-climate:${zone}`})}),textContent:'Показати на карті'}),'. Населені пункти: КАТОТТГ, координати © OpenStreetMap, ODbL.');
+    $('siteNow').textContent=zone?`${place.name}, район ${zone}${row&&field.value!==row?', змінено вручну':''}`:`${place.name}: виберіть район`;
+  }
+  function useZone(zone,engineer){
+    Object.assign(site,{zone,engineer,row:ROW[zone]??null});
+    if(site.row)setRow(site.row);else showConditions();
+    drawSite();
+  }
+  async function useSite(place,{point=null,choice=null}={}){
+    const own=++turn;
+    let trait;
+    try{[trait]=await VKPlaces.profile(place.code,{point,ids:['arch-climate']})}catch{return say(FAILED)}
+    if(own!==turn)return;
+    $('siteList').replaceChildren();
+    site={place,point,trait,zone:null,row:null,engineer:false,document:'ДСТУ-Н Б В.1.1-27:2010'};
+    const [first]=trait.found;
+    if(first?.status==='confirmed')useZone(first.value,false);
+    else if(trait.found.some(x=>x.value===choice))useZone(choice,true);
+    else{showConditions();drawSite()}
+  }
+  async function find(enter){
+    clearTimeout(typing);
+    const query=$('siteSearch').value.trim(),own=++turn;
+    if(query.length<2){$('siteList').replaceChildren();return drawSite()}
+    let found;
+    try{found=await VKPlaces.find(query,40)}catch{if(own===turn)say(FAILED);return}
+    if(own!==turn)return;
+    const exact=found.filter(x=>x.exact),list=exact.length?exact:found;
+    if(enter&&list.length===1)return useSite(list[0].place);
+    $('siteList').replaceChildren(...list.map(({place})=>{const li=document.createElement('li'),b=button(place.name,()=>useSite(place),''),about=document.createElement('span');about.textContent=VKPlaces.describe(place);b.append(about);li.append(b);return li}));
+    $('siteChoice').replaceChildren();$('siteSource').replaceChildren();
+    say(list.length?(list.length===40?'Показано 40 пунктів. Допишіть область або район.':'Виберіть пункт.'):'Такого пункту в довіднику немає. Перевірте назву або допишіть область.');
+  }
+  $('siteSearch').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(find,250)});
+  $('siteSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find(true)}});
+  field.addEventListener('change',drawSite);
+  // Місце з проєкту або з карти приходить в адресі після #, тому на сервер не надсилається.
+  async function fromAddress(){
+    const params=new URLSearchParams(location.hash.slice(1)),code=params.get('place');
+    if(!code)return;
+    const [lat,lon]=(params.get('point')??'').split(',').map(Number),point=params.has('point')&&Math.abs(lat-48)<8&&Math.abs(lon-31)<13?{lat,lon}:null;
+    const choice=(params.get('set')??'').split(';').find(x=>x.startsWith('arch-climate:'))?.slice(13)??null;
+    $('siteMore').open=true;
+    try{const place=await VKPlaces.place(code);if(place)await useSite(place,{point,choice});else say('Пункту за цією адресою немає в довіднику. Знайдіть його за назвою.')}catch{say(FAILED)}
+  }
+  addEventListener('hashchange',fromAddress);
+  fromAddress();
+})();
 </script>
 </body></html>

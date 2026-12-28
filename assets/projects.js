@@ -92,11 +92,13 @@ const VKProjects = (() => {
     for (const key of Object.keys(value)) if (!Object.hasOwn(fields, key)) wrong(`${path}.${key}`, "невідоме поле");
     const out = {};
     for (const key of Object.keys(fields)) {
-      if (!Object.hasOwn(value, key)) wrong(`${path}.${key}`, "немає обов'язкового поля");
+      if (!Object.hasOwn(value, key)) { if (fields[key].mayMiss) continue; wrong(`${path}.${key}`, "немає обов'язкового поля"); }
       out[key] = fields[key](value[key], `${path}.${key}`, replaced);
     }
     return out;
   };
+  // Поле, якого немає в записах, створених до його появи. Відсутнє так і лишається відсутнім.
+  const mayMiss = (type) => Object.assign((value, path, replaced) => type(value, path, replaced), { mayMiss: true });
   const same = (keys, type) => Object.fromEntries(keys.split(" ").map((key) => [key, type]));
   const pair = (value, path, replaced) => value?.length === 2 ? list(TEXT)(value, path, replaced) : wrong(path, "має бути назва і значення");
   const unique = (ids, path) => { if (new Set(ids).size !== ids.length) wrong(path, "ID повторюється"); };
@@ -231,9 +233,30 @@ const VKProjects = (() => {
   function isCompareMessage(kind, calculatorId, message) {
     try { COMPARE[kind](CALCULATORS[calculatorId])(message, "message", []); return true; } catch { return false; }
   }
+  // Місце будівництва: пункт за КАТОТТГ і окремо точка самого будівництва, якщо її показано на карті.
+  // decisions — характеристики, для яких норма не дає одного значення: що вибрав інженер. Самих нормативних чисел тут немає.
+  const between = (min, max) => check((v) => typeof v === "number" && v >= min && v <= max, `має бути число від ${min} до ${max}`);
+  const LAT = between(40, 56), LON = between(18, 44);
+  const SITE = (value, path, replaced) => {
+    const site = record({
+      code: check((v) => typeof v === "string" && /^UA\d{17}$/.test(v), "має бути код КАТОТТГ"), name: REQUIRED_NAME, ...same("category region raion hromada", NAME),
+      lat: nullable(LAT), lon: nullable(LON), point: nullable(record({ lat: LAT, lon: LON })), ...same("dataset verified", NAME),
+      decisions: list(record({ id: REQUIRED_NAME, value: REQUIRED_NAME, text: NAME }), 50)
+    })(value, path, replaced);
+    unique(site.decisions.map((x) => x.id), path + ".decisions");
+    return site;
+  };
+  // Місце окремого об'єкта. Немає запису — діє місце проєкту.
+  const OBJECT_SITES = (value, path, replaced) => {
+    const sites = list(record({ object: REQUIRED_NAME, site: SITE }), LIMITS.items)(value, path, replaced);
+    unique(sites.map((x) => x.object), path);
+    return sites;
+  };
+  const siteText = (x) => [x.name, x.category, x.hromada, x.raion, x.region].filter(Boolean).join(", ");
+  const coordinates = ({ lat, lon }) => [lat, lon].map((v) => v.toFixed(4).replace(".", ",")).join("; ");
   const PROJECT_FIELDS = { name: REQUIRED_NAME, ...same("code client place author", NAME), note: NOTE };
   const LABEL_FIELDS = { title: REQUIRED_NAME, object: NAME, system: NAME };
-  const PROJECT = record({ id: ID, ...PROJECT_FIELDS, createdAt: DATE, updatedAt: DATE, trashedAt: nullable(DATE), originWorkspaceId: nullable(ID), originProjectId: nullable(ID) });
+  const PROJECT = record({ id: ID, ...PROJECT_FIELDS, createdAt: DATE, updatedAt: DATE, trashedAt: nullable(DATE), originWorkspaceId: nullable(ID), originProjectId: nullable(ID), site: mayMiss(SITE), objectSites: mayMiss(OBJECT_SITES) });
   const CALCULATION = record({ id: ID, projectId: ID, calculatorId: CALCULATOR_ID, ...LABEL_FIELDS, order: COUNT, currentRevisionId: ID, createdAt: DATE, updatedAt: DATE, trashedAt: nullable(DATE) });
   const REVISION = record({ id: ID, calculationId: ID, number: COUNT, previousRevisionId: nullable(ID), restoredFromRevisionId: nullable(ID), createdAt: DATE, comment: NOTE, snapshot: SNAPSHOT });
   const CONTENT = { workspaceId: ID, projects: list(PROJECT, LIMITS.records), calculations: list(CALCULATION, LIMITS.records), revisions: list(REVISION, LIMITS.records), drafts: list(DRAFT) };
@@ -256,7 +279,8 @@ const VKProjects = (() => {
   /* ---------- Файли: запис і повна перевірка ---------- */
 
   const pick = (keys) => { const names = keys.split(" "); return (value) => Object.fromEntries(names.map((k) => [k, value[k]])); };
-  const projectForFile = pick("id name code client place author note createdAt updatedAt trashedAt originWorkspaceId originProjectId");
+  const projectBase = pick("id name code client place author note createdAt updatedAt trashedAt originWorkspaceId originProjectId");
+  const projectForFile = (x) => ({ ...projectBase(x), ...(x.site && { site: x.site }), ...(x.objectSites && { objectSites: x.objectSites }) });
   const calculationForFile = pick("id projectId calculatorId title object system order currentRevisionId createdAt updatedAt trashedAt");
   const revisionForFile = pick("id calculationId number previousRevisionId restoredFromRevisionId createdAt comment");
 
@@ -584,6 +608,24 @@ const VKProjects = (() => {
       });
       return { project, replaced };
     }
+    // object: null — місце всього проєкту. site: null прибирає місце. Збережених розрахунків це не змінює.
+    function putSite(project, object, site) {
+      if (object === null) { if (site) project.site = site; else delete project.site; return; }
+      const rest = (project.objectSites ?? []).filter((x) => x.object !== object), all = site ? [...rest, { object, site }] : rest;
+      if (all.length) project.objectSites = all; else delete project.objectSites;
+    }
+    async function setSite(id, metaVersion, { object = null, site }) {
+      const replaced = [], value = nullable(SITE)(site, "site", replaced), name = object === null ? null : REQUIRED_NAME(object, "object", replaced);
+      const project = await write(async (s) => {
+        const current = await needActiveProject(s, id);
+        needMeta(current, metaVersion, "Проєкт");
+        putSite(current, name, value);
+        current.metaVersion++;
+        await touch(s, current, now());
+        return current;
+      });
+      return { project, replaced };
+    }
     // draftId: чернетка цієї вкладки, яка стає збереженою; вона зникає в тій самій транзакції.
     // newProject: поля нового проєкту замість projectId; проєкт і розрахунок з'являються разом або не з'являються зовсім.
     async function createCalculation({ projectId, newProject = null, title, object = "", system = "", comment = "", snapshot, draftId = null }) {
@@ -604,8 +646,14 @@ const VKProjects = (() => {
         await needSupported(s, current);
         needMeta(current, metaVersion, "Розрахунок");
         needActive(current, "Розрахунок у кошику. Спершу відновіть його.");
-        const project = await needActiveProject(s, current.projectId);
+        const project = await needActiveProject(s, current.projectId), before = current.object;
         Object.assign(current, values, { metaVersion: metaVersion + 1, updatedAt: at });
+        // Об'єкт перейменовано в останньому його розрахунку: місце переходить до нової назви, якщо та ще не має свого.
+        const own = before !== current.object && project.objectSites?.find((x) => x.object === before);
+        if (own && !(await ofProject(s.calculations, project.id)).some((x) => x.id !== id && x.object === before)) {
+          putSite(project, before, null);
+          if (current.object && !project.objectSites?.some((x) => x.object === current.object)) putSite(project, current.object, own.site);
+        }
         await touch(s, project, at);
         s.calculations.put(current);
         return current;
@@ -881,7 +929,7 @@ const VKProjects = (() => {
     await heal().catch(() => {});
 
     return Object.freeze({
-      workspace, listProjects, getProject, getCalculation, createProject, updateProject,
+      workspace, listProjects, getProject, getCalculation, createProject, updateProject, setSite,
       createCalculation, updateCalculation, copyCalculation,
       listRevisions, getSnapshot, saveRevision, restoreRevision, setRevisionComment,
       listTrashedCalculations, setProjectTrashed, setCalculationTrashed, deleteCalculationForever, deleteProjectForever,
@@ -921,5 +969,5 @@ const VKProjects = (() => {
     try { return await navigator.storage.estimate(); } catch { return null; }
   }
 
-  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, supports, viewSnapshot, viewSummary, NEWER_CALCULATION, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
+  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, siteText, coordinates, supports, viewSnapshot, viewSummary, NEWER_CALCULATION, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
 })();

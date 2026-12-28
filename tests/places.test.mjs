@@ -27,7 +27,7 @@ test("набори сервісу: ID, файл і дата звірки так�
   for (const set of Object.values(api.DATASETS)) {
     const entry = catalog.find((x) => x.id === set.id);
     assert.ok(entry, set.id);
-    assert.deepEqual([`data/library/${entry.file}`, entry.last_verified], [set.file, set.verified], set.id);
+    assert.deepEqual([`data/library/${entry.file}`, entry.last_verified, entry.verification_status], [set.file, set.verified, set.status], set.id);
   }
 });
 
@@ -93,7 +93,7 @@ test("пошук: точна назва перша, місто раніше за
 });
 
 test("профіль: кожне значення має джерело, одиницю, набір і дату; чужих значень не підставляємо", async () => {
-  const code = async (q) => (await api.find(q, 1))[0].place.code, profile = async (q) => plain(await api.profile(await code(q)));
+  const code = async (q) => (await api.find(q, 1))[0].place.code, profile = async (q) => plain(await api.profile(await code(q), { ids: ["rain-a1", "rain-a9"] }));
   const [a1, a9] = await profile("Ужгород");
   assert.deepEqual([a1.dataset, a1.verified, a1.document, a1.clause], ["DBN75-RAIN", api.DATASETS.rain.verified, "ДБН В.2.5-75:2013 зі Зміною № 1", "таблиця А.1"]);
   assert.match(a1.url, /^https:\/\/e-construction\.gov\.ua\//);
@@ -107,6 +107,93 @@ test("профіль: кожне значення має джерело, оди�
   const [s1, s9] = await profile("Сімферополь");
   assert.deepEqual([s1.found.map((x) => x.status), s9.found.map((x) => x.status)], [["check"], ["confirmed"]]);
   assert.equal(await api.place("UA00000000000000000"), null);
+});
+
+const layers = { archClimate: JSON.parse(read(api.DATASETS.archClimate.file)), cClim: JSON.parse(read(api.DATASETS.cClim.file)) };
+const one = async (code, id, options = {}) => plain(await api.profile(code, { ...options, ids: [id] }))[0];
+const cityCode = (name, region) => { const x = register.filter((r) => r.name === name && "MKX".includes(r.category) && r.code.startsWith(region)); assert.equal(x.length, 1, name); return x[0].code; };
+
+test("шари районів: опис, джерела, межі, застереження про схематичність", () => {
+  for (const [name, { vk, features }] of Object.entries(layers)) {
+    assert.deepEqual([vk.dataset, vk.status, vk.verified, vk.schematic, vk.license], [api.DATASETS[name].id, "partially_verified", api.DATASETS[name].verified, true, "ODbL-1.0"]);
+    assert.ok(vk.sources.length && vk.sources.every((x) => x.document && x.clause), name);
+    assert.ok(vk.accuracy.stripKm >= vk.accuracy.maxKm, "смуга має покривати найбільшу похибку");
+    const values = features.filter((x) => x.properties.kind === "zone").map((x) => x.properties.value), borders = features.filter((x) => x.properties.kind === "border");
+    assert.equal(new Set(values).size, values.length);
+    for (const b of borders) assert.ok(b.properties.between.length === 2 && b.properties.between.every((v) => values.includes(v)), name);
+    for (const [code, read] of Object.entries(vk.readFromFigure)) assert.ok(register.some((x) => x.code === code) && read.every((v) => values.includes(v)), code);
+    const points = features.flatMap((x) => x.geometry.coordinates.flat(3));
+    for (let i = 0; i < points.length; i++) assert.ok(i % 2 ? points[i] > 44 && points[i] < 52.6 : points[i] > 21.8 && points[i] < 40.6, `${name}: ${points[i]}`);
+  }
+  assert.deepEqual(layers.archClimate.features.filter((x) => x.properties.kind === "zone").map((x) => x.properties.value), ["I", "II", "IIIА", "IIIБ", "IV", "V"], "райони не об'єднано");
+});
+
+test("кліматичний район: 24 міста рисунка, Сімферополь на межі, C_clim окремо", async () => {
+  // Прочитано з додатка Б ДБН Б.2.2-12:2019 і рисунка 1 ДБН В.2.5-75 незалежно від оцифрованих меж.
+  const cities = { I: ["Київ|UA80", "Житомир|UA18", "Луцьк|UA07", "Рівне|UA56", "Львів|UA46", "Тернопіль|UA61", "Хмельницький|UA68", "Вінниця|UA05", "Чернігів|UA74", "Суми|UA59", "Полтава|UA53", "Харків|UA63", "Черкаси|UA71"],
+    II: ["Кропивницький|UA35", "Дніпро|UA12", "Запоріжжя|UA23", "Донецьк|UA14", "Луганськ|UA44", "Миколаїв|UA48", "Херсон|UA65", "Одеса|UA51"], IIIА: ["Івано-Франківськ|UA26", "Чернівці|UA73"], IIIБ: ["Ужгород|UA21"] };
+  const layer = await api.zoneLayer("archClimate"), clim = await api.zoneLayer("cClim");
+  let count = 0;
+  for (const [zone, names] of Object.entries(cities)) for (const x of names) {
+    const code = cityCode(...x.split("|")), p = register.find((r) => r.code === code), south = ["Миколаїв", "Херсон", "Одеса"].includes(p.name);
+    count++;
+    assert.equal(api.zoneAt(layer, +p.lat, +p.lon), zone, `${p.name}: межа розійшлася з рисунком`);
+    assert.equal(api.zoneAt(clim, +p.lat, +p.lon), south ? "1.00" : "0.85", p.name);
+    const climate = await one(code, "arch-climate"), c = await one(code, "c-clim");
+    assert.deepEqual([climate.found.map((f) => [f.value, f.status]), climate.datasetStatus, c.found.map((f) => [f.value, f.name, f.status])], [[[zone, "confirmed"]], "partially_verified", [[south ? "1.00" : "0.85", south ? "1,00" : "0,85", "confirmed"]]], p.name);
+  }
+  assert.equal(count, 24);
+  const simferopol = await one(cityCode("Сімферополь", "UA01"), "arch-climate");
+  assert.deepEqual(simferopol.found.map((f) => [f.value, f.status]), [["II", "check"], ["V", "check"]]);
+});
+
+test("біля межі район не визначається сам, далі від межі визначається; точка будівництва важливіша за центр пункту", async () => {
+  const layer = await api.zoneLayer("archClimate"), at = (lat, lon) => plain(api.zonesOf(layer, null, { lat, lon }));
+  assert.deepEqual([at(49.0, 32.0).values, at(50.45, 30.5).values, at(47.0, 33.0).values], [["I"], ["I"], ["II"]]);
+  // Точка на південь від Кропивницького, поруч із лінією I–II.
+  const near = at(48.45, 32.26);
+  assert.equal(near.status, "check");
+  assert.deepEqual([...near.values].sort(), ["I", "II"]);
+  assert.match(near.note, /похибка схематичної карти до 20 км/);
+  assert.deepEqual(at(52.5, 40).values, [], "поза країною значення немає");
+  const lviv = cityCode("Львів", "UA46");
+  assert.equal((await one(lviv, "arch-climate", { point: { lat: 49.85, lon: 24.05 } })).found.length, 1, "той самий район, що й на рисунку");
+  assert.deepEqual((await one(lviv, "arch-climate", { point: { lat: 49.6, lon: 23.7 } })).found.map((f) => f.status), ["check", "check"], "точка по другий бік межі");
+  // Пункт без координат: значення з'являється лише разом із точкою.
+  const lost = register.find((x) => "MXC".includes(x.category) && x.lat === "" && x.name !== "Сімферополь");
+  assert.deepEqual([(await one(lost.code, "arch-climate")).found.length, (await one(lost.code, "arch-climate", { point: { lat: 48, lon: 36 } })).found[0].value], [0, "II"]);
+  // Частка пунктів у смузі: якщо зміниться різко, межі або правило зламано.
+  const all = register.filter((x) => "KMXC".includes(x.category) && x.lat), count = all.filter((x) => api.zonesOf(layer, null, { lat: +x.lat, lon: +x.lon }).status === "check").length;
+  assert.ok(count > 2900 && count < 3400, `у смузі ${count}`);
+});
+
+test("таблиця 29: опади й сніг окремо, суми місяців, прив'язка, без автоматичного вибору станції", async () => {
+  const mm = csv(api.DATASETS.precipitation.file), snow = csv(api.DATASETS.snow.file), stations = csv(api.DATASETS.links27.file), sum = (x) => Array.from({ length: 12 }, (_, i) => Number(x[`m${i + 1}_mm`])).reduce((a, b) => a + b, 0);
+  const key = (x) => `${x.name}|${x.region}`;
+  assert.deepEqual([mm.map(key), snow.map(key)], [stations.map(key), stations.map(key)]);
+  assert.equal(mm.length, 50);
+  for (const x of mm) if (x.year_mm) assert.equal(sum(x), Number(x.year_mm), x.name);
+  assert.deepEqual(mm.filter((x) => !x.year_mm).map((x) => x.name), ["Золотоноша"], "нечитабельне число не домислено");
+  for (const x of snow) for (let i = 1; i <= 12; i++) assert.match(x[`m${i}_days`], /^(—|[12]?\d)$/, x.name);
+  assert.deepEqual(["confirmed", "check", "none"].map((s) => stations.filter((x) => x.status === s).length), [48, 1, 1]);
+  // Надруковано в таблиці: Київ 642 мм за рік, січень 41 мм і 26 днів зі снігом, у липні прочерк.
+  const kyiv = cityCode("Київ", "UA80"), [p, s] = [await one(kyiv, "precipitation"), await one(kyiv, "snow-days")];
+  assert.deepEqual([p.found[0].values[0].value, p.found[0].values[1].value, p.found[0].values[0].unit, p.dataset], [642, 41, "мм", "DSTU27-T29"]);
+  assert.deepEqual([s.found[0].values[0].value, s.found[0].values[6].value, s.found[0].values[0].unit, s.dataset], [26, null, "дні", "DSTU27-T29-SNOW"]);
+  assert.equal((await one(cityCode("Кирилівка", "UA23"), "precipitation")).found[0].status, "check");
+  // Пункту в таблиці немає: значення порожнє, а найближчі станції лише пропонуються разом з відстанню й координатами.
+  const [skhidnytsia] = await api.find("Східниця", 1), none = await one(skhidnytsia.place.code, "precipitation"), near = plain(await api.nearest("precipitation", skhidnytsia.place));
+  assert.deepEqual([none.found, none.note], [[], "У таблиці 29 цього пункту немає."]);
+  assert.deepEqual([near.length, near[0].distanceKm < near[1].distanceKm, near.every((x) => x.lat && x.lon && x.values.length === 13)], [3, true, true]);
+  assert.deepEqual(plain(await api.nearest("arch-climate", skhidnytsia.place)), []);
+});
+
+test("пункти навколо точки: найближчі перші", async () => {
+  const found = plain(await api.around(49.84, 24.03));
+  assert.equal(found[0].place.name, "Львів");
+  assert.ok(found.length === 6 && found.every((x, i) => !i || x.distanceKm >= found[i - 1].distanceKm));
+  assert.deepEqual(plain(await api.around(44.3, 31.0)), [], "у морі пунктів немає");
+  await api.outline();
 });
 
 test("файли завантажуються один раз, лише за потреби; після збою можна повторити", async () => {

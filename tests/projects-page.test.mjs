@@ -151,8 +151,9 @@ test("розрахунки поділено смугами за об'єктам�
   const { page } = await prepare([{ name: "Селище", calculations: [
     calc("Вулиця", two, { object: "Мережі", system: "В1" }), calc("Будинок", one, { object: "Будинок 1", system: "В2" }), calc("Без об'єкта"), calc("Провулок", one, { object: "Мережі" })
   ] }]);
-  const rows = await page.locator(".calcs tbody tr").evaluateAll((all) => all.map((x) => x.className === "strip" ? "— " + x.textContent : x.querySelector(".no").textContent + " " + x.querySelector(".name input").value));
+  const rows = await page.locator(".calcs tbody tr").evaluateAll((all) => all.map((x) => x.className === "strip" ? "— " + x.querySelector(".object-name").textContent : x.querySelector(".no").textContent + " " + x.querySelector(".name input").value));
   assert.deepEqual(rows, ["1 Без об'єкта", "— Мережі", "2 Вулиця", "3 Провулок", "— Будинок 1", "4 Будинок"]);
+  assert.deepEqual(await page.locator(".strip .object-site").allInnerTexts(), ["Місце: як у проєкті Інше місце", "Місце: як у проєкті Інше місце"]);
   const row = page.locator(".calcs tbody tr", { has: page.locator("input") }), plain = async (i) => (await row.nth(i).innerText()).replaceAll("\u2060", "").replaceAll("\u00a0", " ");
   assert.match(await plain(1), /Напірний водопровід\s+Система В1/);
   // Втрати різних ділянок не додаються: показано кількість, межі швидкості й застереження.
@@ -503,7 +504,7 @@ test("шлях інженера: калькулятор, проєкт, «Від�
   await page.click("#projectSaved a");
   await page.waitForSelector(".calcs");
   assert.equal(await text(page, "#projectTitle"), "Селище");
-  assert.deepEqual(await page.locator(".strip").allTextContents(), ["Мережі"]);
+  assert.deepEqual(await page.locator(".strip .object-name").allTextContents(), ["Мережі"]);
   await page.locator(".calcs").getByRole("link", { name: /^Відкрити/ }).click();
   await page.waitForSelector("#projectBar h2");
   assert.equal(await page.inputValue("#segment"), "В1–В2");
@@ -525,6 +526,106 @@ async function editElsewhere(id) {
   await editor.waitForFunction(() => document.getElementById("projectBar").textContent.includes("Чернетку записано"));
   return editor;
 }
+
+/* ---------- Місце будівництва ---------- */
+
+// Чекає, доки карта покаже картку місця.
+const placeShown = (page, name) => page.waitForFunction((x) => document.querySelector("#place:not([hidden]) h2")?.textContent === x, name);
+async function findPlace(page, query, name) {
+  await page.fill("#search", query);
+  await page.press("#search", "Enter");
+  await placeShown(page, name);
+}
+const sites = (page, id) => store(page, `async (s, id) => { const { project } = await s.getProject(id); return { site: project.site, objectSites: project.objectSites }; }`, id);
+
+test("місце будівництва: вибір на карті, місце об'єкта, повернення й перехід до водоспоживання", async () => {
+  const { page, ids } = await prepare([{ name: "Таємний проєкт", place: "вул. Садова, 1", calculations: [{ object: "Котельня", title: "В1", snapshot: one }, { object: "Їдальня", title: "В2", snapshot: two }] }]);
+  const id = ids["Таємний проєкт"], before = await store(page, `async (s, id) => { const { calculations } = await s.getProject(id); return calculations; }`, id);
+  await page.goto(PAGE + "#project=" + id);
+  await byKey(page, "site").click();
+  await page.waitForURL("**/map.html#select");
+  assert.match(await text(page, "#mode"), /для проєкту «Таємний проєкт»/);
+  assert.equal(await page.isChecked("#tiles"), false, "під час вибору підкладку вимкнено");
+  await findPlace(page, "Східниця, Львівська", "Східниця");
+  // Точка будівництва зберігається окремо від точки населеного пункту.
+  await page.locator("#map").scrollIntoViewIfNeeded();
+  const box = await page.locator("#map").boundingBox();
+  await page.mouse.click(box.x + box.width / 2 + 6, box.y + box.height / 2);
+  await page.waitForFunction(() => document.getElementById("place").textContent.includes("Точка будівництва:"));
+  await page.getByRole("button", { name: "Вибрати це місце" }).click();
+  await page.waitForURL("**/projects.html#project=*");
+  await said(page, "Місце будівництва: Східниця");
+  assert.match(await text(page, ".site"), /Східниця, селище, .*Львівська область\s+Точка будівництва: 49,\d{4}; 23,\d{4}/);
+  const { site, objectSites } = await sites(page, id);
+  assert.equal(objectSites, undefined);
+  assert.ok(site.lat !== null && site.point && (site.lat !== site.point.lat || site.lon !== site.point.lon), "два різні значення координат");
+  assert.equal(await page.evaluate(() => sessionStorage.length), 0, "запит після повернення прибрано");
+
+  // Окреме місце об'єкта не змінює місця проєкту.
+  const strip = page.locator("tr.strip", { hasText: "Котельня" });
+  assert.match(await strip.innerText(), /Місце: як у проєкті/);
+  await byKey(page, "site:Котельня").click();
+  await page.waitForURL("**/map.html#select");
+  assert.match(await text(page, "#mode"), /об’єкта «Котельня» у проєкті «Таємний проєкт»/);
+  await findPlace(page, "Ужгород", "Ужгород");
+  await page.getByRole("button", { name: "Вибрати це місце" }).click();
+  await said(page, "Місце об’єкта «Котельня»: Ужгород");
+  assert.match(await strip.innerText(), /Місце: Ужгород/);
+  assert.match(await page.locator("tr.strip", { hasText: "Їдальня" }).innerText(), /Місце: як у проєкті/);
+  assert.deepEqual((await sites(page, id)).site, site);
+  await byKey(page, "site-remove:Котельня").click();
+  await said(page, "діє місце проєкту");
+  assert.equal((await sites(page, id)).objectSites, undefined);
+  await page.locator("#notice").getByRole("button", { name: "Повернути" }).click();
+  await said(page, "Ужгород");
+  assert.equal((await sites(page, id)).objectSites[0].site.name, "Ужгород");
+
+  // Вихід без вибору нічого не записує.
+  await byKey(page, "site").click();
+  await page.waitForURL("**/map.html#select");
+  await placeShown(page, "Східниця");
+  await page.click("#cancel");
+  await page.waitForURL("**/projects.html#project=*");
+  await ready(page);
+  assert.deepEqual((await sites(page, id)).site, site);
+  // Розрахунки не змінено: ні вмісту, ні редакцій, ні часу.
+  assert.deepEqual(await store(page, `async (s, id) => { const { calculations } = await s.getProject(id); return calculations; }`, id), before);
+  // Назва проєкту й місце не потрапляють до жодного запиту.
+  assert.deepEqual(requests.filter((x) => /place=|point=|UA\d{17}|%D0%A2%D0%B0%D1%94|Таєм/.test(x.split("#")[0])), []);
+
+  await byKey(page, "site-water").click();
+  await page.waitForFunction(() => document.getElementById("siteNow").textContent.includes("район"));
+  assert.match(await text(page, "#siteNow"), /Східниця, район IIIА/);
+  assert.equal(await page.inputValue("#climate"), "3");
+});
+
+test("місце біля межі районів: рішення інженера зберігається з місцем і показується в картці", async () => {
+  const { page, ids } = await prepare([{ name: "Межа" }]);
+  await page.goto(PAGE + "#project=" + ids["Межа"]);
+  await byKey(page, "site").click();
+  await page.waitForURL("**/map.html#select");
+  await findPlace(page, "Знам’янка, Кіровоградська", "Знам’янка");
+  const trait = page.locator('[data-trait="arch-climate"]');
+  assert.equal(await trait.locator("input:checked").count(), 0, "жоден район не позначено наперед");
+  await trait.getByLabel("Район II", { exact: true }).check();
+  await page.getByRole("button", { name: "Вибрати це місце" }).click();
+  await said(page, "Знам’янка");
+  assert.match(await text(page, ".site"), /Вибрано інженером: Район II/);
+  assert.deepEqual((await sites(page, ids["Межа"])).site.decisions, [{ id: "arch-climate", value: "II", text: "Район II" }]);
+  await byKey(page, "site-remove").click();
+  await said(page, "Місце будівництва прибрано");
+  assert.match(await text(page, ".site"), /Не вибрано/);
+});
+
+test("чужа або зіпсована відповідь карти не записується", async () => {
+  const { page, ids } = await prepare([{ name: "Відповідь" }]);
+  await page.evaluate(([projectId, name]) => sessionStorage.setItem("vk-site-result", JSON.stringify({ projectId, object: null, site: { code: "UA1", name } })), [ids["Відповідь"], PAYLOAD]);
+  await page.reload();
+  await ready(page);
+  await page.waitForFunction(() => document.getElementById("noticeText").textContent);
+  assert.equal((await sites(page, ids["Відповідь"])).site, undefined);
+  assert.equal(await page.evaluate(() => window.hacked), undefined);
+});
 
 test("чернетку, відкриту в іншій вкладці, не можна забрати, відкинути чи видалити з розрахунком", async () => {
   const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]), id = ids["Вулиця"];
