@@ -2,7 +2,7 @@
 // Потрібен Playwright із Chromium. Запуск: node --test tests/site-pages.test.mjs
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -273,4 +273,27 @@ test("самопливна каналізація: неоднозначне ли
   assert.match(await checks(), /за Маннінгом\. Це довідковий метод, у ДБН В\.2\.5-75 його немає/);
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+test("самопливна каналізація: застереження п. 8.3.1 щодо труб менших за 250 мм однакове на комп'ютері й телефоні", async () => {
+  // Дослівно за п. 8.3.1 ДБН В.2.5-75:2013: ризик закупорки є застереженням, а не причиною дозволу.
+  const note = "Застосування на самопливній каналізації труб діаметром менше ніж 250 мм може призводити до збільшення аварійної закупорки мереж та до необхідності їх промивання. За необхідності допускається приймати найменші діаметри, зазначені в п. 8.3.1 для відповідних типів мереж.";
+  for (const width of [1366, 390]) {
+    const { context, page, errors } = await open("calculators/sewer-hydraulics.html", width);
+    await page.click("#example");
+    await page.selectOption("#pipeSize", { label: "DN/OD 200" });
+    await page.fill("#flow", "5");
+    await page.click("#siteDetails summary");
+    await page.selectOption("#site", "block");
+    const check = page.locator("#checks .status", { hasText: note });
+    assert.equal(await check.count(), 1, `ширина ${width}`);
+    assert.ok(await check.isVisible());
+    assert.ok(await check.evaluate((e) => e.scrollWidth <= e.clientWidth), `текст обрізано, ширина ${width}`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.selectOption("#pipeSize", { label: "DN/OD 315" }); // 296,6 мм: застереження не потрібне
+    assert.doesNotMatch(await page.textContent("#checks"), /менше ніж 250 мм/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  assert.doesNotMatch(readFileSync(new URL("../calculators/sewer-hydraulics.html", import.meta.url), "utf8"), /засмічу/);
 });
