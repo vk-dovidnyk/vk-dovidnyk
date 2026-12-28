@@ -1,6 +1,6 @@
 # Знімки решти сторінок у новому вигляді
 
-Стан на 28.12.2026, коміт 1533869, [Pull Request 21](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/21). На сайті ще не опубліковано. Знімки зроблено в Chromium на всю довжину сторінки, ширина 1366 і 390 пікселів. Числа вигадані для прикладу.
+Стан на 28.12.2026, коміт 1753ea7, [Pull Request 21](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/21). На сайті ще не опубліковано. Знімки зроблено в Chromium на всю довжину сторінки, ширина 1366 і 390 пікселів. Числа вигадані для прикладу.
 
 Звіт: [new-look-pages-review.md](https://github.com/vk-dovidnyk/vk-dovidnyk/blob/claude/project-thread-nhtqwn/docs/new-look-pages-review.md).
 
