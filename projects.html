@@ -44,6 +44,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 .dialog .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .dialog.wide{width:min(980px,calc(100vw - 24px))}
 .dialog.wide form{gap:16px}
+.choice{display:grid;gap:8px;margin:0;padding:0;border:0}.choice legend{padding:0 0 4px;font-weight:600}.choice .sub{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 .revisions{margin:0;padding:0;list-style:none}
 .revisions li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;padding:14px 0;border-top:1px solid var(--line)}
 .revisions .field{grid-column:1/-1}.revisions .actions{align-self:start}
@@ -124,6 +125,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
 <script src="assets/projects.js?v=ea5fd751"></script>
+<script src="assets/projects-report.js?v=f5294666"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
@@ -289,7 +291,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     state.fieldState = "";
     const loose = drafts.filter((x) => x.calculationId === null);
     panel.replaceChildren(
-      el("div", { className: "head" }, el("h2", { id: "projectTitle" }, project.name), el("div", { className: "actions" }, button("Зберегти у файл", askExportProject, { key: "export" }), button("Видалити проєкт", trashProject, { key: "trash-project" }))),
+      el("div", { className: "head" }, el("h2", { id: "projectTitle" }, project.name), el("div", { className: "actions" }, state.calculations.some((x) => x.supported) && button("Звіт PDF", () => askReport(), { key: "report" }), button("Зберегти у файл", askExportProject, { key: "export" }), button("Видалити проєкт", trashProject, { key: "trash-project" }))),
       line("small", exportState(project.lastExport, project.projectDataVersion, "Файл цього проєкту")),
       el("div", {}, fields, saved),
       ...loose.map(draftNote), renderCalculations());
@@ -586,6 +588,40 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     VKProjects.requestPersistence().then(renderPersistence);
   });
 
+  /* ---------- Звіт PDF ---------- */
+
+  // Звіт складає assets/projects-report.js зі збережених знімків: калькулятор не запускається, числа не перераховуються.
+  const REPORT_MODES = [["full", "Повний звіт", "Таблиці всіх ділянок і пояснювальна записка."], ["note", "Пояснювальна записка", "Дані, методика, хід розрахунку, перевірки й джерела кожної ділянки."], ["table", "Тільки таблиці результатів", "Зведена відомість кожного розрахунку."]];
+  const LONG_REPORT = 200;
+  // chosen — розрахунок і редакція з історії; без нього до звіту входять чинні редакції вибраних розрахунків.
+  function askReport(chosen = null) {
+    const project = state.project, known = state.calculations.filter((x) => x.supported), skipped = state.calculations.filter((x) => !x.supported);
+    const option = (type, name, value, checked, ...text) => { const input = el("input", { type, name, value, checked }); return el("label", { className: "agree" }, input, el("span", {}, text)); };
+    const modes = el("fieldset", { className: "choice" }, el("legend", {}, "Вид звіту"), REPORT_MODES.map(([value, title, about], i) => option("radio", "report-mode", value, !i, title, el("span", { className: "sub" }, about))));
+    const list = !chosen && known.length > 1 && el("fieldset", { className: "choice" }, el("legend", {}, "Розрахунки"), known.map((x) => option("checkbox", "report-calculation", x.id, true, x.title, el("span", { className: "sub" }, [calculatorName(x), x.object, x.system && `система ${x.system}`, segments(x.summary.itemCount)].filter(Boolean).join(" · ")))));
+    const text = [chosen ? `${quoted(chosen.calculation.title)}, редакція ${chosen.revision.number}.` : `Проєкт ${quoted(project.name)}. До звіту ввійдуть чинні редакції.`, "Відкриється вікно друку браузера: виберіть принтер або «Зберегти як PDF». Найкраще друкувати в Chrome: в інших браузерах номери сторінок і альбомні аркуші можуть виглядати інакше."];
+    if (!chosen && state.drafts.length) text.push("Незбережені чернетки до звіту не входять.");
+    if (!chosen && skipped.length) text.push(`Не ввійдуть, бо створені новішою версією сайту: ${skipped.map((x) => quoted(x.title)).join(", ")}. Оновіть сторінку.`);
+    let agreed = "";
+    const warning = el("div", { className: "dialog-note", hidden: true });
+    warning.setAttribute("role", "status");
+    ask({ title: "Звіт PDF", text, extra: [modes, list, warning], submit: "Сформувати звіт", async work() {
+      const picked = (name) => [...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map((x) => x.value), [mode] = picked("report-mode"), ids = list ? picked("report-calculation") : known.map((x) => x.id);
+      if (!ids.length) throw new VKProjects.ProjectsError("empty", "Виберіть хоча б один розрахунок.");
+      await savingFields;
+      const entries = [];
+      if (chosen) entries.push(chosen);
+      else for (const id of ids) { const { calculation, revision } = await state.store.getCalculation(id); entries.push({ calculation, revision, snapshot: await state.store.getSnapshot(revision.id) }); }
+      // Про неповні старі записи й дуже довгий звіт попереджаємо до друку, один раз для того самого вибору.
+      const notes = mode === "table" ? [] : VKProjectReport.incomplete(entries).map((x) => `Записка буде неповною. ${quoted(x.title)}, ділянки ${x.items.join(", ")}: збережено старішою версією без частини даних. Щоб мати повну записку, порахуйте ці ділянки заново.`);
+      const total = entries.reduce((sum, x) => sum + x.snapshot.items.length, 0), key = JSON.stringify([mode, ids]);
+      if (mode !== "table" && total > LONG_REPORT) notes.push(`У звіті ${segments(total)}, це сотні сторінок. Браузер може готувати його кілька хвилин.`);
+      if (notes.length && agreed !== key) { agreed = key; warning.replaceChildren(...notes.map((x) => line("", x)), line("", "Щоб усе одно продовжити, натисніть «Сформувати звіт» ще раз.")); warning.hidden = false; return "stay"; }
+      const { project: fresh } = await state.store.getProject(project.id), report = VKProjectReport.create({ project: fresh, entries, mode });
+      setTimeout(() => VKProjectReport.print(report, `${fresh.name}. ${VKProjectReport.MODES[mode]}`));
+    } });
+  }
+
   /* ---------- Історія редакцій ---------- */
 
   const isKnown = (x, r) => x.supported && VKProjects.supports({ calculatorId: x.calculatorId, adapterDataVersion: r.adapterDataVersion });
@@ -646,7 +682,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     const cells = (tag, list) => el("tr", {}, list.map((c) => el(tag, {}, c)));
     const { table, items, datasets } = snapshot;
     openDialog([el("div", { className: "view" },
-      el("div", { className: "actions" }, button("Назад до історії", () => showHistory(x)), button("Закрити", closeDialog)),
+      el("div", { className: "actions" }, button("Назад до історії", () => showHistory(x)), isKnown(x, r) && button("Звіт PDF", () => askReport({ calculation: x, revision: r, snapshot })), button("Закрити", closeDialog)),
       el("h2", { id: "dialogTitle" }, `Редакція ${r.number}: ${x.title}`),
       line("small", `${when(r.createdAt)} · калькулятор ${snapshot.calcVersion}, методика ${snapshot.methodVersion}. Збережені числа, без перерахунку.`),
       r.comment && line("", r.comment),

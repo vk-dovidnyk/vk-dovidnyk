@@ -1,0 +1,314 @@
+// PDF-звіт проєкту за PDF_REPORT_STANDARD.md, розділ 13. Звіт складається лише зі збережених редакцій: нічого не рахує,
+// калькулятора, бібліотеки даних і мережі не потребує. Чого в знімку немає, те прямо названо відсутнім.
+// Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
+//
+//   VKProjectReport.create({ project, entries, mode, createdAt }) → елемент сторінок звіту
+//     entries: [{ calculation, revision, snapshot }]; mode: "table" | "note" | "full"
+//   VKProjectReport.incomplete(entries) → [{ title, items: [номери] }]  ділянки, для яких повної записки скласти не можна
+//   VKProjectReport.print(report, title)  показує вікно друку браузера, після друку прибирає звіт зі сторінки
+const VKProjectReport = (() => {
+  "use strict";
+
+  const MODES = { table: "Тільки таблиці результатів", note: "Пояснювальна записка", full: "Повний звіт" };
+  // Класи мають префікс vkr-, щоб стилі сайту не діставали звіту.
+  const el = (tag, className = "", ...children) => { const node = document.createElement(tag); if (className) node.className = className.split(" ").filter(Boolean).map((x) => "vkr-" + x).join(" "); node.append(...children.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== "" && x !== false)); return node; };
+  const p = (...children) => el("p", "", ...children), bold = (text) => el("b", "", text);
+  const day = (date) => new Date(date).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const when = (date) => new Date(date).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+  const segments = (n) => plural(n, "ділянка", "ділянки", "ділянок");
+  const NONE = "—";
+  // У формулах водопроводу H_{тер} — нижній індекс, d^{m} — степінь.
+  const rich = (text) => text.split(/([_^]\{[^}]*\})/).map((x) => /^[_^]\{/.test(x) ? el(x[0] === "_" ? "sub" : "sup", "", x.slice(2, -1)) : x);
+
+  const SUPERSCRIPT = (n) => String(n).replace(/[-0-9]/g, (c) => c === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]);
+  // Округлення лише для показу; у знімку числа повні.
+  function number(value, digits = 6) {
+    if (!Number.isFinite(value)) return NONE;
+    if (value !== 0 && Math.abs(value) < 1e-4) { const [m, e] = value.toExponential(digits - 3).split("e"); return `${String(Number(m)).replace(".", ",").replace("-", "−")}·10${SUPERSCRIPT(Number(e))}`; }
+    return Number(value.toPrecision(digits)).toLocaleString("uk-UA", { maximumFractionDigits: 10 }).replace("-", "−");
+  }
+  const withUnit = (text, unit) => unit ? `${text}\u00a0${unit}` : text;
+  const ended = (text) => /[.!?]$/.test(text) ? text : text + ".";
+
+  /* ---------- Напірний водопровід ----------
+     Формули методик 1.0–1.2 однакові: ДБН В.2.5-74, додаток К. У знімку водопроводу їх немає, тому назви й запис формул тут. */
+
+  const WATER_FORMULAS = [
+    ["i = (λ/d)·v²/(2g)", "(К.1)"], ["λ = A_{1}·(A_{0} + C/v)^{m}/d^{m}", "(К.2)"], ["Re = v·d/ν", "(1)"], ["H_{тер} = i·L", "(2)"], ["C(T) = C_{10}·ν(T)/(1,3·10⁻⁶)", "(3)"]
+  ];
+  const WATER_LOCAL = { percent: "H_{місц} = H_{тер}·p/100", zeta: "H_{місц} = Σζ·v²/(2g)", none: "H_{місц} = 0" };
+  const WATER_SYMBOLS = [
+    ["i", "гідравлічний ухил, м/м"], ["λ", "коефіцієнт гідравлічного опору"], ["d", "внутрішній діаметр труби, м"], ["v", "середня швидкість руху води, м/с"], ["g", "прискорення вільного падіння, 9,80665 м/с²"],
+    ["A_{0}, A_{1}, C, m", "коефіцієнти й показник степеня за таблицею К.1 або документацією на трубу"], ["C_{10}", "значення C для води при 10 °C"], ["Re", "число Рейнольдса"], ["ν", "кінематична в’язкість води, м²/с"],
+    ["L", "довжина ділянки, м"], ["H_{тер}, H_{місц}, H_{Σ}", "втрати напору на тертя, місцеві й сумарні, м"], ["p", "відсоток місцевих втрат за п. К.4, %"], ["Σζ", "сума коефіцієнтів місцевих опорів"],
+    ["H_{поч}, H_{кін}", "надлишковий тиск на початку й у кінці ділянки, м вод. ст."], ["Δz", "різниця відміток, м: підйом із плюсом, спуск із мінусом"]
+  ];
+  // Рядки, які вже показано в ході розрахунку, перевірках або результатах.
+  const WATER_NOT_INPUT = new Set(["Швидкість: норма ДБН", "Швидкість: рекомендація довідника", "Re", "Режим течії", "λ", "Метод", "Гідравлічний ухил i", "Втрати на тертя", "Місцеві втрати", "Сумарні втрати", "Розрахунковий надлишковий тиск у кінці ділянки"]);
+
+  // Довгий перелік полів іде двома стовпцями, щоб ділянка вміщалася на аркуш.
+  function halves(rows) {
+    const half = Math.ceil(rows.length / 2);
+    return { kind: "twin", columns: ["Параметр", "Значення", "Параметр", "Значення"], rows: rows.slice(0, half).map((x, i) => [...x, ...(rows[half + i] ?? ["\u00a0", "\u00a0"])]) };
+  }
+  const WATER = {
+    name: "Напірний водопровід",
+    // Старим записам бракує лише введених полів: прийняті значення й повні числа в них є, тож хід розрахунку показати можна.
+    whole: (item) => item.results !== null,
+    checks: ({ checks, velocity: v }) => checks.length ? checks : v.title ? [{ label: "Швидкість", cls: v.cls, title: v.title, detail: v.detail ?? "", source: v.source ?? "" }] : v.note ? [{ label: "Швидкість", cls: v.bad ? "bad" : "info", title: v.note, detail: "", source: "" }] : [],
+    remark: ({ notes, warnings, infos }) => warnings.length || infos.length ? "" : notes,
+    methods: ({ items }) => {
+      const modes = new Set(items.map((x) => x.results && x.adopted.localMode).filter(Boolean));
+      const formulas = [...WATER_FORMULAS, ...Object.keys(WATER_LOCAL).filter((x) => modes.has(x)).map((x) => [WATER_LOCAL[x], "(4)"]), ["H_{Σ} = H_{тер} + H_{місц}", "(5)"], ...(items.some((x) => x.results?.end !== null && x.results) ? [["H_{кін} = H_{поч} − Δz − H_{Σ}", "(6)"]] : [])];
+      return items.some((x) => x.results) ? [{
+        text: ["Розрахунок виконано за додатком К ДБН В.2.5-74:2013 зі Зміною № 1. Номери (К.1) і (К.2) з ДБН, решта власні."],
+        limitations: ["Не охоплює внутрішніх мереж, розрахунку насосів і гідравлічного удару. Тиск труби PN подано лише довідково."], formulas, symbols: WATER_SYMBOLS
+      }] : [];
+    },
+    inputs: ({ rows }) => halves(rows.filter(([name]) => !WATER_NOT_INPUT.has(name))),
+    // Підстановки складено зі збережених повних чисел, результат кожного кроку теж узято зі знімка.
+    steps({ results: r, adopted, display, rows }) {
+      if (!r) return null;
+      const d = { ...display };
+      for (const key in d) d[key] ??= NONE;
+      const n = (x) => number(x, 5), row = (name) => rows.find((x) => x[0] === name)?.[1], flow = row("Режим течії"), minus = (x) => x < 0 ? `(${n(x)})` : n(x);
+      const local = adopted.localMode === "zeta" ? [`Σζ·v²/(2g) = ${n(adopted.zeta)}·${n(r.v)}²/(2·9,80665)`, `${d.Hl} м`] : adopted.localMode === "percent" ? [`H_{тер}·p/100 = ${d.Hf}·${n(adopted.percent)}/100`, `${d.Hl} м`] : adopted.localMode === "none" ? ["не враховано", "0 м"] : ["спосіб урахування не збережено", `${d.Hl} м`];
+      return [
+        ["Витрата Q", `${d.Q} л/с`, `${n(r.Q)} м³/с`], ["Внутрішній діаметр d", `ID/1000 = ${d.ID}/1000`, `${n(r.d)} м`], ["Площа перерізу A", `π·d²/4 = π·${n(r.d)}²/4`, `${n(r.A)} м²`],
+        ["Швидкість v", `Q/A = ${n(r.Q)}/${n(r.A)}`, `${n(r.v)} м/с`], ["Число Рейнольдса Re", `v·d/ν = ${n(r.v)}·${n(r.d)}/(${number(r.nu, 6)})`, [r.Re === null ? row("Re") ?? NONE : n(r.Re), flow].filter(Boolean).join(", ")],
+        ["Коефіцієнт опору λ, формула (К.2)", `${n(r.A1)}·(${n(r.A0)} + ${n(r.C)}/${n(r.v)})^{${n(r.m)}}/${n(r.d)}^{${n(r.m)}}`, n(r.lambda)],
+        ["Гідравлічний ухил i, формула (К.1)", `(${n(r.lambda)}/${n(r.d)})·${n(r.v)}²/(2·9,80665)`, `${n(r.i)} м/м`], ["Втрати на тертя H_{тер}", `i·L = ${n(r.i)}·${n(r.L)}`, `${d.Hf} м`],
+        ["Місцеві втрати H_{місц}", ...local], ["Сумарні втрати H_{Σ}", `H_{тер} + H_{місц} = ${d.Hf} + ${d.Hl}`, `${d.H} м`],
+        ...(r.end === null ? [["Тиск у кінці H_{кін}", "не визначено: початковий тиск не задано", NONE]] : [["Тиск у кінці H_{кін}", `H_{поч} − Δz − H_{Σ} = ${n(r.initial)} − ${minus(r.dz)} − ${d.H}`, `${d.endPressure} м вод. ст.`]])
+      ];
+    },
+    result: ({ display: d, results: r }) => `витрата ${d.Q ?? NONE} л/с, швидкість ${d.v ?? NONE} м/с, гідравлічний ухил ${d.i ?? NONE} м/км, сумарні втрати ${d.H ?? NONE} м` + (d.endPressure ? r && r.end < 0 ? `. Тиску в кінці ділянки бракує: ${d.endPressure.replace(/^[-−]/, "")} м вод. ст.` : `, тиск у кінці ${d.endPressure} м вод. ст.` : ", тиск у кінці не визначався"),
+    bad: ({ velocity, results }) => velocity?.bad || (results?.end ?? 0) < 0,
+    sources: ({ items }) => [...new Set(items.flatMap((x) => [...x.sources, ...x.checks.map((c) => c.source).filter((c) => /^(ДБН|ДСТУ)/.test(c))]))].filter(Boolean)
+  };
+
+  /* ---------- Самопливна каналізація: усе потрібне є у знімку ---------- */
+
+  const ORIGINS = { input: "введено користувачем", constant: "стала" };
+  const reference = ({ title, edition, clause }) => [title, edition, clause].filter(Boolean).join(", ");
+  // Пункти одного документа зібрано в один рядок переліку.
+  function groupReferences(references) {
+    const groups = new Map();
+    for (const x of references) { const key = JSON.stringify([x.title, x.edition, x.url]), group = groups.get(key); if (group) group.clauses.push(x.clause); else groups.set(key, { ...x, clauses: [x.clause] }); }
+    return [...groups.values()].map((x) => ({ text: reference({ ...x, clause: x.clauses.filter(Boolean).join("; ") }), url: x.url }));
+  }
+  const SEWER = {
+    name: "Самопливна каналізація",
+    whole: (item) => item.complete, checks: ({ checks }) => checks, remark: ({ notes }) => notes,
+    methods: ({ methods, references }) => methods.map((x) => ({
+      title: `Методика ${x.version}, нормативну звірку виконано ${day(x.normsCheckedAt)}`, text: [`Область застосування. ${x.scope}`], limitations: x.limitations,
+      formulas: x.formulas.map((f) => [f.text, f.number]), symbols: x.symbols.map((s) => [s.symbol, withUnit(s.meaning, s.unit && `, ${s.unit}`).replace("\u00a0,", ",")]),
+      note: [...new Set(x.formulas.map((f) => f.reference).filter(Boolean))].map((id) => references.find((r) => r.id === id)).map((r) => `Номери формул наведено за: ${r.title}, ${r.clause}.`).join(" ")
+    })),
+    inputs: (item, { references }) => ({
+      choices: [["Мережа", item.adopted.network], ["Розташування", item.adopted.site || "не вказано"], ["Матеріал", item.adopted.material], ["Труба", item.adopted.pipe], ["Умовний діаметр", item.adopted.dn === null ? "не вказано" : `${number(item.adopted.dn)} мм`], ["Метод", item.adopted.method]],
+      columns: ["Позначення", "Параметр", "Значення", "Звідки"],
+      rows: item.parameters.map((x) => {
+        const source = x.origin === "table" || x.origin === "computed" ? references.find((r) => r.id === x.reference) : null, where = source ? [source.title, source.clause].filter(Boolean).join(", ") : "";
+        return [x.symbol, x.note ? `${x.name}. ${x.note}` : x.name, x.unit === "років" ? plural(x.value, "рік", "роки", "років") : withUnit(number(x.value), x.unit), ORIGINS[x.origin] ?? (x.origin === "computed" ? `обчислено за розмірами: ${where}` : where)];
+      })
+    }),
+    steps: ({ steps }) => steps.length ? steps.map((x) => [x.title, x.substitution, withUnit(number(x.value, 5), x.unit)]) : null,
+    result: ({ display: d, results: r, solution }) => `витрата ${d.Q ?? NONE} л/с, наповнення h/D ${d.fill ?? NONE}, швидкість ${d.v ?? NONE} м/с` + (r ? `, глибина ${number(r.h * 1000, 4)} мм, найбільша витрата повної труби ${number(r.Qfull * 1000, 4)} л/с` : "") + (solution?.count > 1 ? `. Розв’язків глибини кілька, взято найменшу; інші h/D: ${solution.others.map((x) => number(x, 4)).join("; ")}` : ""),
+    bad: ({ state }) => state === "failed",
+    // Введене людиною не є нормативним джерелом, тому стоїть окремою приміткою.
+    own: ({ references }) => references.some((x) => x.kind === "user") ? "Значення з позначкою «введено користувачем» задав виконавець розрахунку. Їхнє джерело треба зазначити в проєкті." : "",
+    sources: ({ references, items }) => references.length ? groupReferences(references.filter((x) => x.kind !== "user")) : [...new Set(items.flatMap((x) => x.sources))]
+  };
+  const CALCULATORS = { "water-pressure": WATER, "sewer-hydraulics": SEWER };
+
+  /* ---------- Частини звіту ---------- */
+
+  // Короткі числові клітинки не розриваються; довгі тексти переносяться будь-де, щоб нічого не вийшло за край аркуша.
+  function table(className, columns, rows, { classes = [] } = {}) {
+    const short = columns.map((_, i) => className === "sheet" && rows.every((r) => String(r[i] ?? "").length <= 12));
+    const cell = (tag, x, i) => el(tag, [short[i] && "num", classes[i]].filter(Boolean).join(" "), x);
+    return el("table", className, el("thead", "", el("tr", "", columns.map((x, i) => cell("th", x, i)))), el("tbody", "", rows.map((r) => el("tr", "", r.map((x, i) => cell("td", x === "" || x === null ? NONE : x, i))))));
+  }
+  const pairs = (list) => el("div", "pairs", list.filter(([, value]) => value).map(([name, value]) => p(bold(`${name}: `), value)));
+  const section = (title, ...children) => el("section", "part", el("h3", "", title), ...children);
+
+  const LOGO = () => { const image = el("img", "logo"); image.src = new URL("assets/brand-mark.svg", document.baseURI).href; image.alt = ""; return image; };
+  function page(kind, title, meta, ...children) {
+    return el("article", `page ${kind}`,
+      el("header", "brand", LOGO(), el("div", "", el("strong", "", "ВК / ЗВК Довідник"), el("div", "sub", "Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення")), el("div", "sub meta", meta.map((x) => el("div", "", x)))),
+      el("h1", "", title), ...children);
+  }
+
+  const MISSING = { inputs: "введених полів", results: "повних чисел", parameters: "параметрів і їхніх джерел", steps: "ходу розрахунку", versions: "версій калькулятора й методики", limits: "меж перевірок" };
+  const itemName = (item, i) => `Ділянка ${i + 1}${item.title ? ` «${item.title}»` : ""}`;
+  const incompleteItems = (snapshot) => snapshot.items.flatMap((x, i) => CALCULATORS[snapshot.calculatorId].whole(x) ? [] : [i + 1]);
+  const incomplete = (entries) => entries.map(({ calculation, snapshot }) => ({ title: calculation.title, items: incompleteItems(snapshot) })).filter((x) => x.items.length);
+
+  // Перевірка з межами має окремі колонки; без меж лише текст, як його збережено.
+  const fact = (x, sign = "") => [`${x.name}: `, el("span", "keep", sign + withUnit(number(x.value), x.unit))];
+  function checksTable(checks) {
+    if (!checks.length) return p("Збережених перевірок немає.");
+    const exact = checks.some((x) => x.actual || x.limits?.length), mark = (x) => el("span", `mark ${x.cls}`, x.title);
+    if (!exact) return table("plain4", ["Перевірка", "Результат", "Пояснення", "Підстава"], checks.map((x) => [x.label, mark(x), x.detail, x.source]));
+    return table("checks", ["Перевірка", "Отримано", "Допустимо", "Результат", "Пояснення", "Підстава"], checks.map((x) => [
+      x.label, x.actual ? fact(x.actual) : "", x.limits.length ? x.limits.map((l) => el("div", "", fact(l, `${l.op}\u00a0`))) : "", mark(x),
+      [x.detail, x.reason && `Чому без автоматичного висновку: ${x.reason}`].filter(Boolean).join(" "), x.source]));
+  }
+
+  function itemBlock(item, i, snapshot, kit) {
+    const whole = kit.whole(item), remark = kit.remark(item), steps = kit.steps(item), inputs = whole ? kit.inputs(item, snapshot) : { kind: "plain", columns: ["Збережена величина", "Значення"], rows: item.rows };
+    const remarks = [...item.warnings.map((x) => el("p", x.cls === "bad" ? "bad" : "warn", ended(x.text))), ...item.infos.map((x) => p(ended(x))), ...(remark ? [p(ended(remark))] : [])];
+    const versions = item.calcVersion ? `Розраховано у версії ${item.calcVersion}, методика ${item.methodVersion ?? "невідома"}${item.calculatedAt ? `, ${when(item.calculatedAt)}` : ""}.` : "Версію калькулятора для цієї ділянки не збережено.";
+    return el("section", "item",
+      el("h2", "", itemName(item, i)), el("p", "sub", versions),
+      !whole && el("p", "warn", `Запис неповний: ділянку збережено без ${[...new Set([...item.missing, "results"])].map((x) => MISSING[x] ?? x).join(", ")}. Показано лише те, що збережено. Щоб отримати повну записку, порахуйте ділянку заново.`),
+      whole && !item.complete && p("Ділянку збережено старішою версією без введених полів. Нижче прийняті значення з самого запису."),
+      section("Вихідні дані та прийняті параметри", inputs.choices && pairs(inputs.choices), inputs.rows.length ? table(inputs.kind ?? "inputs", inputs.columns, inputs.rows) : p("Не збережено.")),
+      section("Хід розрахунку", steps ? table("steps", ["Крок", "Підстановка", "Результат"], steps.map((x) => x.map(rich)), { classes: ["", "formula", "formula"] }) : p("Не збережено, тому не наводиться.")),
+      section("Перевірки та застереження", checksTable(kit.checks(item)), ...remarks),
+      el("p", `outcome${kit.bad(item) ? " bad" : ""}`, bold("Результат: "), ended(kit.result(item)), " ", item.status && ended(item.status)));
+  }
+
+  const counts = ({ summary }) => summary.failedCount !== undefined
+    ? [["не виконано вимоги", summary.failedCount], ["перевірити вручну", summary.manualCheckCount], ["є застереження", summary.warningCount - summary.failedCount - summary.manualCheckCount]]
+    : [["є застереження", summary.warningCount]];
+  const countText = (snapshot) => { const list = counts(snapshot).filter(([, n]) => n > 0).map(([name, n]) => `${name}: ${n}`); return list.length ? list.join("; ") : "зауважень немає"; };
+  // Безумовного «відповідає нормам» звіт не пише ніколи: виконано лише те, що перевірено.
+  const CAUTION = "Висновок стосується лише наведених перевірок. Результати потребують інженерної перевірки: остаточне рішення приймає проєктувальник з урахуванням умов об’єкта та чинних норм.";
+
+  const labels = ({ object, system }) => [object && `об’єкт ${object}`, system && `система ${system}`].filter(Boolean).join(", ");
+  const metaOf = ({ revision, snapshot }, created) => [`Калькулятор: версія ${snapshot.calcVersion}`, `Методика: версія ${snapshot.methodVersion}`, `Редакція ${revision.number} від ${day(revision.createdAt)}`, created];
+
+  function tablePage(entry, no, created) {
+    const { calculation, snapshot } = entry, { columns, rows } = snapshot.table, kit = CALCULATORS[snapshot.calculatorId];
+    return page("wide-page", `${no}. ${calculation.title}: зведена відомість`, metaOf(entry, created),
+      p([`${kit.name}. `, labels(calculation) && `${labels(calculation)[0].toUpperCase()}${labels(calculation).slice(1)}. `, `У відомості наведено всі ділянки редакції: ${rows.length}. Зауваження: ${countText(snapshot)}.`]),
+      table("sheet", ["№", ...columns.map((x) => x.unit ? `${x.title}, ${x.unit}` : x.title)], rows.map((x, i) => [String(i + 1), ...x])));
+  }
+
+  function notePage(entry, no, created) {
+    const { calculation, revision, snapshot } = entry, kit = CALCULATORS[snapshot.calculatorId], { items, datasets } = snapshot, partial = incompleteItems(snapshot);
+    const versions = [...new Set(items.map((x) => x.calcVersion).filter((x) => x && x !== snapshot.calcVersion))];
+    const methods = kit.methods(snapshot).map((x) => [
+      x.title && el("p", "", bold(x.title)), ...x.text.map((t) => p(t)),
+      el("div", "formulas", x.formulas.map(([text, id]) => el("div", "", el("span", "formula", rich(text)), el("span", "", id)))),
+      el("div", "symbols", x.symbols.map(([name, meaning]) => el("div", "", el("i", "formula", rich(name)), ` — ${meaning}`))),
+      x.note && p(x.note), p(bold("Обмеження методики. "), x.limitations.join(" "))
+    ]);
+    const sources = kit.sources(snapshot).map((x) => typeof x === "string" ? el("li", "", x) : el("li", "", x.text, x.url && el("div", "sub", x.url)));
+    return page("note-page", `${no}. ${calculation.title}: пояснювальна записка`, metaOf(entry, created),
+      section("Загальні відомості", pairs([["Розрахунок", kit.name], ["Об’єкт", calculation.object], ["Система", calculation.system], ["Редакція", `${revision.number} від ${when(revision.createdAt)}`], ["Коментар до редакції", revision.comment], ["Ділянок", String(items.length)]]),
+        versions.length > 0 && p(`Частину ділянок пораховано раніше, у версіях калькулятора: ${versions.join(", ")}. Версію вказано біля кожної ділянки.`),
+        partial.length > 0 && el("p", "warn", `Записка неповна: ділянки ${partial.join(", ")} збережено старішою версією без частини даних. Їх показано лише в тому обсязі, який є.`)),
+      section("Методика та розрахункові залежності", methods.length ? methods : p("Методики в збереженому записі немає: усі ділянки неповні.")),
+      ...items.map((x, i) => itemBlock(x, i, snapshot, kit)),
+      section("Нормативні та довідкові джерела", sources.length ? el("ul", "", sources) : p("У записах не збережено."), kit.own && p(kit.own(snapshot)),
+        datasets.length > 0 && p(bold("Набори даних, вбудовані в калькулятор на час розрахунку: "), datasets.map((x) => `${x.id} (${x.sourceVersion ?? "версія джерела невідома"})`).join("; "), ".")),
+      section("Висновок", el("div", "conclusion", p(`Розраховано: ${segments(items.length)}. Зауваження: ${countText(snapshot)}.`),
+        ...worst(items, kit), p(CAUTION))));
+  }
+  // У висновку записки названо ділянки, де вимоги не виконано або потрібна ручна перевірка.
+  function worst(items, kit) {
+    const name = (test) => items.flatMap((x, i) => test(x) ? [x.title || String(i + 1)] : []), bad = name(kit.bad), manual = name((x) => x.state === "manual");
+    return [bad.length > 0 && el("p", "bad", `Потребують зміни рішення або обґрунтування: ${bad.join(", ")}.`), manual.length > 0 && p(`Частину вимог треба перевірити вручну: ${manual.join(", ")}.`)];
+  }
+
+  function cover(project, entries, mode, createdAt) {
+    const lacking = mode === "table" ? [] : incomplete(entries);
+    const rows = entries.map(({ calculation, revision, snapshot }, i) => [
+      String(i + 1), [CALCULATORS[snapshot.calculatorId].name, calculation.system && el("div", "sub", `Система ${calculation.system}`)], calculation.object, calculation.title, `${revision.number} від ${day(revision.createdAt)}`,
+      [snapshot.items.length > 1 && el("div", "", segments(snapshot.items.length)), ...snapshot.summary.values.map((x) => el("div", "", `${x.label} = ${withUnit(x.text, x.unit)}`))], countText(snapshot)
+    ]);
+    return page("note-page cover", `Звіт проєкту: ${project.name}`, [`Сформовано: ${when(createdAt)}`, MODES[mode]],
+      pairs([["Шифр", project.code], ["Замовник", project.client], ["Місце", project.place], ["Виконавець", project.author], ["Примітка", project.note]]),
+      section("Склад звіту", table("contents", ["№", "Розрахунок", "Об’єкт", "Назва", "Редакція", "Головний результат", "Зауваження"], rows)),
+      section("Як читати звіт", p("Звіт складено зі збережених редакцій розрахунків. Під час формування числа не перераховувалися: вони такі, якими були на дату редакції."),
+        ...lacking.map((x) => el("p", "warn", `Звіт неповний. «${x.title}», ділянки ${x.items.join(", ")}: збережено без частини даних.`)), p(CAUTION)));
+  }
+
+  function create({ project, entries, mode = "full", createdAt = new Date().toISOString() }) {
+    if (!Object.hasOwn(MODES, mode)) throw new Error("Невідомий вид звіту: " + mode);
+    const created = `Сформовано: ${day(createdAt)}`, pages = [cover(project, entries, mode, createdAt)];
+    entries.forEach((entry, i) => {
+      if (mode !== "note") pages.push(tablePage(entry, i + 1, created));
+      if (mode !== "table") pages.push(notePage(entry, i + 1, created));
+    });
+    const root = el("div", "", el("style", "", STYLE), pages);
+    root.id = "projectReport";
+    root.dataset.mode = mode;
+    root.setAttribute("aria-hidden", "true");
+    return root;
+  }
+
+  /* ---------- Друк ---------- */
+
+  // Ширини колонок у відсотках: слова не ламаються посередині. Зведену відомість браузер розкладає сам.
+  const WIDTHS = { contents: [4, 15, 13, 18, 12, 21, 17], inputs: [12, 33, 16, 39], twin: [21, 29, 21, 29], plain: [35, 65], steps: [30, 48, 22], checks: [13, 14, 16, 11, 32, 14], plain4: [16, 28, 36, 20] };
+  const STYLE = `
+@page{size:A4 portrait;margin:14mm 16mm 16mm;@bottom-left{content:"ВК / ЗВК Довідник · vk-dovidnyk.github.io/vk-dovidnyk";font:7pt Arial,sans-serif;color:#687987}@bottom-right{content:"Сторінка " counter(page) " з " counter(pages);font:7pt Arial,sans-serif;color:#687987}}
+@page vknote{size:A4 portrait;margin:14mm 16mm 16mm}
+@page vkwide{size:A4 landscape;margin:12mm 12mm 14mm}
+#projectReport{display:none}
+@media print{
+html,body{background:#fff!important}
+body>*:not(#projectReport){display:none!important}
+#projectReport{display:block;font:8.5pt/1.35 Arial,sans-serif;color:#1d2d3b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#projectReport *{box-sizing:border-box}
+#projectReport .vkr-page{page:vknote;break-after:page}
+#projectReport .vkr-wide-page{page:vkwide}
+#projectReport .vkr-page:last-child{break-after:auto}
+#projectReport .vkr-brand{display:flex;align-items:center;gap:8px;padding-bottom:5px;margin-bottom:8px;border-bottom:2px solid #1b8b88}
+#projectReport .vkr-logo{width:26px;height:26px;flex:0 0 26px;object-fit:contain}
+#projectReport .vkr-brand strong{font-size:12pt;color:#12334b}
+#projectReport .vkr-sub{margin:0;font-size:6.8pt;line-height:1.3;color:#5c6f7d}
+#projectReport .vkr-meta{margin-left:auto;text-align:right;white-space:nowrap}
+#projectReport h1{margin:6px 0 8px;font:700 14pt/1.25 Arial,sans-serif;letter-spacing:normal;color:#12334b;overflow-wrap:anywhere}
+#projectReport h2{margin:14px 0 1px;font:700 11pt/1.3 Arial,sans-serif;color:#12334b;overflow-wrap:anywhere}
+#projectReport h3{margin:8px 0 3px;padding-bottom:1px;border-bottom:1px solid #d7e0e5;font:700 9pt/1.3 Arial,sans-serif;color:#12334b}
+#projectReport h1,#projectReport h2,#projectReport h3,#projectReport h2+.vkr-sub{break-after:avoid}
+#projectReport p{margin:3px 0;overflow-wrap:anywhere;orphans:2;widows:2}
+#projectReport .vkr-part{display:block}
+#projectReport .vkr-item{display:block;break-inside:avoid;padding-top:2px}
+#projectReport .vkr-pairs{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+#projectReport table{width:100%;border-collapse:collapse;font-size:7.4pt;line-height:1.25}
+#projectReport thead{display:table-header-group}
+#projectReport tr{break-inside:avoid}
+#projectReport th,#projectReport td{padding:2.5px 4px;border:1px solid #9eabb3;text-align:left;vertical-align:top;font-weight:400;overflow-wrap:anywhere;color:inherit;background:none}
+#projectReport th{background:#eaf1f4;color:#3f5565;font-weight:700}
+#projectReport .vkr-num{white-space:nowrap;overflow-wrap:normal}
+#projectReport table:not(.vkr-sheet){table-layout:fixed}#projectReport table:not(.vkr-sheet) :is(th,td){overflow-wrap:break-word}
+#projectReport .vkr-keep{white-space:nowrap}
+${Object.entries(WIDTHS).flatMap(([name, widths]) => widths.map((x, i) => `#projectReport .vkr-${name} th:nth-child(${i + 1}){width:${x}%}`)).join("")}
+#projectReport .vkr-formula{font-family:"STIX Two Math",Cambria,"Times New Roman",serif;font-size:8.6pt}
+#projectReport :is(sub,sup){font-size:.72em;line-height:0}
+#projectReport th.vkr-formula{font:700 7.4pt/1.25 Arial,sans-serif}
+#projectReport .vkr-formulas{display:grid;grid-template-columns:1fr 1fr;gap:3px 24px;margin:5px 0}
+#projectReport .vkr-formulas>div{display:flex;justify-content:space-between;gap:8px;break-inside:avoid}
+#projectReport .vkr-symbols{columns:2;column-gap:24px;margin:5px 0;font-size:7.6pt}
+#projectReport .vkr-symbols>div{break-inside:avoid}
+#projectReport ul{margin:3px 0;padding-left:16px}#projectReport li{margin:1px 0;overflow-wrap:anywhere}
+#projectReport .vkr-mark{font-weight:700}
+#projectReport .vkr-ok{color:#18794e}#projectReport .vkr-warn{color:#855800}#projectReport .vkr-bad{color:#b42318}
+#projectReport p.vkr-warn,#projectReport p.vkr-bad{font-weight:700}
+#projectReport .vkr-outcome{margin-top:6px;padding:5px 7px;border:1px solid #9eabb3;border-left:3px solid #1b8b88;break-inside:avoid;font-weight:400!important}
+#projectReport .vkr-outcome.vkr-bad{border-left-color:#b42318}
+#projectReport .vkr-conclusion{padding:5px 8px;border:1px solid #9eabb3;break-inside:avoid}
+}`;
+
+  let shown = null;
+  function clear() { shown?.report.remove(); if (shown) document.title = shown.title; shown = null; }
+  // Назва документа стає запропонованою назвою PDF-файла. Перед друком чекаємо на шрифт формул і логотип.
+  async function print(report, title) {
+    clear();
+    shown = { report, title: document.title };
+    document.body.append(report);
+    document.title = title;
+    await Promise.all([document.fonts.load('16px "STIX Two Math"', "iλ").catch(() => null), ...[...report.querySelectorAll("img")].slice(0, 1).map((x) => x.decode().catch(() => null))]);
+    window.print();
+  }
+  if (typeof addEventListener === "function") addEventListener("afterprint", clear);
+
+  return Object.freeze({ create, incomplete, print, MODES });
+})();
