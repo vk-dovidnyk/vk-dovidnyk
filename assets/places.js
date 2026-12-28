@@ -172,19 +172,22 @@ const VKPlaces = (() => {
     return near.km <= OUTLINE_KM ? near.value : null;
   }
   const km = (value) => `${value < 10 ? value.toFixed(1).replace(".", ",") : Math.round(value)} км`;
-  // Район місця. point: точка будівництва, якщо її показано на карті; інакше береться точка населеного пункту.
-  // Повертає один район (confirmed) або кілька можливих (check), з яких вибирає інженер.
+  // Район місця. Без точки будівництва: район, прочитаний для міста з рисунка норми, а для решти пунктів за точкою пункту.
+  // Із точкою будівництва (point): лише за її координатами, центр пункту її не замінює. Рисунок норми тоді служить перевіркою.
+  // Повертає один район (confirmed) або кілька можливих (check), з яких вибирає інженер. basis: на чому ґрунтується відповідь.
   function zonesOf(layer, place, point) {
-    const read = layer.readFromFigure[place?.code], at = point ?? place, located = typeof at?.lat === "number";
-    if (!point && read) return read.length === 1 ? { status: "confirmed", values: read, note: "Місто нанесено на рисунок норми, район прочитано з нього." }
-      : { status: "check", values: read, note: "На рисунку норми місто стоїть на самій межі районів." };
-    if (!located) return { values: [], note: "У довіднику немає координат цього пункту. Покажіть точку будівництва на карті." };
+    const read = layer.readFromFigure[place?.code], at = point ?? place, basis = point ? "за координатами точки будівництва" : read ? "прочитано з рисунка норми для міста" : "за точкою населеного пункту";
+    if (!point && read) return read.length === 1 ? { status: "confirmed", basis, values: read, note: "Місто нанесено на рисунок норми, район прочитано з нього." }
+      : { status: "check", basis, values: read, note: "На рисунку норми місто стоїть на самій межі районів." };
+    if (typeof at?.lat !== "number") return { basis: "", values: [], note: "У довіднику немає координат цього пункту. Покажіть точку будівництва на карті." };
     const own = zoneAt(layer, at.lat, at.lon);
-    if (own === null) return { values: [], note: "Точка поза межами нормативної карти." };
-    if (read?.length === 1 && read[0] === own) return { status: "confirmed", values: read, note: "Місто нанесено на рисунок норми, точка будівництва в тому самому районі." };
-    const strip = layer.accuracy.stripKm, near = layer.borders.map((b) => ({ ...b, km: lineDistanceKm(b.line, at.lon, at.lat) })).filter((b) => b.km < strip), distance = Math.min(...near.map((b) => b.km));
-    if (!near.length) return { status: "confirmed", values: [own], note: `До межі понад ${strip} км.` };
-    return { status: "check", values: [...new Set([own, ...near.flatMap((b) => b.between)])], distanceKm: distance, note: `До межі районів приблизно ${km(distance)}, а похибка схематичної карти до ${strip} км.` };
+    if (own === null) return { basis, values: [], note: "Точка поза межами нормативної карти." };
+    const strip = layer.accuracy.stripKm, near = layer.borders.map((b) => ({ ...b, km: lineDistanceKm(b.line, at.lon, at.lat) })).filter((b) => b.km < strip), conflict = Boolean(read) && !read.includes(own);
+    const name = (values) => values.map((x) => x.replace(".", ",")).join(" або "), distance = near.length ? Math.min(...near.map((b) => b.km)) : null;
+    const edge = near.length ? `До межі районів приблизно ${km(distance)}, а похибка схематичної карти до ${strip} км.` : `До межі понад ${strip} км.`;
+    const figure = !read ? "" : conflict ? ` Суперечність: за координатами точки будівництва ${name([own])}, а для міста ${place.name} на рисунку норми ${name(read)}.` : ` Для міста ${place.name} на рисунку норми ${name(read)}.`;
+    if (!near.length && !conflict) return { status: "confirmed", basis, conflict, values: [own], note: edge + figure };
+    return { status: "check", basis, conflict, values: [...new Set([own, ...near.flatMap((b) => b.between), ...(conflict ? read : [])])], distanceKm: distance, note: edge + figure };
   }
 
   /* ---------- Нормативний профіль ---------- */
@@ -215,8 +218,8 @@ const VKPlaces = (() => {
     const here = await place(code);
     return Promise.all(CHARACTERISTICS.filter((c) => !ids || ids.includes(c.id)).map(async (c) => {
       if (!c.records) {
-        const layer = await zoneLayer(c.dataset), { status, values, note, distanceKm: distance } = zonesOf(layer, here, point);
-        return { ...about(c), kind: "zone", note, distanceKm: distance ?? null, found: values.map((value) => ({ name: value.replace(".", ","), region: "", status, note, value })) };
+        const layer = await zoneLayer(c.dataset), { status, basis, conflict = false, values, note, distanceKm: distance } = zonesOf(layer, here, point);
+        return { ...about(c), kind: "zone", basis, conflict, note, distanceKm: distance ?? null, found: values.map((value) => ({ name: value.replace(".", ","), region: "", status, note, value })) };
       }
       const [records, links] = await Promise.all([c.records(), c.links()]);
       const found = links.filter((l) => l.katottg_code === code).flatMap((l) => records.filter((r) => byName(r, l) && c.has(r)).map((r) => ({ name: recordName(r), region: r.region, status: l.status, note: l.note || r.note || "", value: `${r.name}|${r.region}`, values: valuesOf(c, r) })));

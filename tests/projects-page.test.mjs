@@ -610,11 +610,60 @@ test("місце біля межі районів: рішення інженер
   await trait.getByLabel("Район II", { exact: true }).check();
   await page.getByRole("button", { name: "Вибрати це місце" }).click();
   await said(page, "Знам’янка");
-  assert.match(await text(page, ".site"), /Вибрано інженером: Район II/);
-  assert.deepEqual((await sites(page, ids["Межа"])).site.decisions, [{ id: "arch-climate", value: "II", text: "Район II" }]);
+  assert.match(await text(page, ".site"), /Вибрано інженером: Район II \(варіанти: II, I; за точкою населеного пункту\)/);
+  assert.deepEqual((await sites(page, ids["Межа"])).site.decisions, [{ id: "arch-climate", value: "II", text: "Район II (варіанти: II, I; за точкою населеного пункту)" }]);
+  // Повторне відкриття: проєкт у новій вкладці, потім карта зі збереженим рішенням; повторний вибір нічого не губить.
+  const saved = (await sites(page, ids["Межа"])).site, again = await open(PAGE + "#project=" + ids["Межа"]);
+  assert.match(await text(again, ".site"), /Вибрано інженером: Район II \(/);
+  await byKey(again, "site").click();
+  await again.waitForURL("**/map.html#select");
+  await placeShown(again, "Знам’янка");
+  assert.equal(await again.locator('[data-trait="arch-climate"] input:checked').getAttribute("value"), "II");
+  await again.getByRole("button", { name: "Вибрати це місце" }).click();
+  await said(again, "Знам’янка");
+  assert.deepEqual((await sites(again, ids["Межа"])).site, saved);
+  await again.close();
+  await page.reload();
+  await ready(page);
   await byKey(page, "site-remove").click();
   await said(page, "Місце будівництва прибрано");
   assert.match(await text(page, ".site"), /Не вибрано/);
+});
+
+test("район IIIБ, район V і суперечність із рисунком норми: з картки проєкту до водоспоживання", async () => {
+  const { page, ids } = await prepare([{ name: "Райони" }]), id = ids["Райони"];
+  const map = async () => { await page.goto(PAGE + "#project=" + id); await ready(page); await byKey(page, "site").click(); await page.waitForURL("**/map.html#select"); };
+  const take = async () => { await page.getByRole("button", { name: "Вибрати це місце" }).click(); await page.waitForURL("**/projects.html#project=*"); await said(page, "Місце будівництва:"); };
+  const water = async (now) => { await byKey(page, "site-water").click(); await page.waitForFunction((x) => document.getElementById("siteNow").textContent === x, now); return page.inputValue("#climate"); };
+  await map(); await findPlace(page, "Ужгород", "Ужгород"); await take();
+  assert.equal(await water("Ужгород, район IIIБ"), "3");
+  await map(); await findPlace(page, "Сімферополь", "Сімферополь");
+  await page.locator('[data-trait="arch-climate"]').getByLabel("Район V", { exact: true }).check();
+  await take();
+  assert.equal(await water("Сімферополь, район V"), "2", "район V не змінює поля");
+  // Місце зі збереженою точкою, яка суперечить району міста: рішення бере інженер, центр пункту точку не замінює.
+  const base = { code: "UA80000000000093317", name: "Київ", category: "місто", region: "", raion: "", hromada: "", lat: 50.45, lon: 30.52, point: { lat: 47, lon: 33 }, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] };
+  await page.goto(PAGE + "#project=" + id); await ready(page);
+  await store(page, `async (s, [id, site]) => { const { project } = await s.getProject(id); await s.setSite(id, project.metaVersion, { site }); }`, [id, base]);
+  await page.reload();
+  await map();
+  await placeShown(page, "Київ");
+  const trait = page.locator('[data-trait="arch-climate"]');
+  assert.match(await trait.innerText(), /Суперечність: за координатами точки будівництва II, а для міста Київ на рисунку норми I\./);
+  assert.equal(await trait.locator("input:checked").count(), 0);
+  await trait.getByLabel("Район II", { exact: true }).check();
+  await take();
+  const { site } = await sites(page, id);
+  assert.deepEqual([site.point, site.decisions], [base.point, [{ id: "arch-climate", value: "II", text: "Район II (варіанти: II, I; за координатами точки будівництва)" }]]);
+  assert.notDeepEqual([site.lat, site.lon], [site.point.lat, site.point.lon]);
+  assert.equal(await water("Київ, район II"), "2");
+  // Прибрана точка скасовує рішення, яке стосувалося її координат.
+  await map(); await placeShown(page, "Київ");
+  await page.getByRole("button", { name: "Прибрати точку, лишити пункт" }).click();
+  await page.waitForFunction(() => document.querySelector('[data-trait="arch-climate"]').textContent.includes("прочитано з рисунка норми для міста"));
+  await take();
+  assert.deepEqual([(await sites(page, id)).site.point, (await sites(page, id)).site.decisions], [null, []]);
+  assert.equal(await water("Київ, район I"), "1");
 });
 
 test("чужа або зіпсована відповідь карти не записується", async () => {

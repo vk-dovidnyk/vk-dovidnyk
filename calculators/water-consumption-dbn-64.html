@@ -398,13 +398,16 @@ $('book').innerHTML=Calc.formulas([
   const button=(text,onclick,className='btn')=>{const b=document.createElement('button');b.type='button';b.className=className;b.textContent=text;b.onclick=onclick;return b};
   const setRow=row=>{if(field.value!==row){field.value=row;field.dispatchEvent(new Event('change'))}else showConditions()};
   const rowName=row=>field.querySelector(`option[value="${row}"]`).textContent;
-  climateOrigin=()=>site?.row?(field.value===site.row?` за місцем: ${site.place.name}, район ${site.zone}, ${site.engineer?'вибрано інженером':'за схематичною картою'} (${site.document})`:', змінено вручну'):'';
+  climateOrigin=()=>site?.row?(field.value===site.row?` за місцем: ${site.place.name}, район ${site.zone}, ${site.engineer?'вибрано інженером':'за схематичною картою'}, ${site.trait.basis} (${site.document})`:', змінено вручну'):site?`; для місця ${site.place.name} ${site.zone?`район ${site.zone}, норм для нього немає`:'район не визначено'}`:'';
   function drawSite(){
     if(!site)return;
     const {place,zone,row,trait,engineer}=site,parts=[`${VKPlaces.label(place)}.`];
-    if(zone)parts.push(`Район ${zone}${engineer?', вибрано інженером':''}.`,row?(rowName(row)===zone?'':`У таблицях ДБН В.2.5-64 це стовпець району ${rowName(row)}.`):'Для району V у таблицях А.1 і А.2 норм немає, тому поле не змінено. Виберіть район з обґрунтуванням.');
+    if(zone)parts.push(`Район ${zone}${engineer?', вибрано інженером':''}.`,row?(rowName(row)===zone?'':`У таблицях ДБН В.2.5-64 це стовпець району ${rowName(row)}.`):'Для району V у таблицях А.1 і А.2 норм немає, тому поле не змінено.');
     if(!zone||engineer)parts.push(trait.note);
-    else parts.push('Визначено за схематичною картою.');
+    else parts.push(`Визначено за схематичною картою, ${trait.basis}.`);
+    if(site.point)parts.push(`Точка будівництва: ${[site.point.lat,site.point.lon].map(v=>v.toFixed(4).replace('.',',')).join('; ')}.`);
+    // Без визначеного рядка поле лишається таким, як було: кажемо прямо, що це не район цього місця.
+    if(!row)parts.push(`У полі лишився район ${rowName(field.value)}, для цього місця його не визначено. ${zone?'Виберіть район з обґрунтуванням.':'Виберіть район.'}`);
     if(row&&field.value!==row)parts.push(`У полі стоїть район ${rowName(field.value)}: змінено вручну.`);
     say(parts.filter(Boolean).join(' '));
     const candidates=trait.found.length>1?trait.found:[];

@@ -156,15 +156,45 @@ test("біля межі район не визначається сам, дал�
   assert.deepEqual([...near.values].sort(), ["I", "II"]);
   assert.match(near.note, /похибка схематичної карти до 20 км/);
   assert.deepEqual(at(52.5, 40).values, [], "поза країною значення немає");
-  const lviv = cityCode("Львів", "UA46");
-  assert.equal((await one(lviv, "arch-climate", { point: { lat: 49.85, lon: 24.05 } })).found.length, 1, "той самий район, що й на рисунку");
-  assert.deepEqual((await one(lviv, "arch-climate", { point: { lat: 49.6, lon: 23.7 } })).found.map((f) => f.status), ["check", "check"], "точка по другий бік межі");
   // Пункт без координат: значення з'являється лише разом із точкою.
   const lost = register.find((x) => "MXC".includes(x.category) && x.lat === "" && x.name !== "Сімферополь");
   assert.deepEqual([(await one(lost.code, "arch-climate")).found.length, (await one(lost.code, "arch-climate", { point: { lat: 48, lon: 36 } })).found[0].value], [0, "II"]);
   // Частка пунктів у смузі: якщо зміниться різко, межі або правило зламано.
   const all = register.filter((x) => "KMXC".includes(x.category) && x.lat), count = all.filter((x) => api.zonesOf(layer, null, { lat: +x.lat, lon: +x.lon }).status === "check").length;
   assert.ok(count > 2900 && count < 3400, `у смузі ${count}`);
+});
+
+test("місто з рисунка норми й точка будівництва: район за координатами, суперечність і смугу вирішує інженер", async () => {
+  const lviv = cityCode("Львів", "UA46"), kyiv = cityCode("Київ", "UA80"), at = (code, lat, lon, id = "arch-climate") => one(code, id, { point: { lat, lon } }), short = (t) => [t.found.map((f) => [f.value, f.status]), t.conflict];
+  const city = await one(lviv, "arch-climate");
+  assert.deepEqual(short(city), [[["I", "confirmed"]], false]);
+  assert.equal(city.basis, "прочитано з рисунка норми для міста");
+  // Точка далеко від межі в тому самому районі: відповідь дають координати.
+  const same = await at(kyiv, 50.3, 30.7);
+  assert.deepEqual(short(same), [[["I", "confirmed"]], false]);
+  assert.equal(same.basis, "за координатами точки будівництва");
+  assert.match(same.note, /Для міста Київ на рисунку норми I\./);
+  // Точка в тому самому районі, але в смузі: район міста не переноситься на ділянку.
+  const [y, x] = [48.62, 32.26], strip = await at(cityCode("Кропивницький", "UA35"), y, x);
+  assert.deepEqual(strip.found.map((f) => f.status), ["check", "check"]);
+  assert.match(strip.note, /До межі районів приблизно .* км, а похибка/);
+  // Точка в смузі по другий бік межі: обидва райони й пояснення суперечності.
+  const across = await at(lviv, 49.6, 23.7);
+  assert.deepEqual([across.found.map((f) => f.value).sort(), across.found.every((f) => f.status === "check"), across.conflict], [["I", "IIIА"], true, true]);
+  assert.match(across.note, /Суперечність: за координатами точки будівництва IIIА, а для міста Львів на рисунку норми I\./);
+  // Точка далеко від межі, але в іншому районі, ніж місто: однаково вибирає інженер.
+  const far = await at(kyiv, 47.0, 33.0);
+  assert.deepEqual(short(far), [[["II", "check"], ["I", "check"]], true]);
+  assert.match(far.note, /До межі понад 20 км\. Суперечність: .* II, а для міста Київ на рисунку норми I\./);
+  // Для міста без запису на рисунку суперечити нічому.
+  const free = register.find((r) => r.name === "Біла Церква" && r.category === "M");
+  assert.deepEqual(short(await at(free.code, 47.0, 33.0)), [[["II", "confirmed"]], false]);
+  // Сімферополь: на рисунку два райони, точка далеко на північ лежить лише в районі II.
+  assert.deepEqual(short(await at(cityCode("Сімферополь", "UA01"), 45.6, 34.0)), [[["II", "confirmed"]], false]);
+  // C_clim за тим самим правилом, окремо від району.
+  assert.deepEqual(short(await at(kyiv, 46.6, 32.6, "c-clim")), [[["1.00", "check"], ["0.85", "check"]], true]);
+  // Для кожного міста рисунка точка в його центрі не дає іншого району, ніж рисунок.
+  for (const name of ["archClimate", "cClim"]) { const layer = await api.zoneLayer(name); for (const [code, values] of Object.entries(layer.readFromFigure)) { const p = await api.place(code); if (p.lat !== null) assert.equal(api.zonesOf(layer, p, { lat: p.lat, lon: p.lon }).conflict, false, `${p.name}: ${values}`); } }
 });
 
 test("таблиця 29: опади й сніг окремо, суми місяців, прив'язка, без автоматичного вибору станції", async () => {

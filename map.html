@@ -258,6 +258,9 @@ details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
   }
   const brief = (id, values) => (id === "precipitation" ? `${show(values[0].value)} мм за рік` : id === "rain-a9" ? `${show(values[0].value)} мм за добу` : id === "rain-a1" ? `q₂₀ = ${show(values[0].value)}, n₁–n₄ = ${values.slice(1, 5).map((v) => show(v.value)).join("; ")}` : `січень ${show(values[0].value)}, лютий ${show(values[1].value)}, березень ${show(values[2].value)} дн.`);
 
+  // Рішення інженера записуємо разом із варіантами, з яких він вибирав, і способом визначення.
+  const zoneDecision = (t, x) => `${zoneTitle(t, x.name)} (варіанти: ${t.found.map((f) => f.name).join(", ")}; ${t.basis})`;
+
   // Вибір інженера: жоден варіант не позначено наперед.
   function choice(trait, legendText, options) {
     const chosen = state.decisions.get(trait.id);
@@ -272,10 +275,11 @@ details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
     block.dataset.trait = trait.id;
     const sure = trait.found.filter((x) => x.status === "confirmed"), doubt = trait.found.filter((x) => x.status === "check");
     if (trait.kind === "zone") {
-      if (sure.length) block.append(el("p", { className: "value" }, zoneTitle(trait, sure[0].name)), el("p", { className: "source" }, `Визначено за схематичною картою. ${trait.note}`));
+      if (sure.length) block.append(el("p", { className: "value" }, zoneTitle(trait, sure[0].name)), el("p", { className: "source" }, `Визначено за схематичною картою, ${trait.basis}. ${trait.note}`));
       else {
         block.append(el("p", { className: "warn" }, trait.note));
-        if (doubt.length) block.append(choice(trait, "Який район узяти, вирішує інженер", doubt.map((x) => ({ value: x.value, title: zoneTitle(trait, x.name), text: zoneTitle(trait, x.name) }))));
+        if (doubt.length) block.append(el("p", { className: "source" }, `Як визначено: ${trait.basis}, за схематичною картою.`));
+        if (doubt.length) block.append(choice(trait, "Який район узяти, вирішує інженер", doubt.map((x) => ({ value: x.value, title: zoneTitle(trait, x.name), text: zoneDecision(trait, x) }))));
       }
     } else {
       for (const x of sure) block.append(...valuesOf(trait.id, x.values), ...[x.name !== place.name && el("p", { className: "source" }, `Запис таблиці: ${x.name}, ${x.region}.`), x.note && el("p", { className: "source" }, `${x.note}.`.replace("..", "."))].filter(Boolean));
@@ -298,7 +302,7 @@ details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
       const trait = traits.find((t) => t.id === id);
       if (trait.found.some((f) => f.status === "confirmed")) { state.decisions.delete(id); continue; }
       if (x.text) continue;
-      const zone = trait.kind === "zone" && trait.found.find((f) => f.value === x.value), option = zone ? { text: zoneTitle(trait, zone.name) } : trait.found.filter((f) => f.value === x.value).map((f) => ({ text: `${trait.title}: підтверджено запис ${f.name}, ${f.region}` }))[0] ?? (await nearOptions(trait, point ?? place)).find((o) => o.value === x.value);
+      const zone = trait.kind === "zone" && trait.found.find((f) => f.value === x.value), option = zone ? { text: zoneDecision(trait, zone) } : trait.found.filter((f) => f.value === x.value).map((f) => ({ text: `${trait.title}: підтверджено запис ${f.name}, ${f.region}` }))[0] ?? (await nearOptions(trait, point ?? place)).find((o) => o.value === x.value);
       if (option) state.decisions.set(id, { value: x.value, text: option.text }); else state.decisions.delete(id);
     }
     const blocks = await Promise.all(traits.map(traitBlock));
@@ -308,7 +312,7 @@ details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
     $("place").hidden = false;
     $("place").replaceChildren(
       el("div", {}, el("h2", {}, place.name), el("p", { className: "small" }, VKPlaces.describe(place))),
-      ...(point ? [el("p", {}, `Точка будівництва: ${coordinates(point)}`, far !== null && el("span", { className: "sub" }, `За ${VKPlaces.formatKm(far)} від точки пункту на карті. Райони визначено за точкою будівництва.`)), button("Прибрати точку, лишити пункт", () => showPlace(place, { decisions: state.decisions }), "link")] : [el("p", { className: "source" }, place.lat === null ? "Координат цього пункту в довіднику немає." : "Районам відповідає точка пункту. Щоб указати точне місце, натисніть його на карті.")]),
+      ...(point ? [el("p", {}, `Точка будівництва: ${coordinates(point)}`, far !== null && el("span", { className: "sub" }, `За ${VKPlaces.formatKm(far)} від точки пункту на карті. Райони визначено за точкою будівництва.`)), button("Прибрати точку, лишити пункт", () => showPlace(place), "link")] : [el("p", { className: "source" }, place.lat === null ? "Координат цього пункту в довіднику немає." : "Районам відповідає точка пункту. Щоб указати точне місце, натисніть його на карті.")]),
       ...(others.length ? [el("details", {}, el("summary", {}, "Будівництво в іншому пункті поруч"), el("ul", { className: "results" }, others.map((x) => el("li", {}, pick(x.place.name, `${VKPlaces.describe(x.place)}, ${VKPlaces.formatKm(x.distanceKm)}`, () => showPlace(x.place, { point, near }))))))] : []),
       ...blocks,
       el("div", { className: "actions take" }, request ? button("Вибрати це місце", takePlace, "btn primary") : water));

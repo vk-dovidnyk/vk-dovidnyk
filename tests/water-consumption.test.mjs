@@ -201,6 +201,7 @@ test("місце з адреси: пункт, точка й рішення; на
   await go(`#place=${PLACE.uzhhorod}`);
   await page.waitForFunction(() => document.getElementById("siteNow").textContent === "Ужгород, район IIIБ");
   // Точка біля лінії I–II важливіша за район, прочитаний для міста; рішення взято лише з наявних варіантів.
+  // Район IIIБ самого Ужгорода лишається серед варіантів, бо координати йому суперечать.
   await go(`#place=${PLACE.uzhhorod}&point=48.45,32.26&set=arch-climate:I`);
   await page.waitForFunction(() => document.getElementById("siteNow").textContent === "Ужгород, район I");
   assert.equal(await page.inputValue("#climate"), "1");
@@ -210,5 +211,63 @@ test("місце з адреси: пункт, точка й рішення; на
   await go("#place=<img src=x onerror=alert(1)>");
   await page.waitForFunction(() => document.getElementById("siteStatus").textContent.includes("немає в довіднику"));
   assert.ok(asked.every((x) => !/UA21|48\.45|place=/.test(x)));
+  await context.close();
+});
+
+test("місто з рисунка норми й точка в іншому районі: обидва райони, без рішення поле не змінюється", async () => {
+  const context = await browser.newContext(), page = await context.newPage(), errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const address = base + "calculators/water-consumption-dbn-64.html", now = (text) => page.waitForFunction((x) => document.getElementById("siteNow").textContent === x, text);
+  const choices = () => page.locator("#siteChoice button").allTextContents(), move = (hash) => page.evaluate((x) => { location.hash = x; }, hash);
+  // Ужгород на рисунку в IIIБ. Точка в районі II, далеко від меж.
+  await page.goto(`${address}#place=${PLACE.uzhhorod}&point=47,33`);
+  await now("Ужгород: виберіть район");
+  assert.equal(await page.inputValue("#climate"), "2");
+  assert.deepEqual(await choices(), ["Район II", "Район IIIБ"]);
+  assert.match(await page.textContent("#siteStatus"), /Суперечність: за координатами точки будівництва II, а для міста Ужгород на рисунку норми IIIБ\..*Точка будівництва: 47,0000; 33,0000\..*У полі лишився район II, для цього місця його не визначено/);
+  assert.match(await page.textContent("#conditions"), /для місця Ужгород район не визначено/);
+  await page.getByRole("button", { name: "Район IIIБ" }).click();
+  assert.equal(await page.inputValue("#climate"), "3");
+  assert.match(await page.textContent("#conditions"), /район IIIБ, вибрано інженером, за координатами точки будівництва/);
+  // Зміна координат скасовує попереднє рішення: воно стосувалося іншої точки.
+  await move(`#place=${PLACE.uzhhorod}&point=48.62,22.3`);
+  await now("Ужгород, район IIIБ");
+  assert.deepEqual(await choices(), []);
+  assert.match(await page.textContent("#siteStatus"), /Визначено за схематичною картою, за координатами точки будівництва/);
+  await move(`#place=${PLACE.uzhhorod}`);
+  await page.waitForFunction(() => document.getElementById("siteStatus").textContent.includes("прочитано з рисунка норми для міста"));
+  assert.equal(await page.inputValue("#climate"), "3");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("район V: з адреси, вручну та після зміни координат поле не змінюється", async () => {
+  const context = await browser.newContext(), page = await context.newPage(), errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const address = base + "calculators/water-consumption-dbn-64.html", crimea = "UA01160330010074014", now = (text) => page.waitForFunction((x) => document.getElementById("siteNow").textContent === x, text);
+  const move = (hash) => page.evaluate((x) => { location.hash = x; }, hash), status = () => page.textContent("#siteStatus");
+  await page.goto(`${address}#place=${crimea}&point=44.75,34.35&set=arch-climate:V`);
+  await now("Сімферополь, район V");
+  assert.equal(await page.inputValue("#climate"), "2");
+  assert.match(await status(), /Для району V у таблицях А\.1 і А\.2 норм немає, тому поле не змінено.*У полі лишився район II, для цього місця його не визначено/);
+  assert.match(await page.textContent("#conditions"), /Кліматичний район II; для місця Сімферополь район V, норм для нього немає/);
+  assert.equal(await page.getByRole("button", { name: /^Повернути/ }).count(), 0, "повертати немає до чого");
+  // Ручний вибір можливий, район V його не перезаписує.
+  await page.selectOption("#climate", "4");
+  assert.match(await status(), /У полі лишився район IV/);
+  // Інша точка, район II: звичайне визначення. Потім знову V: у полі те, що було, з поясненням.
+  await move(`#place=${crimea}&point=45.6,34.0`);
+  await now("Сімферополь, район II");
+  assert.equal(await page.inputValue("#climate"), "2");
+  await page.selectOption("#climate", "1");
+  await page.getByRole("button", { name: "Повернути район II" }).click();
+  assert.equal(await page.inputValue("#climate"), "2");
+  await move(`#place=${crimea}&point=44.75,34.35&set=arch-climate:V`);
+  await now("Сімферополь, район V");
+  assert.equal(await page.inputValue("#climate"), "2");
+  // Для тієї самої точки можна вибрати IV: поле отримує стовпець IV.
+  await page.getByRole("button", { name: "Район IV", exact: true }).click();
+  assert.equal(await page.inputValue("#climate"), "4");
+  assert.deepEqual(errors, []);
   await context.close();
 });
