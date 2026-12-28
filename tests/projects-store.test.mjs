@@ -576,7 +576,8 @@ test("мережева ізоляція: проєкти працюють без 
     await store.updateProject(project.id, 1, { client: "ТАЄМНИЙ ЗАМОВНИК" });
     await store.saveDraft(draft);
     const lock = await VKProjects.holdEditor(calculations[0].id, draft.draftId);
-    await VKProjects.requestPersistence();
+    // Без очікування: Firefox відповідає лише після рішення користувача.
+    void VKProjects.requestPersistence();
     await VKProjects.storageEstimate();
     const files = [...(await store.exportProject(project.id)).files, ...(await store.exportWorkspace()).files];
     for (const x of files) await store.importFile(x.blob);

@@ -747,6 +747,7 @@ const VKProjects = (() => {
     return { supported: true, openedElsewhere, release };
   }
   // Просить браузер не стирати дані автоматично. Відмова роботу не блокує; null — не підтримується.
+  // Firefox питає дозволу в користувача, тому відповідь може не надійти: на неї не можна чекати перед записом.
   async function requestPersistence() {
     try { return await navigator.storage.persist(); } catch { return null; }
   }
