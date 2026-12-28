@@ -29,10 +29,18 @@ jobs:
         run: node --test tests/site-safety.test.mjs
       - name: Сховище проєктів і файли
         run: node --test tests/projects-store.test.mjs
+      - name: Напірний водопровід у проєктах
+        run: node --test tests/projects-water-pressure.test.mjs
       - name: Firefox і WebKit
         run: npx playwright install --with-deps firefox webkit
       - name: Сховище проєктів у Firefox
         run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
+      - name: Напірний водопровід у проєктах у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=90000 --test-force-exit tests/projects-water-pressure.test.mjs
       - name: Сховище проєктів у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
+      - name: Напірний водопровід у проєктах у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=90000 --test-force-exit tests/projects-water-pressure.test.mjs

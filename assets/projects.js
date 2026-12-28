@@ -103,19 +103,21 @@ const VKProjects = (() => {
 
   const LEVEL = oneOf("ok", "warn", "bad", "info");
   const WATER_PRESSURE_INPUTS = record({ segment: NAME, ...same("segmentUse flow flowUnit length material steelSeries peGrade peSdr pipeSize steelWall steelWallManual idMode manualId waterTemp nu steelState conditionFactor localMode localPercent zeta initialPressure elevationDirection elevationDifference", TEXT) });
+  const WATER_PRESSURE_RESULTS = nullable(record(same("Q d A v nu Re m A0 A1 C lambda i L Hf Hl H initial dz end", nullable(NUMBER))));
+  const WATER_PRESSURE_CHECKS = list(record({ label: TEXT, cls: LEVEL, title: TEXT, detail: TEXT, source: TEXT }));
   const WATER_PRESSURE_ITEM = record({
     itemId: ID, title: NAME, calcVersion: nullable(TEXT), methodVersion: nullable(TEXT),
     complete: BOOL, missing: list(TEXT), inputs: nullable(WATER_PRESSURE_INPUTS),
     adopted: record({ ...same("pipe pipeSource standard method flowUnit use", TEXT), ...same("dnNote localMode", nullable(TEXT)), ...same("dn zeta percent", nullable(NUMBER)) }),
-    results: nullable(record(same("Q d A v nu Re m A0 A1 C lambda i L Hf Hl H initial dz end", nullable(NUMBER)))),
+    results: WATER_PRESSURE_RESULTS,
     display: record(same("Q v i Hf Hl H L OD e ID flowInput initialPressure elevationDifference endPressure", nullable(TEXT))),
     velocity: record({ bad: BOOL, note: TEXT, cls: nullable(LEVEL), ...same("title detail source", nullable(TEXT)) }),
-    checks: list(record({ label: TEXT, cls: LEVEL, title: TEXT, detail: TEXT, source: TEXT })),
+    checks: WATER_PRESSURE_CHECKS,
     status: TEXT, notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })),
     infos: list(TEXT), sources: list(TEXT), rows: list(pair)
   });
   // Схеми ділянок підключених калькуляторів.
-  const CALCULATORS = { "water-pressure": { item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS } };
+  const CALCULATORS = { "water-pressure": { item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS, results: WATER_PRESSURE_RESULTS, checks: WATER_PRESSURE_CHECKS } };
   const CALCULATOR_ID = oneOf(...Object.keys(CALCULATORS));
 
   const itemList = (calculatorId) => (value, path, replaced) => {
@@ -145,6 +147,17 @@ const VKProjects = (() => {
     calculationTitle: NAME, object: NAME, system: NAME, baseRevisionId: nullable(ID), items: itemList(id),
     editing: record({ itemId: nullable(ID), inputs: CALCULATORS[id].inputs, changed: BOOL })
   }));
+  // Повідомлення між сторінкою калькулятора та її ізольованою копією, яка перераховує збережені ділянки.
+  const COMPARE = {
+    request: ({ inputs }) => record({ type: oneOf("vk-compare"), protocol: oneOf(1), nonce: ID, items: list(record({ itemId: ID, inputs }), LIMITS.items) }),
+    result: ({ results, checks }) => record({
+      type: oneOf("vk-compare-result"), protocol: oneOf(1), nonce: ID, calcVersion: TEXT, methodVersion: TEXT,
+      items: list(record({ itemId: ID, ok: BOOL, unsupported: list(TEXT), results, checks, status: TEXT }), LIMITS.items)
+    })
+  };
+  function isCompareMessage(kind, calculatorId, message) {
+    try { COMPARE[kind](CALCULATORS[calculatorId])(message, "message", []); return true; } catch { return false; }
+  }
   const PROJECT_FIELDS = { name: REQUIRED_NAME, ...same("code client place author", NAME), note: NOTE };
   const LABEL_FIELDS = { title: REQUIRED_NAME, object: NAME, system: NAME };
   const PROJECT = record({ id: ID, ...PROJECT_FIELDS, createdAt: DATE, updatedAt: DATE, trashedAt: nullable(DATE), originWorkspaceId: nullable(ID), originProjectId: nullable(ID) });
@@ -418,6 +431,13 @@ const VKProjects = (() => {
       const project = await needProject(s, id), calculations = await ofProject(s.calculations, id);
       return { project, calculations: (await Promise.all(calculations.map((x) => describe(s, x)))).sort((a, b) => a.order - b.order) };
     });
+    // Розрахунок за самим ID: так його відкриває калькулятор.
+    const getCalculation = (id) => read(async (s) => {
+      const calculation = await needCalculation(s, id);
+      needActive(calculation, "Розрахунок у кошику. Спершу відновіть його.");
+      const project = await needActiveProject(s, calculation.projectId);
+      return { project, calculation, revision: await result(s.revisions.get(calculation.currentRevisionId)) };
+    });
     // Розрахунки, які видалено окремо, а їхній проєкт лишився.
     const listTrashedCalculations = () => read(async (s) => {
       const projects = new Map((await result(s.projects.getAll())).map((x) => [x.id, x]));
@@ -425,10 +445,12 @@ const VKProjects = (() => {
       return Promise.all(calculations.map(async (x) => ({ ...await describe(s, x), projectName: projects.get(x.projectId).name, projectTrashed: projects.get(x.projectId).trashedAt !== null })));
     });
 
+    const newProjectOf = (fields, replaced) => {
+      const at = now(), values = clean(record(PROJECT_FIELDS), { code: "", client: "", place: "", author: "", note: "", ...fields }, "project", replaced);
+      return { id: newId(), ...values, createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1, projectDataVersion: 1, lastExport: null, originWorkspaceId: null, originProjectId: null };
+    };
     async function createProject(fields) {
-      const replaced = [], at = now();
-      const values = clean(record(PROJECT_FIELDS), { code: "", client: "", place: "", author: "", note: "", ...fields }, "project", replaced);
-      const project = { id: newId(), ...values, createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1, projectDataVersion: 1, lastExport: null, originWorkspaceId: null, originProjectId: null };
+      const replaced = [], project = newProjectOf(fields, replaced);
       await write(async (s) => { s.projects.add(project); await touchWorkspace(s); });
       return { project, replaced };
     }
@@ -444,12 +466,14 @@ const VKProjects = (() => {
       return { project, replaced };
     }
     // draftId: чернетка цієї вкладки, яка стає збереженою; вона зникає в тій самій транзакції.
-    async function createCalculation({ projectId, title, object = "", system = "", comment = "", snapshot, draftId = null }) {
+    // newProject: поля нового проєкту замість projectId; проєкт і розрахунок з'являються разом або не з'являються зовсім.
+    async function createCalculation({ projectId, newProject = null, title, object = "", system = "", comment = "", snapshot, draftId = null }) {
       const replaced = [], values = clean(record({ ...LABEL_FIELDS, comment: NOTE, snapshot: SNAPSHOT }), { title, object, system, comment, snapshot }, "calculation", replaced);
+      const created = newProject && newProjectOf(newProject, replaced);
       const saved = await write(async (s) => {
-        const project = await needActiveProject(s, projectId);
+        const project = created ?? await needActiveProject(s, projectId);
         if (draftId) s.drafts.delete(draftId);
-        return addCalculation(s, project, { ...values, calculatorId: values.snapshot.calculatorId });
+        return { project, ...await addCalculation(s, project, { ...values, calculatorId: values.snapshot.calculatorId }) };
       });
       return { ...saved, replaced };
     }
@@ -724,7 +748,7 @@ const VKProjects = (() => {
     }
 
     return Object.freeze({
-      workspace, listProjects, getProject, createProject, updateProject,
+      workspace, listProjects, getProject, getCalculation, createProject, updateProject,
       createCalculation, updateCalculation, copyCalculation,
       listRevisions, getSnapshot, saveRevision, restoreRevision, setRevisionComment,
       listTrashedCalculations, setProjectTrashed, setCalculationTrashed, deleteCalculationForever, deleteProjectForever,
@@ -764,5 +788,5 @@ const VKProjects = (() => {
     try { return await navigator.storage.estimate(); } catch { return null; }
   }
 
-  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
+  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
 })();
