@@ -1,0 +1,13 @@
+kind,network,location,diameter_mm,value,unit,clause,requirement
+min_diameter,domestic,street,,200,mm,8.3.1,допускається за необхідності
+min_diameter,domestic,block,,150,mm,8.3.1,допускається за необхідності
+min_diameter,domestic,lowrise,,150,mm,8.3.1,"допускається: малоповерхова забудова, стоків до 300 м³/добу"
+min_diameter,storm,street,,250,mm,8.3.1,допускається за необхідності; також загальносплавна
+min_diameter,storm,block,,200,mm,8.3.1,допускається за необхідності; також загальносплавна
+min_slope,any,recommended,150,0.008,-,8.5.1,рекомендується
+min_slope,any,recommended,200,0.007,-,8.5.1,рекомендується
+min_slope,any,exception,150,0.007,-,8.5.1,виняток для окремих ділянок за місцевими умовами
+min_slope,any,exception,200,0.005,-,8.5.1,виняток для окремих ділянок за місцевими умовами
+min_slope,any,exception_plastic,150,0.006,-,8.5.1,виняток для пластмасових труб
+min_slope,any,exception_plastic,200,0.004,-,8.5.1,виняток для пластмасових труб
+min_slope,storm,inlet,,0.02,-,8.5.1,приєднання труб від дощоприймачів

@@ -247,3 +247,30 @@ test("водоспоживання: середньодобові витрати 
   assert.match(text, /дитина\s+2\s+1\s+1\s/); // 50 · 40 / 1000, гаряча 50 · 20 / 1000
   await context.close();
 });
+
+test("самопливна каналізація: неоднозначне лишається ручною перевіркою, розташування мережі враховується", async () => {
+  const { context, page, errors } = await open("calculators/sewer-hydraulics.html");
+  const checks = () => page.textContent("#checks");
+  await page.click("#example"); // DN/OD 315, ID 296,6
+  assert.match(await checks(), /296,6 мм не потрапляє в жоден рядок таблиці 6/);
+  assert.match(await page.textContent("#resultIntro"), /перевірити вручну/);
+  await page.selectOption("#pipeSize", { label: "DN/OD 200" });
+  await page.fill("#flow", "5");
+  assert.match(await checks(), /вкажіть розташування мережі/);
+  await page.click("#siteDetails summary");
+  await page.selectOption("#site", "block");
+  assert.match(await checks(), /найменший за п\. 8\.3\.1 150 мм/);
+  assert.match(await page.textContent("#siteNow"), /Внутрішньоквартальна/);
+  await page.selectOption("#site", "street");
+  assert.match(await checks(), /менший за 200 мм за п\. 8\.3\.1, а позначення труби \(200 мм\) ні/);
+  await page.click("#stormTab"); // «Вулична» є в обох мережах, але вимога інша
+  assert.match(await checks(), /200 мм менший за найменший 250 мм/);
+  await page.selectOption("#site", "inlet");
+  await page.click("#domesticTab"); // приєднання дощоприймача в побутовій мережі немає
+  assert.equal(await page.inputValue("#site"), "");
+  await page.click("#methodDetails summary");
+  await page.selectOption("#calcMethod", "manning");
+  assert.match(await checks(), /за Маннінгом\. Це довідковий метод, у ДБН В\.2\.5-75 його немає/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

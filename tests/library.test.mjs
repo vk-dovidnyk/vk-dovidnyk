@@ -186,6 +186,44 @@ test("швидкості самопливних труб у калькулято
     assert.equal(page.maxVelocity(material, network), max[`${network}/${key}`], `${material}, ${network}`);
 });
 
+test("найменші діаметри й ухили в калькуляторі відповідають пунктам 8.3.1 і 8.5.1", () => {
+  const { minDiameter, minSlope, inletSlope } = pick(SEWER, "const minDiameter=", "const sites=", "minDiameter,minSlope,inletSlope");
+  const rows = lib("normative/dbn-v2-5-75-min-diameter-slope.csv"), kinds = ["recommended", "exception", "exception_plastic"];
+  const diameter = {};
+  for (const x of rows.filter((x) => x.kind === "min_diameter")) (diameter[x.network] ??= {})[x.location] = num(x.value);
+  assert.deepEqual(minDiameter, diameter);
+  const slope = (d, kind) => num(rows.find((x) => x.kind === "min_slope" && x.diameter_mm === d && x.location === kind).value);
+  assert.deepEqual(minSlope, Object.fromEntries(["150", "200"].map((d) => [d, kinds.map((k) => slope(d, k))])));
+  assert.equal(inletSlope, num(rows.find((x) => x.location === "inlet").value));
+});
+
+test("перевірка діаметра й ухилу: межі, винятки та неоднозначний діаметр", () => {
+  const text = read(SEWER);
+  const page = vm.runInNewContext(`const fmt=(v,d=3)=>Number(v.toFixed(d)).toLocaleString("uk-UA",{maximumFractionDigits:d});\n${text.slice(text.indexOf("const minDiameter="), text.indexOf("const siteName="))}\n${text.slice(text.indexOf("function checkDiameter"), text.indexOf("function metric"))}\n({checkDiameter,checkSlope})`);
+  const kind = (c) => (c.warn ? "вручну" : c.ok ? "так" : "ні");
+  // [внутрішній, з позначення, мережа, розташування, очікування]
+  for (const [id, dn, net, site, want] of [
+    [200, 200, "domestic", "street", "так"], [190.2, 200, "domestic", "street", "вручну"], [152, 160, "domestic", "street", "ні"],
+    [150, 150, "domestic", "block", "так"], [147.6, 160, "domestic", "block", "вручну"], [103.2, 110, "domestic", "block", "ні"],
+    [152, 160, "domestic", "lowrise", "так"], [103.2, 110, "domestic", "industrial", "вручну"],
+    [250, 250, "storm", "street", "так"], [237.6, 250, "storm", "street", "вручну"], [190.2, 200, "storm", "street", "ні"],
+    [200, 200, "storm", "block", "так"], [300, 300, "storm", "inlet", "вручну"],
+    [190.2, 200, "domestic", "", "вручну"], [200, 200, "domestic", "", "так"], [200, 200, "storm", "", "вручну"], [190, null, "domestic", "street", "вручну"],
+  ]) assert.equal(kind(page.checkDiameter(id, dn, net, site)), want, `ID ${id}, DN ${dn}, ${net}, ${site || "не вказано"}`);
+  // [ухил, внутрішній, з позначення, матеріал, мережа, розташування, очікування]
+  for (const [i, id, dn, material, net, site, want] of [
+    [0.008, 150, 150, "ceramic", "domestic", "", "так"], [0.0079, 150, 150, "ceramic", "domestic", "", "вручну"], [0.007, 150, 150, "ceramic", "domestic", "", "вручну"], [0.0069, 150, 150, "ceramic", "domestic", "", "ні"],
+    [0.007, 200, 200, "ceramic", "domestic", "", "так"], [0.005, 200, 200, "ceramic", "domestic", "", "вручну"], [0.0049, 200, 200, "ceramic", "domestic", "", "ні"],
+    [0.0049, 190.2, 200, "pvc", "domestic", "", "вручну"], [0.004, 190.2, 200, "pvc", "domestic", "", "вручну"], [0.0039, 190.2, 200, "pvc", "domestic", "", "ні"],
+    [0.0045, 173, 200, "corrugated", "domestic", "", "вручну"],
+    [0.008, 152, 160, "pvc", "domestic", "", "так"], [0.0075, 152, 160, "pvc", "domestic", "", "вручну"], [0.0039, 152, 160, "pvc", "domestic", "", "ні"],
+    [0.02, 200, 200, "concrete", "storm", "inlet", "так"], [0.0199, 200, 200, "concrete", "storm", "inlet", "ні"],
+    [0.05, 103, 110, "pvc", "domestic", "", "вручну"], [0.005, 296.6, 315, "pvc", "domestic", "", "вручну"],
+  ]) assert.equal(kind(page.checkSlope(i, id, dn, material, net, site, null)), want, `i ${i}, DN ${dn}, ${material}, ${site || net}`);
+  assert.equal(kind(page.checkSlope(0.003, 400, 400, "concrete", "domestic", "", { v: 0.8, min: 0.8 })), "так");
+  assert.equal(kind(page.checkSlope(0.002, 400, 400, "concrete", "domestic", "", { v: 0.79, min: 0.8 })), "ні");
+});
+
 test("таблиці 1 і А.1–А.4 у калькуляторі водоспоживання збігаються з бібліотекою", () => {
   const { data } = pick(WATER, "const data=[", "const $=", "data");
   assert.deepEqual(data.map((x) => x.map((v) => v ?? "").map(String)),

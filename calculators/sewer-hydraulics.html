@@ -31,7 +31,8 @@
 <nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Самопливна каналізація</nav>
 <div class="page-head"><h1>Самопливна каналізація</h1><details class="mark-more"><summary class="mark formulas">Формули звірено з ДБН, таблиці труб ще ні</summary><div>
 <p><strong>Звірено 28.12.2026</strong> з офіційним текстом ДБН В.2.5-75:2013 зі Зміною №1: формули (10)–(15), таблицю 5 (Δ і a₂), таблицю 6 (наповнення й найменші швидкості), найбільші швидкості за п. 8.4.3.</p>
-<p><strong>Ще не звірено:</strong> розміри труб зі стандартами, довідкові n₁ і коефіцієнти Маннінга. Найменші діаметри (п. 8.3.1) й ухили (п. 8.5.1) калькулятор не перевіряє.</p>
+<p><strong>Ще не звірено:</strong> розміри труб зі стандартами, довідкові n₁ і коефіцієнти Маннінга.</p>
+<p><strong>Лишається ручною перевіркою:</strong> таблиця 6, коли внутрішній діаметр не потрапляє в жоден її рядок; діаметр (п. 8.3.1) без вказаного розташування мережі; ухили-винятки (п. 8.5.1). Де висновку немає, калькулятор пише «Перевірте».</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
 <input id="mode" type="hidden" value="solve">
 <div class="work">
@@ -53,6 +54,9 @@
 <div class="field wide" id="stormReturnField" hidden><label for="returnPeriod">Період P, роки <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо періоду P" data-tip="Період одноразового перевищення розрахункової інтенсивності дощу. Приймають за умовами об’єкта та таблицями А.2–А.3 ДБН. На введену витрату P не впливає. За приміткою до таблиці 6 при P = 0,33 року найменша швидкість 0,6 м/с.">i</span></label><input id="returnPeriod" type="number" min="0.01" step="0.01" value="1"></div>
 <div class="field full"><span class="lbl">Розміри труби</span><div class="chips" id="pipeDims">Оберіть розмір труби.</div><div class="hint" id="diameterSource"></div></div>
 </div>
+<details class="more" id="siteDetails"><summary>Розташування мережі <span class="now" id="siteNow"></span></summary><div class="fields">
+<div class="field full"><label for="site">Для перевірки діаметра за п. 8.3.1 й ухилу за п. 8.5.1 ДБН</label><select id="site"></select></div>
+</div></details>
 <details class="more" id="methodDetails"><summary>Метод, шорсткість і рідина <span class="now" id="methodNow"></span></summary><div class="fields">
 <div class="field full"><label for="calcMethod">Метод розрахунку</label><select id="calcMethod"><option value="delta">Через Δ і a₂, формули (10), (14), (15) ДБН, основний</option><option value="n1">Через n₁, формули (10)–(13) ДБН</option><option value="manning">Маннінг, довідковий, не з ДБН</option></select></div>
 <div class="field full" id="viscosityField"><label for="viscosityMode">Рідина</label><select id="viscosityMode"><option value="domestic">Побутові стоки, ν = 1,49·10⁻⁶ м²/с (ДСТУ-Н Б В.2.5-40)</option><option value="water10">Вода при 10 °C, ν = 1,308·10⁻⁶ м²/с (IEC 63461:2024)</option><option value="manual">Власне значення ν</option></select></div>
@@ -130,7 +134,8 @@
 <details><summary>Застереження щодо застосування</summary>
 <ul>
 <li>Результат є інженерним допоміжним розрахунком, а не автоматичним підтвердженням відповідності проєкту.</li>
-<li>Мінімальні швидкості й наповнення автоматизовано лише для частини діапазонів таблиці 6; мінімальні діаметри за пунктом 8.3.1 та мінімальні ухили за пунктом 8.5.1 потрібно перевіряти окремо з урахуванням категорії мережі й місцевих умов.</li>
+<li>Мінімальні швидкості й наповнення автоматизовано лише для частини діапазонів таблиці 6; мінімальний діаметр за пунктом 8.3.1 перевіряється лише після вибору розташування мережі. Виняток щодо ухилу за пунктом 8.5.1 для окремих ділянок обґрунтовує проєктувальник.</li>
+<li>ДБН не уточнює, чи діаметр у таблиці 6 і пунктах 8.3.1, 8.5.1 є внутрішнім, чи умовним. Для таблиці 6 калькулятор бере внутрішній. Для пункту 8.3.1, якщо внутрішній діаметр менший за вимогу, а умовний ні, він просить перевірити вручну. У пункті 8.5.1 рядок 150 або 200 мм вибирається за позначенням труби; якщо його немає, за внутрішнім діаметром.</li>
 <li>Для дощової каналізації при P, відмінному від 0,33 року, спеціальна примітка таблиці 6 зі значенням 0,6 м/с не застосовується; інші перевірки виконуються за відповідними положеннями ДБН.</li>
 <li>Для гофрованих труб зі стінкою, що виступає всередину, кругова модель за ID може бути непридатною. Потрібна геометрія профілю або підтверджена виробником/стандартом гідравлічна характеристика.</li>
 <li>Перелік розмірів труб довідковий і ще не звірений зі стандартами повністю: перевіряйте OD, ID і товщину стінки за документацією на трубу.</li>
@@ -188,6 +193,7 @@ function setNetwork(n){
  $("stormTab").setAttribute("aria-pressed",String(n==="storm"));
  $("stormReturnField").hidden=n!=="storm";
  if($("viscosityMode").value!=="manual")$("viscosityMode").value=n==="domestic"?"domestic":"water10";
+ renderSites();
  updateMethodControls();
 }
 function geometry(D,h){
@@ -272,6 +278,59 @@ function maxVelocity(material,network){
  if(material==="pe")return 7;
  if(["steel","castiron"].includes(material))return 8;
  return 4;
+}
+// П. 8.3.1: найменші діаметри, мм. П. 8.5.1: [рекомендований ухил, виняток, виняток для пластмасових труб].
+const minDiameter={domestic:{street:200,block:150,lowrise:150},storm:{street:250,block:200}};
+const minSlope={150:[.008,.007,.006],200:[.007,.005,.004]},inletSlope=.02;
+const sites={
+ domestic:[["","Не вказано"],["street","Вулична мережа"],["block","Внутрішньоквартальна мережа"],["lowrise","Малоповерхова забудова, стоків до 300 м³/добу"],["industrial","Виробнича каналізація, діаметр за технологічним розрахунком"]],
+ storm:[["","Не вказано"],["street","Вулична мережа"],["block","Внутрішньоквартальна мережа"],["inlet","Приєднання дощоприймача"]]
+};
+const siteName=()=>$("site").value?sites[network].find(x=>x[0]===$("site").value)[1]:"";
+function renderSites(){
+ const was=$("site").value;
+ $("site").innerHTML=sites[network].map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("");
+ $("site").value=sites[network].some(x=>x[0]===was)?was:"";
+}
+// Діаметр із позначення труби (DN або DN/OD). Для власного діаметра його немає.
+function nominalDiameter(){
+ const data=pipeData[$("material").value],idx=$("pipeSize").value;
+ if(!data||!idx||idx==="manual")return null;
+ return (data.kind==="polymer"?data.classes[$("pipeClass").value]:data.sizes)[Number(idx)][0];
+}
+function checkDiameter(ID,nominal,net,site){
+ const limits=minDiameter[net],need=limits[site],largest=Math.max(...Object.values(limits)),id=fmt(ID,1);
+ const rare=(nominal??ID)<250?" Труби менші за 250 мм ДБН допускає за необхідності, бо вони частіше засмічуються.":"";
+ if(site==="industrial")return {warn:true,text:"Діаметр виробничої каналізації підтвердьте технологічним розрахунком: п. 8.3.1 допускає тоді навіть менше 150 мм. Найменші швидкості беруть за галузевими нормами; таблиця 6 підходить лише для стоків, близьких до побутових."};
+ if(site==="inlet")return {warn:true,text:"Для приєднання дощоприймача п. 8.3.1 окремого діаметра не наводить, перевірте його вручну."};
+ if(!need){
+  if(ID>=largest)return {ok:true,text:`Внутрішній діаметр ${id} мм не менший за ${largest} мм, найбільшу з вимог п. 8.3.1 для цієї мережі.${rare}`};
+  const list=net==="domestic"?"вулична 200 мм, внутрішньоквартальна 150 мм, малоповерхова забудова зі стоками до 300 м³/добу 150 мм":"вулична 250 мм, внутрішньоквартальна 200 мм";
+  return {warn:true,text:`Найменший діаметр за п. 8.3.1 не перевірено: вкажіть розташування мережі. Вимоги: ${list}.`};
+ }
+ if(ID>=need)return {ok:true,text:`Внутрішній діаметр ${id} мм; найменший за п. 8.3.1 ${need} мм.${rare}`};
+ if(nominal!==null&&nominal<need)return {ok:false,text:`Діаметр труби ${nominal} мм менший за найменший ${need} мм за п. 8.3.1.`};
+ return {warn:true,text:`Внутрішній діаметр ${id} мм менший за ${need} мм за п. 8.3.1${nominal!==null?`, а позначення труби (${nominal} мм) ні`:", умовний діаметр не вказано"}. ДБН не уточнює, який діаметр брати, перевірте вручну.`};
+}
+// velocity: швидкість за найбільшого розрахункового наповнення та її межа, якщо вона визначена.
+function checkSlope(i,ID,nominal,material,net,site,velocity){
+ const at=(a,b)=>a>=b-1e-12,slope=fmt(i,5),inletNote=net==="storm"&&!site&&!at(i,inletSlope)?" Для приєднання дощоприймача потрібно не менше 0,02.":"";
+ if(site==="inlet")return at(i,inletSlope)?{ok:true,text:`Ухил ${slope}; найменший для приєднання дощоприймача за п. 8.5.1 0,02.`}:{ok:false,text:`Ухил ${slope} менший за найменший для приєднання дощоприймача 0,02 (п. 8.5.1).`};
+ const d=nominal??ID;
+ if(d<150)return {warn:true,text:"Для труб менших за 150 мм п. 8.5.1 ухилу не наводить, перевірте його вручну."+inletNote};
+ if(d>200){
+  if(!velocity)return {warn:true,text:"Найменший ухил залежить від найменшої швидкості за таблицею 6 (п. 8.5.1), а її для цієї труби треба визначити вручну."+inletNote};
+  const text=`Швидкість за найбільшого розрахункового наповнення з ухилом ${slope} ${fmt(velocity.v,3)} м/с; найменша ${fmt(velocity.min,2)} м/с (п. 8.5.1).`;
+  return {ok:velocity.v>=velocity.min,text:text+inletNote};
+ }
+ const rows=d===150||d===200?[d]:[150,200],plastic=["pvc","pe","pp"].includes(material),known=!["corrugated","other"].includes(material);
+ const good=Math.max(...rows.map(x=>minSlope[x][0])),low=Math.min(...rows.map(x=>minSlope[x][plastic||!known?2:1]));
+ const forPipe=rows.length===1?`для труби ${d} мм`:"для труб 150 і 200 мм (вашого діаметра в п. 8.5.1 немає)";
+ const values=(k)=>rows.map(x=>fmt(minSlope[x][k],3)).join(" і ");
+ if(at(i,good))return {ok:true,text:`Ухил ${slope}; рекомендований найменший ${forPipe} ${values(0)} (п. 8.5.1).${inletNote}`};
+ const exception=known?values(plastic?2:1):`${values(1)}, для пластмасових ${values(2)}`;
+ if(at(i,low))return {warn:true,text:`Ухил ${slope}: рекомендований найменший ${forPipe} ${values(0)}, виняток ${exception} (п. 8.5.1). Виняток допускається лише для окремих ділянок за місцевими умовами, його треба обґрунтувати.${inletNote}`};
+ return {ok:false,text:`Ухил ${slope} менший навіть за виняток ${exception} ${forPipe} (п. 8.5.1).${inletNote}`};
 }
 function metric(k,v,u,cls){return `<div class="metric${cls?" "+cls:""}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u||""}</div></div>`;}
 function status(msg,kind="warn"){return `<div class="status ${kind}">${msg}</div>`;}
@@ -413,23 +472,28 @@ function run(){
  }
  if(r.valid===false||!Number.isFinite(r.v)){showError("Не вдалося визначити швидкість за вибраними параметрами. Перевірте Δ, a₂ та ν.");return;}
  const fill=h/D,actualQ=mode==="capacity"?r.Q:q,full=calcAt(D,D,i,method,p);
- let checks=[];
+ let checks=[],slopeVelocity=null;
  if(network==="domestic"){
   const lim=allowedFill(Dmm);
   if(lim!==null)checks.push({ok:fill<=lim+1e-8,text:`Наповнення ${fmt(fill*100,1)} %; граничне за таблицею 6 — ${fmt(lim*100,0)} %.`});
-  else checks.push({warn:true,text:"Межу наповнення для цього діаметра потрібно перевірити вручну за таблицею 6."});
+  else checks.push({warn:true,text:`Внутрішній діаметр ${fmt(Dmm,1)} мм не потрапляє в жоден рядок таблиці 6, а ДБН не уточнює, чи брати умовний. Межу наповнення перевірте вручну.`});
   const vmin=minVelocity(Dmm,lim||fill,material);
   if(vmin!==null)checks.push({ok:r.v>=vmin,text:`Швидкість при робочому наповненні ${fmt(r.v,3)} м/с; мінімальна ${fmt(vmin,2)} м/с.`});
   else checks.push({warn:true,text:"Мінімальну швидкість автоматично не визначено для цієї комбінації діаметра/наповнення."});
+  if(lim!==null&&vmin!==null)slopeVelocity={v:calcAt(D,D*lim,i,method,p).v,min:vmin};
  }else{
   const P=num("returnPeriod"),vStorm=full.v;
   let vmin=Math.abs(P-.33)<.0001?.6:minVelocity(Dmm,1,material);
   if(vmin!==null)checks.push({ok:vStorm>=vmin,text:`Дощова мережа: швидкість при повному перерізі ${fmt(vStorm,3)} м/с; мінімальна для перевірки ${fmt(vmin,2)} м/с.`});
   else checks.push({warn:true,text:`Для P=${fmt(P,2)} роки критерій мінімальної швидкості потрібно звірити з таблицею 6 та примітками ДБН.`});
+  if(vmin!==null)slopeVelocity={v:vStorm,min:vmin};
   checks.push({warn:true,text:"Розрахункове наповнення дощової мережі додатково перевірити за пп. 8.4.1 та 8.4.7 ДБН."});
  }
  const vmax=maxVelocity(material,network);
  checks.push({ok:r.v<=vmax,text:`Швидкість у робочому режимі ${fmt(r.v,3)} м/с; попередня межа vmax ${fmt(vmax,1)} м/с. Перевірте класифікацію матеріалу за п. 8.4.3.`});
+ const nominal=nominalDiameter(),site=$("site").value;
+ checks.push(checkDiameter(Dmm,nominal,network,site),checkSlope(i,Dmm,nominal,material,network,site,slopeVelocity));
+ if(method==="manning")checks.push({warn:true,text:"Швидкість і наповнення пораховано за Маннінгом. Це довідковий метод, у ДБН В.2.5-75 його немає."});
  if(material==="corrugated")checks.push({warn:true,text:"Гофрована труба: кругова модель за ID є спрощенням; потрібна перевірка профілю."});
  notes.push(...checks.filter(c=>c.ok===false||c.warn).map(c=>c.text));
  const allPass=checks.every(c=>c.ok!==false&&!c.warn);
@@ -449,13 +513,14 @@ function run(){
  if(method==="n1")rows.push(["C",fmt(r.C,4)],["y",fmt(r.y,5)]);
  if(method==="manning")rows.push(["Формула", "v=(1/nₘ)·R^(2/3)·√i"],["Примітка", "Метод Маннінга не є методом формул 8.2.1 ДБН"]);
  $("intermediate").innerHTML=`<table class="data-table">${rows.map(x=>row(x[0],x[1])).join("")}${roots.length>1?row("Інші корені h/D",roots.slice(1).map(x=>fmt(x/D*100,2)+" %").join("; ")):""}</table>`;
- $("normative").innerHTML=`<p>${method==="manning"?"Метод Маннінга є довідковим альтернативним інженерним розрахунком і не замінює основний метод ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1.":"Нормативна основа: ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1, формули "+(method==="delta"?"(10), (14), (15) та таблиця 5":"(10)–(13)")+"."} Нормативні перевірки за пп. 8.3.1, 8.4.1, 8.4.3, 8.4.7, 8.5.1 та таблицями 5–6 залишаються окремими перевірками.</p><p>${methodLabel}. ${source}.</p><p>Це автоматизована частина перевірок; повний нормативний висновок здійснює проєктувальник.</p>`;
- lastResult={id:Date.now(),segment:$("segmentName").value.trim(),network:network==="domestic"?"Госп.-побутова":"Дощова",Q:fmt(actualQ*1000,3),ID:fmt(Dmm,1),OD:$("od").value||"",designation:$("designation").value,fill:fmt(fill*100,2)+" %",v:fmt(r.v,3),R:fmt(r.R,5),i:fmt(i,5),method:methodLabel,roughness:methodValue,source,Re:method==="delta"?fmt(r.Re,0):"—",lambda:method==="delta"?fmt(r.lambda,6):"—",material:md.name,notes:notes.join(" | ")||"Зауважень за перевіреними критеріями немає",checks};
+ $("normative").innerHTML=`<p>${method==="manning"?"Метод Маннінга є довідковим альтернативним інженерним розрахунком і не замінює основний метод ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1.":"Нормативна основа: ДБН В.2.5-75:2013 зі Зміною №1, п. 8.2.1, формули "+(method==="delta"?"(10), (14), (15) та таблиця 5":"(10)–(13)")+"."} Нормативні перевірки за пп. 8.3.1, 8.4.1, 8.4.3, 8.4.7, 8.5.1 та таблицями 5–6 показано біля результату. Де написано «Перевірте», автоматичного висновку немає.</p><p>${methodLabel}. ${source}.</p><p>Це автоматизована частина перевірок; повний нормативний висновок здійснює проєктувальник.</p>`;
+ lastResult={id:Date.now(),segment:$("segmentName").value.trim(),network:(network==="domestic"?"Госп.-побутова":"Дощова")+(site?`. ${siteName()}`:""),Q:fmt(actualQ*1000,3),ID:fmt(Dmm,1),OD:$("od").value||"",designation:$("designation").value,fill:fmt(fill*100,2)+" %",v:fmt(r.v,3),R:fmt(r.R,5),i:fmt(i,5),method:methodLabel,roughness:methodValue,source,Re:method==="delta"?fmt(r.Re,0):"—",lambda:method==="delta"?fmt(r.lambda,6):"—",material:md.name,notes:notes.join(" | ")||"Зауважень за перевіреними критеріями немає",checks};
  $("addSegment").disabled=false;$("addState").textContent="";updateSummary();
 }
 // Що вибрано в згорнутому блоці, видно в його заголовку. Якщо там бракує даних, блок відкривається сам.
 function updateSummary(){
  const method=$("calcMethod").value,m=materials[$("material").value],nu=selectedNu();
+ $("siteNow").textContent=siteName()||"не вказано";
  $("methodNow").textContent=method==="delta"?(m.delta!==null?`Δ і a₂ за таблицею 5 ДБН`:"Δ і a₂ вводяться вручну")+(nu>0?`, ν = ${fmt(nu*1e6,3)}·10⁻⁶ м²/с`:""):method==="n1"?`n₁ = ${$("roughness").value.replace(".",",")||"не задано"}`:`Маннінг, nₘ = ${$("manningN").value.replace(".",",")||"не задано"}`;
  const missing=method==="delta"?!((m.delta!==null||num("deltaValue")>0)&&(m.a2!==null||num("a2Value")>0)&&nu>0):method==="n1"?!(num("roughness")>0||m.n1!==null):!(num("manningN")>0);
  if(missing)$("methodDetails").open=true;
@@ -520,7 +585,7 @@ $("printHistory").addEventListener("click",()=>window.print());
 function resetFields(){
  $("flow").value=25;$("slope").value=.005;$("material").value="concrete";$("pipeClass").value="SN4";$("returnPeriod").value=1;$("fill").value=.7;
  ["deltaValue","a2Value","manningN","designation","segmentName"].forEach(id=>$(id).value="");delete $("manningN").dataset.material;
- $("nuValue").value="0.00000149";$("calcMethod").value="delta";$("viscosityMode").value="domestic";$("methodDetails").open=false;
+ $("nuValue").value="0.00000149";$("calcMethod").value="delta";$("viscosityMode").value="domestic";$("methodDetails").open=false;$("site").value="";$("siteDetails").open=false;
  $("roughness").value=materials.concrete.n1;$("roughness").dataset.material="concrete";
  renderPipeInfo();$("diameterSource").textContent="";setMode("solve");setNetwork("domestic");
 }
@@ -530,7 +595,7 @@ $("example").addEventListener("click",()=>{
  $("pipeSize").value=[...$("pipeSize").options].find(o=>o.textContent==="DN/OD 315").value;applyPipeSize();run();
 });
 $("printDate").textContent=new Date().toLocaleDateString("uk-UA");
-renderPipeInfo();$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();run();
+renderSites();renderPipeInfo();$("roughness").value=materials[$("material").value].n1??"";$("roughness").dataset.material=$("material").value;updateMethodControls();renderHistory();run();
 // Формули з номерами ДБН В.2.5-75:2013, п. 8.2.1. Калькулятор позначає витрату Q і площу A, у ДБН це q і ω.
 const lg="<mi mathvariant=\"normal\">lg</mi>",rootN=M.r(M.n("n",1)),RI=M.r(M.i("R")+M.o("·")+M.i("i"));
 $("book").innerHTML=Calc.formulas([
