@@ -25,6 +25,8 @@ jobs:
         run: node --test tests/water-pressure-page.test.mjs
       - name: Головна, самопливна каналізація і таблиці труб
         run: node --test tests/site-pages.test.mjs
+      - name: Нормативні висновки самопливної каналізації
+        run: node --test tests/sewer-checks.test.mjs
       - name: Водоспоживання в браузері
         run: node --test tests/water-consumption.test.mjs
       - name: Безпека сторінок і старі записи відомостей
