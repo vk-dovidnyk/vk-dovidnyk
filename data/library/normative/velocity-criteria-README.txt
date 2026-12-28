@@ -40,6 +40,6 @@ DN>800: категорія I — 1,5; II/III — 2,0 м/с.
 - Власні проектні межі користувача завжди позначаються як ненормативний критерій.
 
 ОФІЦІЙНІ РЕЄСТРОВІ ДЖЕРЕЛА
-- ДБН В.2.5-74:2013 зі Зміною №1: https://e-construction.gov.ua/laws_detail/3196682710340863636?doc_type=2
-- ДБН В.2.5-75:2013 зі Зміною №1: https://e-construction.gov.ua/laws_detail/3200391384846566485
-- ДБН В.2.5-64:2012 зі Зміною №1: https://e-construction.gov.ua/laws_detail/3074969964927518256?doc_type=2
+- ДБН В.2.5-74:2013 зі Зміною №1: https://e-construction.gov.ua/laws_detail/3873908776213940176
+- ДБН В.2.5-75:2013 зі Зміною №1: https://e-construction.gov.ua/laws_detail/3871703014750291581
+- ДБН В.2.5-64:2012 зі Зміною №1: https://e-construction.gov.ua/laws_detail/3874234926928758701
