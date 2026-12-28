@@ -98,6 +98,7 @@ test("погоджені приклади файлів відкриваютьс�
     assert.equal(await s.page.evaluate(async (text) => (await VKProjects.readFile(toFile(text))).formatId, data(name)), "vk-dovidnyk-projects", name);
   }
   const empty = await s.page.evaluate(() => dump());
+  assert.equal(await s.page.evaluate(() => code(store.importFile({ size: 1, arrayBuffer: () => Promise.reject(new DOMException("", "NotReadableError")) }))), "unreadable");
   const refuse = async (text, code, name) => assert.equal(await s.page.evaluate((x) => code(store.importFile(toFile(x))), text), code, name);
   await refuse(data("zipsovanyi-chyslo-zmineno.vk-recovery.json"), "checksum");
   await refuse(data("zipsovanyi-novisha-versiia.vk-recovery.json"), "newer-version");
@@ -559,7 +560,7 @@ test("аварійний файл: нова чернетка без редакц
   await finish(s);
 });
 
-test("мережева ізоляція: проєкти працюють без мережі й нічого не надсилають", async () => {
+test("мережева ізоляція: проєкти працюють без мережі й нічого не надсилають", async (t) => {
   // Код модуля не містить засобів передавання даних, виконання коду чи показу HTML.
   const code = source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
   for (const word of ["fetch", "XMLHttpRequest", "sendBeacon", "WebSocket", "WebTransport", "EventSource", "RTCPeerConnection", "importScripts", "Worker", "innerHTML", "outerHTML", "insertAdjacentHTML", "document", "eval", "location", "history", "localStorage", "sessionStorage", "postMessage", "BroadcastChannel", "cookie"]) assert.doesNotMatch(code, new RegExp("\\b" + word + "\\b"), word);
@@ -569,6 +570,11 @@ test("мережева ізоляція: проєкти працюють без 
   assert.deepEqual(s.requests.filter((x) => !x.endsWith("/favicon.ico")), [ADDRESS, ADDRESS + "assets/projects.js"]);
   s.requests.length = 0;
   await s.context.setOffline(true);
+  // Режим «без мережі» в тестовому WebKit забороняє читати навіть Blob із пам'яті. Тоді мережу вмикаємо, а відсутність запитів перевіряємо так само.
+  if (!await s.page.evaluate(() => new Blob(["x"]).arrayBuffer().then(() => true, () => false))) {
+    t.diagnostic("цей браузер у тестовому режимі без мережі не читає Blob із пам'яті");
+    await s.context.setOffline(false);
+  }
   await s.page.evaluate(() => { localStorage.setItem("vk-water-pressure-history-v1", "[1]"); window.sent = []; for (const [owner, name] of [[window, "fetch"], [navigator, "sendBeacon"], [XMLHttpRequest.prototype, "open"]]) { const real = owner[name]; owner[name] = function (...args) { sent.push(name); return real.apply(this, args); }; } });
   const ids = await seed(s.page, "ТАЄМНИЙ ПРОЄКТ " + PAYLOAD);
   const r = await s.page.evaluate(async ({ ids, second }) => {

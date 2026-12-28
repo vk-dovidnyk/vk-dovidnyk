@@ -249,8 +249,9 @@ const VKProjects = (() => {
   // Порядок перевірок із розділу 8 формату. До бази звідси нічого не записується.
   async function readFile(blob, { maxFileBytes = LIMITS.fileBytes } = {}) {
     if (blob.size > maxFileBytes) fail("file-too-large", `Файл має ${megabytes(blob.size)}, дозволено не більше ${megabytes(maxFileBytes)}.`, { bytes: blob.size, limit: maxFileBytes });
-    let file;
-    try { file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await blob.arrayBuffer())); }
+    let bytes, file;
+    try { bytes = await blob.arrayBuffer(); } catch (error) { fail("unreadable", "Браузер не зміг прочитати файл. Можливо, його переміщено або немає доступу. Виберіть файл ще раз.", { cause: error?.name }); }
+    try { file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
     catch { fail("bad-file", "Файл пошкоджено або це не файл проєктів: його не вдалося прочитати."); }
     if (file?.formatId !== FORMAT_ID) fail("bad-file", "Це не файл проєктів ВК / ЗВК Довідника.");
     checkVersions(file);
