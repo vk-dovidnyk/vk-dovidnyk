@@ -382,16 +382,19 @@ const VKProjects = (() => {
     const needActiveProject = async (s, id) => { const project = await needProject(s, id); needActive(project, "Проєкт у кошику. Спершу відновіть його."); return project; };
     const needMeta = (value, metaVersion, what) => value.metaVersion === metaVersion || fail("conflict", `${what} уже змінено в іншій вкладці. Перегляньте актуальні дані й повторіть.`, { current: value });
 
+    /* Порядок записів важливий. Firefox, якщо закрити весь браузер у мить запису, може зберегти лише початок транзакції.
+       Тому спершу зростають лічильники змін, далі записуються частини, а запис, який робить їх видимими, іде після них.
+       Під час видалення навпаки: спершу зникає видимий запис. Решту впорядковує heal() під час наступного відкриття. */
     async function touchWorkspace(s) {
       const workspace = await result(s.meta.get("workspace"));
       workspace.workspaceDataVersion++;
       s.meta.put(workspace);
     }
     async function touch(s, project, at) {
+      await touchWorkspace(s);
       project.projectDataVersion++;
       project.updatedAt = at;
       s.projects.put(project);
-      await touchWorkspace(s);
     }
     const ofCalculation = (store, id) => result(store.index("calculationId").getAll(id));
     const ofProject = (store, id) => result(store.index("projectId").getAll(id));
@@ -399,18 +402,57 @@ const VKProjects = (() => {
     function addRevision(s, { calculationId, number, previousRevisionId, restoredFromRevisionId, comment, snapshot, at }) {
       const { calcVersion, methodVersion, snapshotVersion, summary } = snapshot;
       const revision = { id: newId(), calculationId, createdAt: at, number, previousRevisionId, restoredFromRevisionId, comment, calcVersion, methodVersion, snapshotVersion, summary };
-      s.revisions.add(revision);
       s.snapshots.add({ revisionId: revision.id, snapshot });
+      s.revisions.add(revision);
       return revision;
     }
     async function addCalculation(s, project, { calculatorId, title, object, system, comment, snapshot }) {
       const at = now(), id = newId();
       const order = Math.max(0, ...(await ofProject(s.calculations, project.id)).map((x) => x.order)) + 1;
+      await touch(s, project, at);
       const revision = addRevision(s, { calculationId: id, number: 1, previousRevisionId: null, restoredFromRevisionId: null, comment, snapshot, at });
       const calculation = { id, projectId: project.id, calculatorId, title, object, system, order, currentRevisionId: revision.id, createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1 };
       s.calculations.add(calculation);
-      await touch(s, project, at);
       return { calculation, revision };
+    }
+
+    /* ----- Сліди обірваного запису -----
+       Шукає те, чого завершена транзакція лишити не може. Редакцію, записану повністю, робить чинною; недописане прибирає. */
+
+    async function survey(s) {
+      const [projects, calculations, revisions, snapshots] = await Promise.all([result(s.projects.getAllKeys()), result(s.calculations.getAll()), result(s.revisions.getAll()), result(s.snapshots.getAllKeys())]);
+      // Лише ключі: самі чернетки можуть бути великі. Чернетки без розрахунку в його індекс не потрапляють.
+      const strayDrafts = (name, known) => new Promise((resolve, reject) => {
+        const request = s.drafts.index(name).openKeyCursor(), found = [];
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => { const x = request.result; if (!x) return resolve(found); if (!known.has(x.key)) found.push(x.primaryKey); x.continue(); };
+      });
+      const hasProject = new Set(projects), hasSnapshot = new Set(snapshots), chains = new Map(calculations.map((x) => [x.id, []]));
+      for (const x of revisions) if (hasSnapshot.has(x.id)) chains.get(x.calculationId)?.push(x);
+      const found = { calculations: [], current: [], revisions: [], snapshots: [], drafts: [] }, kept = new Set(), keptCalculations = new Set();
+      for (const x of calculations) {
+        const last = chains.get(x.id).reduce((a, b) => (a && a.number > b.number ? a : b), null);
+        if (!last || !hasProject.has(x.projectId)) { found.calculations.push(x.id); continue; }
+        keptCalculations.add(x.id);
+        for (const r of chains.get(x.id)) kept.add(r.id);
+        if (last.id !== x.currentRevisionId) found.current.push({ ...x, currentRevisionId: last.id, updatedAt: last.createdAt });
+      }
+      found.revisions = revisions.filter((x) => !kept.has(x.id)).map((x) => x.id);
+      found.snapshots = snapshots.filter((x) => !kept.has(x));
+      found.drafts = [...new Set([...await strayDrafts("projectId", hasProject), ...await strayDrafts("calculationId", keptCalculations)])];
+      return found;
+    }
+    const broken = (found) => Object.values(found).some((x) => x.length);
+    async function heal() {
+      if (!broken(await read(survey))) return;
+      await write(async (s) => {
+        const found = await survey(s), at = now();
+        if (!broken(found)) return;
+        await touchWorkspace(s);
+        for (const id of new Set(found.current.map((x) => x.projectId))) await touch(s, await result(s.projects.get(id)), at);
+        for (const x of found.current) s.calculations.put(x);
+        for (const name of ["calculations", "drafts", "revisions", "snapshots"]) for (const id of found[name]) s[name].delete(id);
+      });
     }
 
     /* ----- Проєкти й розрахунки ----- */
@@ -451,7 +493,7 @@ const VKProjects = (() => {
     };
     async function createProject(fields) {
       const replaced = [], project = newProjectOf(fields, replaced);
-      await write(async (s) => { s.projects.add(project); await touchWorkspace(s); });
+      await write(async (s) => { await touchWorkspace(s); s.projects.add(project); });
       return { project, replaced };
     }
     async function updateProject(id, metaVersion, patch) {
@@ -472,8 +514,9 @@ const VKProjects = (() => {
       const created = newProject && newProjectOf(newProject, replaced);
       const saved = await write(async (s) => {
         const project = created ?? await needActiveProject(s, projectId);
+        const added = await addCalculation(s, project, { ...values, calculatorId: values.snapshot.calculatorId });
         if (draftId) s.drafts.delete(draftId);
-        return { project, ...await addCalculation(s, project, { ...values, calculatorId: values.snapshot.calculatorId }) };
+        return { project, ...added };
       });
       return { ...saved, replaced };
     }
@@ -485,8 +528,8 @@ const VKProjects = (() => {
         needActive(current, "Розрахунок у кошику. Спершу відновіть його.");
         const project = await needActiveProject(s, current.projectId);
         Object.assign(current, values, { metaVersion: metaVersion + 1, updatedAt: at });
-        s.calculations.put(current);
         await touch(s, project, at);
+        s.calculations.put(current);
         return current;
       });
       return { calculation, replaced };
@@ -523,12 +566,12 @@ const VKProjects = (() => {
         if (snapshot.calculatorId !== calculation.calculatorId) wrong("snapshot.calculatorId", "інший калькулятор");
         const current = await result(s.revisions.get(baseRevisionId)), before = (await result(s.snapshots.get(baseRevisionId))).snapshot;
         if (canonicalJson(before.items) === canonicalJson(snapshot.items)) return { saved: false, calculation, revision: current };
+        await touch(s, project, at);
         const revision = addRevision(s, { calculationId, number: current.number + 1, previousRevisionId: current.id, restoredFromRevisionId, comment, snapshot, at });
         calculation.currentRevisionId = revision.id;
         calculation.updatedAt = at;
         s.calculations.put(calculation);
         if (draftId) s.drafts.delete(draftId);
-        await touch(s, project, at);
         return { saved: true, calculation, revision };
       });
     }
@@ -550,9 +593,9 @@ const VKProjects = (() => {
       const revision = await write(async (s) => {
         const current = await need(s.revisions, revisionId, "Редакцію не знайдено.");
         current.comment = text;
-        s.revisions.put(current);
         const calculation = await needCalculation(s, current.calculationId);
         await touch(s, await needProject(s, calculation.projectId), now());
+        s.revisions.put(current);
         return current;
       });
       return { revision, replaced };
@@ -575,28 +618,28 @@ const VKProjects = (() => {
       calculation.trashedAt = trashed ? at : null;
       calculation.metaVersion++;
       calculation.updatedAt = at;
-      s.calculations.put(calculation);
       await touch(s, project, at);
+      s.calculations.put(calculation);
       return calculation;
     });
     const remove = async (s, calculationId) => {
-      for (const x of await ofCalculation(s.revisions, calculationId)) { s.revisions.delete(x.id); s.snapshots.delete(x.id); }
-      for (const x of await ofCalculation(s.drafts, calculationId)) s.drafts.delete(x.draftId);
       s.calculations.delete(calculationId);
+      for (const x of await ofCalculation(s.drafts, calculationId)) s.drafts.delete(x.draftId);
+      for (const x of await ofCalculation(s.revisions, calculationId)) { s.revisions.delete(x.id); s.snapshots.delete(x.id); }
     };
     const inTrash = (value) => value.trashedAt !== null || fail("not-in-trash", "Назавжди можна видалити лише з кошика: можливо, запис відновлено в іншій вкладці.", { id: value.id });
     const deleteCalculationForever = (id) => write(async (s) => {
       const calculation = await needCalculation(s, id);
       inTrash(calculation);
-      await remove(s, id);
       await touch(s, await needProject(s, calculation.projectId), now());
+      await remove(s, id);
     });
     const deleteProjectForever = (id) => write(async (s) => {
       inTrash(await needProject(s, id));
-      for (const x of await ofProject(s.calculations, id)) await remove(s, x.id);
-      for (const x of await ofProject(s.drafts, id)) s.drafts.delete(x.draftId);
-      s.projects.delete(id);
       await touchWorkspace(s);
+      s.projects.delete(id);
+      for (const x of await ofProject(s.drafts, id)) s.drafts.delete(x.draftId);
+      for (const x of await ofProject(s.calculations, id)) await remove(s, x.id);
     });
 
     /* ----- Чернетки й активні вкладки ----- */
@@ -614,8 +657,8 @@ const VKProjects = (() => {
         } else if (value.baseRevisionId !== null) wrong("draft.baseRevisionId", "немає розрахунку");
         const old = await result(s.drafts.get(value.draftId));
         if (old) value.createdAt = old.createdAt;
-        s.drafts.put(value);
         await touchWorkspace(s);
+        s.drafts.put(value);
       }, false);
       return { savedAt: at, replaced };
     }
@@ -626,16 +669,16 @@ const VKProjects = (() => {
     const getDraft = (draftId) => read((s) => need(s.drafts, draftId, "Чернетку не знайдено: можливо, її продовжили або відкинули в іншій вкладці."));
     const discardDraft = (draftId) => write(async (s) => {
       if (!await result(s.drafts.get(draftId))) return;
-      s.drafts.delete(draftId);
       await touchWorkspace(s);
+      s.drafts.delete(draftId);
     });
     // Залишена чернетка переходить до цієї вкладки під новим draftId. Дві вкладки не заберуть її одночасно.
     const continueDraft = (draftId) => write(async (s) => {
       const draft = await need(s.drafts, draftId, "Чернетку вже продовжили або відкинули в іншій вкладці.");
-      s.drafts.delete(draftId);
+      await touchWorkspace(s);
       draft.draftId = newId();
       s.drafts.add(draft);
-      await touchWorkspace(s);
+      s.drafts.delete(draftId);
       return draft;
     });
 
@@ -731,21 +774,24 @@ const VKProjects = (() => {
         }));
         if (kind === "recovery" && !projects.length) projects.push({ id: newId(), name: "Відновлена чернетка", code: "", client: "", place: "", author: "", note: "", createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1, projectDataVersion: 1, lastExport: null, originWorkspaceId: null, originProjectId: null });
         for (const x of [...payload.calculations, ...payload.revisions]) fresh(x.id);
-        for (const x of projects) s.projects.add(x);
-        for (const x of payload.calculations) s.calculations.add({ ...x, id: linked(x.id), projectId: linked(x.projectId), currentRevisionId: linked(x.currentRevisionId), metaVersion: 1 });
+        await touchWorkspace(s);
         for (const { snapshot, ...x } of payload.revisions) {
           const { calcVersion, methodVersion, snapshotVersion, summary } = snapshot, id = linked(x.id);
-          s.revisions.add({ ...x, id, calculationId: linked(x.calculationId), previousRevisionId: linked(x.previousRevisionId), restoredFromRevisionId: linked(x.restoredFromRevisionId), calcVersion, methodVersion, snapshotVersion, summary });
           s.snapshots.add({ revisionId: id, snapshot });
+          s.revisions.add({ ...x, id, calculationId: linked(x.calculationId), previousRevisionId: linked(x.previousRevisionId), restoredFromRevisionId: linked(x.restoredFromRevisionId), calcVersion, methodVersion, snapshotVersion, summary });
         }
+        for (const x of payload.calculations) s.calculations.add({ ...x, id: linked(x.id), projectId: linked(x.projectId), currentRevisionId: linked(x.currentRevisionId), metaVersion: 1 });
         for (const x of payload.drafts) s.drafts.add({ ...x, draftId: newId(), projectId: kind === "recovery" ? projects[0].id : linked(x.projectId), calculationId: linked(x.calculationId), baseRevisionId: linked(x.baseRevisionId) });
+        for (const x of projects) s.projects.add(x);
         const known = await result(s.imports.get(fileId));
         s.imports.put({ fileId, kind, importedAt: at, backupSetId: set?.backupSetId ?? null, partId: set?.partId ?? null, projectIds: [...(known?.projectIds ?? []), ...projects.map((x) => x.id)] });
-        await touchWorkspace(s);
         const opened = set ? new Set((await result(s.imports.getAll())).map((x) => x.partId)) : null;
         return { kind, projects, missingParts: set ? set.parts.filter((x) => !opened.has(x.partId)).map((x) => ({ partIndex: x.partIndex, partCount: set.partCount, projects: x.projects.map((p) => p.name) })) : [] };
       });
     }
+
+    // Невдале впорядкування не заважає відкрити сховище: дані лишаються такими, як були.
+    await heal().catch(() => {});
 
     return Object.freeze({
       workspace, listProjects, getProject, getCalculation, createProject, updateProject,

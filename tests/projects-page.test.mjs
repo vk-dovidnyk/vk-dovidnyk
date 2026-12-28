@@ -288,6 +288,7 @@ test("файл проєкту: попередження, назва, стан п
   const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця"), calc("Двір")] }]);
   assert.match(await text(page, "#project"), /Файл цього проєкту ще не формували/);
   await byKey(page, `trash:${ids["Двір"]}`).click();
+  await said(page, "перенесено в кошик");
   await byKey(page, "export").click();
   assert.match(await text(page, "#dialog"), /не зашифровано[\s\S]*Розрахунки в кошику не ввійдуть до файла проєкту: 1/);
   const file = await save(page, () => page.click("#dialog [type=submit]"));
@@ -530,8 +531,10 @@ test("дві вкладки: чужа зміна поля не затираєт�
   const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]);
   const second = await open(`${PAGE}#project=${ids["Селище"]}`);
   await second.fill("#project-code", "Друга вкладка");
+  // Після запису сторінка перемальовується. Чекаємо на це, щоб далі друга вкладка справді показувала старий стан.
+  await second.evaluate(() => { document.getElementById("fieldState").dataset.old = "1"; });
   await second.keyboard.press("Tab");
-  await second.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");
+  await second.waitForFunction(() => { const x = document.getElementById("fieldState"); return !x.dataset.old && x.textContent === "Зміни збережено."; });
   await page.evaluate(() => { const x = document.getElementById("project-code"); x.value = "Перша вкладка"; x.dispatchEvent(new Event("change")); });
   await page.waitForSelector("#project-code[aria-invalid]");
   assert.match(await text(page, "#project-code-error"), /змінено в іншій вкладці.*«Друга вкладка»/);

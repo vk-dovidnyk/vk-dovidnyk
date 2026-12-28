@@ -396,12 +396,109 @@ test("після раптового закриття браузера немає
       return { count: list.length, numbers: list.every((x, i) => x.number === i + 1), current: all.calculations[0].currentRevisionId === list.at(-1).id, snapshots: all.snapshots.length, version: all.projects[0].projectDataVersion, first: await store.getSnapshot(ids.r1) };
     }, ids);
     assert.ok(r.count >= seen, "усе підтверджене збережено");
-    assert.deepEqual([r.numbers, r.current, r.snapshots, r.version], [true, true, r.count, r.count + 1]);
+    assert.deepEqual([r.numbers, r.current, r.snapshots], [true, true, r.count]);
+    // Обірваний запис може збільшити лічильник без нової редакції, але відстати лічильник не має.
+    assert.ok([1, 2].includes(r.version - r.count), `редакцій ${r.count}, лічильник ${r.version}`);
     assert.deepEqual(r.first, first);
   } finally {
     await context?.close();
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+// Firefox, якщо закрити весь браузер у мить запису, інколи зберігає лише початок транзакції.
+// Тут кожну дію обривають після кожного її запису, а потім сховище відкривають знову.
+test("обірваний на будь-якому місці запис не псує проєкти й не губить роботи", async () => {
+  const s = await start({ connect: false });
+  const files = { project: data("zrazok-v1.vk-project.json"), workspace: data("zrazok-v1.vk-workspace-part.json"), recovery: data("zrazok-v1.vk-recovery.json") };
+  const done = await s.page.evaluate(async ({ first, second, files }) => {
+    let left = Infinity, cuts = 0;
+    for (const name of ["add", "put", "delete"]) {
+      const real = IDBObjectStore.prototype[name];
+      IDBObjectStore.prototype[name] = function (...args) { if (left > 0) { left--; return real.apply(this, args); } cuts++; return this.count(); };
+    }
+    const same = (a, b) => VKProjects.canonicalJson(a) === VKProjects.canonicalJson(b), check = (ok, text) => { if (!ok) throw new Error(text); };
+    const draft = async (s, project, calculation, base) => { const x = { ...draftOf(project, calculation, second), baseRevisionId: base }; await s.saveDraft(x); return x.draftId; };
+    const actions = {
+      createProject: (s) => s.createProject({ name: "Новий" }),
+      updateProject: (s, x) => s.updateProject(x.project.id, 1, { name: "Інша назва" }),
+      updateCalculation: (s, x) => s.updateCalculation(x.a.id, 1, { title: "Інша назва" }),
+      "новий розрахунок із чернетки": (s, x) => s.createCalculation({ projectId: x.project.id, title: "Із чернетки", snapshot: second, draftId: x.free }),
+      "новий розрахунок у новому проєкті": (s, x) => s.createCalculation({ newProject: { name: "Новий" }, title: "Із чернетки", snapshot: second, draftId: x.free }),
+      "нова редакція з чернетки": (s, x) => s.saveRevision({ calculationId: x.a.id, baseRevisionId: x.a2, snapshot: first, comment: "нова", draftId: x.own }),
+      restoreRevision: (s, x) => s.restoreRevision({ calculationId: x.a.id, baseRevisionId: x.a2, revisionId: x.a1 }),
+      setRevisionComment: (s, x) => s.setRevisionComment(x.a1, "інший"),
+      copyCalculation: (s, x) => s.copyCalculation(x.a.id),
+      setCalculationTrashed: (s, x) => s.setCalculationTrashed(x.a.id, 1, true),
+      setProjectTrashed: (s, x) => s.setProjectTrashed(x.project.id, 1, true),
+      deleteCalculationForever: (s, x) => s.deleteCalculationForever(x.gone.id),
+      deleteProjectForever: (s, x) => s.deleteProjectForever(x.old.id),
+      saveDraft: (s, x) => draft(s, x.project, null, null),
+      continueDraft: (s, x) => s.continueDraft(x.free),
+      discardDraft: (s, x) => s.discardDraft(x.free),
+      ...Object.fromEntries(Object.entries(files).map(([name, text]) => ["import " + name, (s) => s.importFile(toFile(text))]))
+    };
+    const done = {};
+    for (const [name, act] of Object.entries(actions)) for (let k = 0; ; k++) {
+      const place = `${name}, після запису ${k}: `;
+      left = Infinity;
+      await new Promise((ok, no) => { const q = indexedDB.deleteDatabase("vk-projects"); q.onsuccess = ok; q.onerror = q.onblocked = no; });
+      let s = await VKProjects.open();
+      const x = { project: (await s.createProject({ name: "Селище" })).project, old: (await s.createProject({ name: "Старий" })).project };
+      const add = (project, title) => s.createCalculation({ projectId: project.id, title, snapshot: first });
+      const { calculation: a, revision } = await add(x.project, "А");
+      Object.assign(x, { a, a1: revision.id, a2: (await s.saveRevision({ calculationId: a.id, baseRevisionId: revision.id, snapshot: second })).revision.id, gone: (await add(x.project, "Зайвий")).calculation });
+      x.free = await draft(s, x.project, null, null);
+      x.own = await draft(s, x.project, a, x.a2);
+      await draft(s, x.project, x.gone, x.gone.currentRevisionId);
+      await s.setCalculationTrashed(x.gone.id, 1, true);
+      await draft(s, x.old, (await add(x.old, "Б")).calculation, null).catch(() => {});
+      await s.setProjectTrashed(x.old.id, 1, true);
+      const before = await dump();
+      left = k; cuts = 0;
+      await act(s, x);
+      left = Infinity;
+      const cut = cuts > 0;
+      s.close();
+      s = await VKProjects.open();
+      const after = await dump(), by = (list, key = "id") => new Map(list.map((v) => [v[key], v])), projects = by(after.projects), calculations = by(after.calculations), snapshots = by(after.snapshots, "revisionId");
+      // Усі зв'язки цілі, зайвих записів немає.
+      check(after.revisions.length === after.snapshots.length && after.revisions.every((v) => snapshots.has(v.id) && calculations.has(v.calculationId)), place + "редакції та знімки");
+      for (const c of after.calculations) {
+        const chain = after.revisions.filter((v) => v.calculationId === c.id).sort((p, q) => p.number - q.number);
+        check(projects.has(c.projectId) && chain.length && chain.every((v, i) => v.number === i + 1) && chain.at(-1).id === c.currentRevisionId, place + "ланцюжок редакцій");
+      }
+      check(after.drafts.every((d) => projects.has(d.projectId) && (d.calculationId === null || calculations.has(d.calculationId))), place + "чернетки");
+      // Попередні дані на місці, крім тих, які саме видаляли назавжди.
+      const lost = (now, old, key) => old.filter((v) => !now.has(v[key]));
+      if (!/Forever/.test(name)) check(!lost(projects, before.projects, "id").length && !lost(calculations, before.calculations, "id").length && !lost(snapshots, before.snapshots, "revisionId").length, place + "зникли давні записи");
+      else check(calculations.has(x.a.id) && snapshots.has(x.a1) && snapshots.has(x.a2), place + "зникли сторонні записи");
+      // Чернетка зникає лише тоді, коли її вміст уже збережено.
+      const drafts = by(after.drafts, "draftId");
+      if (/чернетки/.test(name)) check(drafts.has(x.free) && drafts.has(x.own) || after.revisions.length === before.revisions.length + 1, place + "роботу втрачено");
+      if (name === "continueDraft") check(after.drafts.length >= before.drafts.length, place + "чернетку втрачено");
+      // Лічильник не відстає: інакше сторінка сказала б, що після резервного файла змін не було.
+      const content = ({ meta, imports, projects, ...rest }) => ({ ...rest, projects: projects.map(({ projectDataVersion, updatedAt, ...v }) => v) });
+      const of = (all, id) => { const { projects, calculations, revisions } = content(all), mine = calculations.filter((v) => v.projectId === id); return { projects: projects.filter((v) => v.id === id), mine, revisions: revisions.filter((v) => mine.some((c) => c.id === v.calculationId)) }; };
+      const version = (all) => all.meta[0].workspaceDataVersion;
+      check(same(content(before), content(after)) || version(after) > version(before), place + "лічильник кабінету");
+      for (const old of before.projects) if (projects.has(old.id)) check(same(of(before, old.id), of(after, old.id)) || projects.get(old.id).projectDataVersion > old.projectDataVersion, place + "лічильник проєкту");
+      // Далі все працює: списки, збереження й файл, який сайт сам приймає.
+      await Promise.all([s.listProjects(), s.listProjects({ trashed: true }), s.listTrashedCalculations(), ...after.projects.map((v) => s.getProject(v.id))]);
+      for (const c of after.calculations) if (c.trashedAt === null && projects.get(c.projectId).trashedAt === null) {
+        const { items } = snapshots.get(c.currentRevisionId).snapshot, next = same(items, first.items) ? second : first;
+        check((await s.saveRevision({ calculationId: c.id, baseRevisionId: c.currentRevisionId, snapshot: next })).saved, place + "наступна редакція");
+      }
+      await VKProjects.readFile((await s.exportWorkspace()).files[0].blob);
+      s.close();
+      if (!cut) { done[name] = k; break; }
+    }
+    return done;
+  }, { first, second, files });
+  assert.equal(Object.keys(done).length, 19);
+  // Кожну дію справді обривали хоча б раз, а складні кілька разів.
+  assert.ok(Object.values(done).every((k) => k >= 1) && done["нова редакція з чернетки"] >= 6, JSON.stringify(done));
+  await finish(s);
 });
 
 test("оновлення бази: послідовно, а помилка не чіпає старих даних", async () => {
