@@ -308,14 +308,14 @@ details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
     const blocks = await Promise.all(traits.map(traitBlock));
     if (own !== turn) return;
     const far = point && place.lat !== null ? VKPlaces.distanceKm(point.lat, point.lon, place.lat, place.lon) : null, others = near.filter((x) => x.place.code !== place.code);
-    const water = el("a", { className: "btn", href: `calculators/water-consumption-dbn-64.html${hash()}` }, "Водоспоживання для цього місця");
+    const water = el("a", { className: "btn", href: `calculators/water-consumption-dbn-64.html${hash()}` }, "Водоспоживання для цього місця"), roof = el("a", { className: "btn", href: `calculators/roof-runoff.html${hash()}` }, "Дощовий стік з покрівлі для цього місця");
     $("place").hidden = false;
     $("place").replaceChildren(
       el("div", {}, el("h2", {}, place.name), el("p", { className: "small" }, VKPlaces.describe(place))),
       ...(point ? [el("p", {}, `Точка будівництва: ${coordinates(point)}`, far !== null && el("span", { className: "sub" }, `За ${VKPlaces.formatKm(far)} від точки пункту на карті. Райони визначено за точкою будівництва.`)), button("Прибрати точку, лишити пункт", () => showPlace(place), "link")] : [el("p", { className: "source" }, place.lat === null ? "Координат цього пункту в довіднику немає." : "Районам відповідає точка пункту. Щоб указати точне місце, натисніть його на карті.")]),
       ...(others.length ? [el("details", {}, el("summary", {}, "Будівництво в іншому пункті поруч"), el("ul", { className: "results" }, others.map((x) => el("li", {}, pick(x.place.name, `${VKPlaces.describe(x.place)}, ${VKPlaces.formatKm(x.distanceKm)}`, () => showPlace(x.place, { point, near }))))))] : []),
       ...blocks,
-      el("div", { className: "actions take" }, request ? button("Вибрати це місце", takePlace, "btn primary") : water));
+      el("div", { className: "actions take" }, request ? button("Вибрати це місце", takePlace, "btn primary") : [water, roof]));
     if (focusTrait) $("place").querySelector(`[data-trait="${focusTrait}"] input:checked, [data-trait="${focusTrait}"] input`)?.focus({ preventScroll: true });
     if (!request) history.replaceState(null, "", hash());
   }

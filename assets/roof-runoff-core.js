@@ -136,22 +136,22 @@ const RoofRunoff = (() => {
     return (i < 0 ? VERTICALS.slice(-1) : VERTICALS.slice(i - 1, i + 1)).map((v) => v.k);
   }
 
-  // Застереження зони: ті самі тексти на екрані й у PDF. state: ok, warn, bad або info.
+  // Застереження зони: ті самі тексти на екрані й у PDF. id сталий, state: ok, warn, bad або info.
   function notesOf({ input, result, risk, inlets, manual }) {
-    const list = [], add = (state, text) => list.push({ state, text });
-    if (result.k.value === null) add("bad", `Поза межами графіка: K не визначено, тому витрату не пораховано. ${whyNoK(result.k.reason, result.B, input.n)}`);
-    if (result.k.mode === "vertical") add("info", `B = ${sig(result.B, 3)} потрапляє в нижню частину графіка, де ізолінії вертикальні. Поки B не більше за ${sig(result.k.limit, 3)}, довжина стоку й ухил на витрату не впливають.`);
-    if (risk?.id === "flat" && input.slope > 10) add("warn", `Вибрано плоску покрівлю, а ухил ${sig(input.slope, 4)} %. Таблиця 18 називає плоскою покрівлю з нахилом до 10 %.`);
-    if (input.slope < 0.5) add("warn", `Ухил ${sig(input.slope, 3)} % дуже малий. Перевірте, чи введено його саме у відсотках: 2 % записують як 2, а не 0,02.`);
-    if (manual) add("warn", "Параметри дощу введено вручну, це не дані таблиці А.1. Підтвердьте їх джерелом.");
+    const list = [], add = (id, state, text) => list.push({ id, state, text });
+    if (result.k.value === null) add("k-undefined", "bad", `Поза межами графіка: K не визначено, тому витрату не пораховано. ${whyNoK(result.k.reason, result.B, input.n)}`);
+    if (result.k.mode === "vertical") add("k-vertical", "info", `B = ${sig(result.B, 3)} потрапляє в нижню частину графіка, де ізолінії вертикальні. Поки B не більше за ${sig(result.k.limit, 3)}, довжина стоку й ухил на витрату не впливають.`);
+    if (risk?.id === "flat" && input.slope > 10) add("flat-slope", "warn", `Вибрано плоску покрівлю, а ухил ${sig(input.slope, 4)} %. Таблиця 18 називає плоскою покрівлю з нахилом до 10 %.`);
+    if (input.slope < 0.5) add("slope-small", "warn", `Ухил ${sig(input.slope, 3)} % дуже малий. Перевірте, чи введено його саме у відсотках: 2 % записують як 2, а не 0,02.`);
+    if (manual) add("rain-manual", "warn", "Параметри дощу введено вручну, це не дані таблиці А.1. Підтвердьте їх джерелом.");
     const { count, capacity } = input, check = result.inlets;
-    if (count === 1) add("warn", "Одна воронка. За п. 22.1.5 в одному розжолобку плоскої покрівлі треба не менше двох. Виняток: одна воронка на секцію житлового або громадського будинку, якщо вона пропускає всю розрахункову витрату.");
-    if (check.state === "ok") add("ok", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, за паспортом до ${fmt(capacity)} л/с. Рівномірність є припущенням, фактичного розподілу не перевірено.`);
-    if (check.state === "bad") add("bad", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, а за паспортом до ${fmt(capacity)} л/с. Потрібно щонайменше ${check.needed}.`);
-    if (check.state === "no-count") add("warn", `Кількість воронок не введено. За паспортною продуктивністю ${fmt(capacity)} л/с потрібно щонайменше ${check.needed}, якщо витрата розподілиться рівномірно.`);
-    if (check.state === "no-passport") add("warn", `Воронки не перевірено: потрібні паспортні дані. На одну припадає ${fmt(check.load)} л/с, якщо витрата розподілиться рівномірно.`);
-    if (check.state === "no-flow" ) add("warn", "Воронки не перевірено: витрату зони не визначено.");
-    if ((check.state === "ok" || check.state === "bad") && !inlets) add("warn", "Не вказано тип воронки або документ, з якого взято продуктивність.");
+    if (count === 1) add("inlet-single", "warn", "Одна воронка. За п. 22.1.5 в одному розжолобку плоскої покрівлі треба не менше двох. Виняток: одна воронка на секцію житлового або громадського будинку, якщо вона пропускає всю розрахункову витрату.");
+    if (check.state === "ok") add("inlets", "ok", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, за паспортом до ${fmt(capacity)} л/с. Рівномірність є припущенням, фактичного розподілу не перевірено.`);
+    if (check.state === "bad") add("inlets", "bad", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, а за паспортом до ${fmt(capacity)} л/с. Потрібно щонайменше ${check.needed}.`);
+    if (check.state === "no-count") add("inlets", "warn", `Кількість воронок не введено. За паспортною продуктивністю ${fmt(capacity)} л/с потрібно щонайменше ${check.needed}, якщо витрата розподілиться рівномірно.`);
+    if (check.state === "no-passport") add("inlets", "warn", `Воронки не перевірено: потрібні паспортні дані. На одну припадає ${fmt(check.load)} л/с, якщо витрата розподілиться рівномірно.`);
+    if (check.state === "no-flow" ) add("inlets", "warn", "Воронки не перевірено: витрату зони не визначено.");
+    if ((check.state === "ok" || check.state === "bad") && !inlets) add("inlet-document", "warn", "Не вказано тип воронки або документ, з якого взято продуктивність.");
     return list;
   }
 

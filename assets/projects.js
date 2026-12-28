@@ -145,10 +145,8 @@ const VKProjects = (() => {
     })),
     references: list(record({ ...same("id title edition clause url", TEXT), kind: oneOf("norm", "standard", "handbook", "user") }))
   };
-  // Лічильники мають збігатися зі станами ділянок, а кожне посилання — вести на записане джерело чи паспорт.
-  function checkSewerSnapshot({ items, summary, methods, references }, path) {
-    const count = (state) => items.filter((x) => x.state === state).length;
-    if (summary.warningCount !== items.length - count("passed") || summary.failedCount !== count("failed") || summary.manualCheckCount !== count("manual")) wrong(path + ".summary", "лічильники не відповідають станам ділянок");
+  // Кожне посилання веде на записане джерело, а крок розрахунку — на формулу з паспорта методики.
+  function checkPassport({ items, methods, references }, path) {
     unique(references.map((x) => x.id), path + ".references");
     unique(methods.map((x) => x.version), path + ".methods");
     const known = new Set(references.map((x) => x.id)), byVersion = new Map(methods.map((x) => [x.version, new Set(x.formulas.map((y) => y.id))]));
@@ -156,15 +154,56 @@ const VKProjects = (() => {
     methods.forEach((x, i) => linked(x.formulas.map((y) => y.reference), `${path}.methods[${i}].formulas`));
     items.forEach((x, i) => {
       const where = `${path}.items[${i}]`, formulas = byVersion.get(x.methodVersion);
-      if (x.complete && !(formulas && x.results && x.solution && x.calculatedAt)) wrong(where, "запис неповний");
+      if (x.complete && !(formulas && x.results)) wrong(where, "запис неповний");
       linked([...x.checks.flatMap((y) => y.references), ...x.parameters.map((y) => y.reference)], where + ".references");
       if (x.steps.some((y) => !formulas?.has(y.formula))) wrong(where + ".steps", "немає такої формули");
     });
+  }
+  // Лічильники мають збігатися зі станами ділянок.
+  function checkSewerSnapshot(snapshot, path) {
+    const { items, summary } = snapshot, count = (state) => items.filter((x) => x.state === state).length;
+    if (summary.warningCount !== items.length - count("passed") || summary.failedCount !== count("failed") || summary.manualCheckCount !== count("manual")) wrong(path + ".summary", "лічильники не відповідають станам ділянок");
+    checkPassport(snapshot, path);
+    items.forEach((x, i) => { if (x.complete && !(x.solution && x.calculatedAt)) wrong(`${path}.items[${i}]`, "запис неповний"); });
+  }
+
+  // Дощовий стік з покрівлі: ділянка тут — водозбірна зона. Опис: docs/roof-runoff/PROJECTS_SPEC.md.
+  // Дощ лежить у кожній зоні, тому заміна міста створює нову редакцію, а порівняння рахує кожну зону окремо.
+  const ROOF_RAIN = record({ mode: oneOf("table", "manual"), ...same("name currentName region note source dataset verified q20Text nText", TEXT), ...same("gamma q20 mr n1 n2 n3 n4", nullable(NUMBER)) });
+  const ROOF_INPUTS = record({ name: NAME, ...same("roofArea walls wallArea length slope risk inletCount inletCapacity inletNote", TEXT), rain: ROOF_RAIN });
+  const ROOF_RESULTS = nullable(record(same("F B kr Kexact K r Q load needed", nullable(NUMBER))));
+  const ROOF_CHECKS = list(record({ ...same("id label title detail source", TEXT), cls: LEVEL, references: list(TEXT) }));
+  const ROOF_ITEM = record({
+    itemId: ID, title: NAME, ...same("calcVersion methodVersion normsCheckedAt", TEXT), complete: BOOL, missing: list(TEXT), inputs: ROOF_INPUTS,
+    adopted: record(same("place conditions category", TEXT)), results: ROOF_RESULTS,
+    // unfilled буває лише в чернетці; undefined — графік не дає K, тому витрати немає.
+    state: oneOf("passed", "failed", "manual", "caution", "undefined", "unfilled"), status: TEXT, checks: ROOF_CHECKS,
+    reading: record({ mode: nullable(TEXT), reason: nullable(TEXT), text: TEXT }), inlets: oneOf("none", "no-flow", "no-passport", "no-count", "ok", "bad"),
+    parameters: list(record({ ...same("id symbol name text unit note", TEXT), value: NUMBER, origin: oneOf("input", "table"), ...same("reference dataset", nullable(TEXT)) })),
+    steps: list(record(same("id title formula substitution result", TEXT))),
+    display: record(same("roofArea wallArea F length slope kr B K r Q", nullable(TEXT))),
+    rows: list(pair), notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })), infos: list(TEXT), sources: list(TEXT)
+  });
+  // Незаповнена зона, різний дощ у зонах або витрата без K не потрапляють у редакцію.
+  function checkRoofSnapshot(snapshot, path) {
+    const { items, summary } = snapshot, count = (state) => items.filter((x) => x.state === state).length, undefinedCount = count("undefined");
+    checkPassport(snapshot, path);
+    items.forEach(({ results: r, state, inputs }, i) => {
+      const where = `${path}.items[${i}]`;
+      if (!r || state === "unfilled" || !(inputs.rain.q20 > 0 && inputs.rain.n3 > 0)) wrong(where, "запис неповний");
+      if ((r.K === null) !== (r.Q === null) || (r.Q === null) !== (state === "undefined")) wrong(where + ".results", "витрата не відповідає коефіцієнту K");
+      if (canonicalJson(inputs.rain) !== canonicalJson(items[0].inputs.rain)) wrong(where + ".inputs.rain", "дощ має бути однаковий для всіх зон");
+    });
+    if (summary.warningCount !== items.length - count("passed") || summary.failedCount !== count("failed") || summary.undefinedCount !== undefinedCount || summary.manualCheckCount !== count("manual") + undefinedCount) wrong(path + ".summary", "лічильники не відповідають станам зон");
   }
 
   // Схеми ділянок підключених калькуляторів. dataVersion — найновіша відома версія структури даних калькулятора.
   // versioned — версія записується в кожен знімок і чернетку. У водопроводу її немає: старіші вкладки відхилили б зайве поле.
   const CALCULATORS = {
+    "roof-runoff": {
+      dataVersion: 1, versioned: true, item: ROOF_ITEM, inputs: ROOF_INPUTS, results: ROOF_RESULTS, checks: ROOF_CHECKS,
+      snapshot: { ...SEWER_SNAPSHOT, notices: list(TEXT) }, summary: { failedCount: COUNT, manualCheckCount: COUNT, undefinedCount: COUNT }, checkSnapshot: checkRoofSnapshot
+    },
     "sewer-hydraulics": {
       dataVersion: 1, versioned: true, item: SEWER_ITEM, inputs: SEWER_INPUTS, results: SEWER_RESULTS, checks: SEWER_CHECKS,
       snapshot: SEWER_SNAPSHOT, summary: { failedCount: COUNT, manualCheckCount: COUNT }, checkSnapshot: checkSewerSnapshot

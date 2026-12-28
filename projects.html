@@ -126,14 +126,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
-<script src="assets/projects.js?v=616dc3ca"></script>
-<script src="assets/projects-report.js?v=c95e2efd"></script>
+<script src="assets/projects.js?v=5b122d61"></script>
+<script src="assets/projects-report.js?v=ff3319b3"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
 (() => {
   "use strict";
-  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" }, "sewer-hydraulics": { name: "Самопливна каналізація", page: "calculators/sewer-hydraulics.html" } };
+  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" }, "sewer-hydraulics": { name: "Самопливна каналізація", page: "calculators/sewer-hydraulics.html" }, "roof-runoff": { name: "Дощовий стік з покрівлі", page: "calculators/roof-runoff.html", items: ["зона", "зони", "зон"] } };
   const FIELDS = [["name", "Назва проєкту"], ["code", "Шифр"], ["client", "Замовник"], ["place", "Адреса чи ділянка"], ["author", "Виконавець"], ["note", "Примітка"]];
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => x !== null && x !== "" && x !== false)); return node; };
@@ -144,7 +144,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const day = (date) => new Date(date).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" });
   const when = (date) => new Date(date).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
-  const segments = (n) => plural(n, "ділянка", "ділянки", "ділянок"), revisions = (n) => plural(n, "редакція", "редакції", "редакцій");
+  // Одиниця розрахунку: у більшості калькуляторів це ділянка, у покрівлі зона.
+  const SEGMENT = ["ділянка", "ділянки", "ділянок"], wordsOf = (id) => (Object.hasOwn(CALCULATORS, id) && CALCULATORS[id].items) || SEGMENT;
+  const segments = (n, id) => plural(n, ...wordsOf(id)), revisions = (n) => plural(n, "редакція", "редакції", "редакцій");
   const calculations = (n) => plural(n, "розрахунок", "розрахунки", "розрахунків"), projectsOf = (n) => plural(n, "проєкт", "проєкти", "проєктів");
   const quoted = (text) => `«${text}»`;
   const explain = (error) => error instanceof VKProjects.ProjectsError ? error.message : `Несподівана помилка: ${error?.message ?? error}`;
@@ -258,19 +260,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     })));
   }
 
-  function resultOf(summary) {
+  function resultOf(summary, calculatorId) {
     if (!summary) return ["—"];
-    const { itemCount, warningCount, failedCount, manualCheckCount, values } = summary;
+    const { itemCount, warningCount, failedCount, manualCheckCount, undefinedCount = 0, values } = summary;
     // Одиниця не відривається від числа й не ділиться на два рядки.
-    const unit = (x) => "\u00a0" + x.unit.replace("/", "/\u2060"), out = [], text = (x) => `${x.label} = ${x.text}${unit(x)}`, [a, b] = values;
+    const unit = (x) => x.unit && "\u00a0" + x.unit.replace("/", "/\u2060"), out = [], text = (x) => `${x.label} = ${x.text}${unit(x)}`, [a, b] = values;
     if (itemCount === 1) out.push(...values.flatMap((x, i) => [...(i ? [el("br")] : []), el("span", {}, text(x))]));
     else {
-      out.push(el("span", {}, segments(itemCount)));
+      out.push(el("span", {}, segments(itemCount, calculatorId)));
       out.push(...(a?.key === "vMin" && b?.key === "vMax" ? [a.text === b.text ? `v = ${a.text}${unit(a)}` : `v від ${a.text} до ${b.text}${unit(a)}`] : values.map(text)).map((x) => el("span", { className: "sub" }, x)));
     }
     // Де калькулятор розрізняє причини, кожна має свій рядок; нульових не показуємо.
     if (failedCount !== undefined && manualCheckCount !== undefined) {
-      const rows = [["Не виконано вимоги", failedCount], ["Перевірити вручну", manualCheckCount], ["Є застереження", warningCount - failedCount - manualCheckCount]];
+      const rows = [["Не виконано вимоги", failedCount], ["Витрату не визначено", undefinedCount], ["Перевірити вручну", manualCheckCount - undefinedCount], ["Є застереження", warningCount - failedCount - manualCheckCount]];
       out.push(...rows.filter(([, n]) => n > 0).map(([label, n]) => el("span", { className: "sub warn" }, `${label}: ${n}`)));
     } else if (warningCount) out.push(el("span", { className: "sub warn" }, itemCount === 1 ? "Є застереження" : `Із застереженнями: ${warningCount}`));
     return out;
@@ -307,12 +309,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const siteOf = (project, object) => (object === null ? project.site : project.objectSites?.find((x) => x.object === object)?.site) ?? null;
   // Адреса сторінки з готовим місцем: код пункту, точка й рішення інженера стоять після # і на сервер не надсилаються.
   const siteHash = (x) => "#" + new URLSearchParams({ place: x.code, ...(x.point && { point: `${x.point.lat},${x.point.lon}` }), ...(x.decisions.length && { set: x.decisions.map((d) => `${d.id}:${d.value}`).join(";") }) });
+  // Калькулятор покрівлі вміє зберігати в проєкт, тому разом із місцем знає, який проєкт і об'єкт запропонувати.
+  const roofUrl = (x, project, object = null) => `calculators/roof-runoff.html${siteHash(x)}&${new URLSearchParams({ project: project.id, ...(object && { object }) })}`;
   function siteBlock(project) {
     const { site } = project, choose = button(site ? "Змінити місце" : "Вибрати місце на карті", () => chooseSite(null), { key: "site" });
     const link = (text, href, key) => keyed(el("a", { className: "btn", href }, text), key);
     return el("div", { className: "site" },
       el("div", {}, el("h3", {}, "Місце будівництва"), ...(site ? siteLines(site) : [line("small", "Не вибрано. За місцем визначаються параметри дощу, кліматичний район та інші дані з норм.")])),
-      el("div", { className: "actions" }, site && link("Характеристики місця", "map.html" + siteHash(site), "site-map"), site && link("Водоспоживання", "calculators/water-consumption-dbn-64.html" + siteHash(site), "site-water"), choose,
+      el("div", { className: "actions" }, site && link("Характеристики місця", "map.html" + siteHash(site), "site-map"), site && link("Водоспоживання", "calculators/water-consumption-dbn-64.html" + siteHash(site), "site-water"), site && link("Дощовий стік з покрівлі", roofUrl(site, project), "site-roof"), choose,
         site && button("Прибрати", () => storeSite(null, null), { key: "site-remove", label: "Прибрати місце будівництва" })));
   }
   const siteLines = (x) => [line("", VKProjects.siteText(x)), x.point && line("small", `Точка будівництва: ${VKProjects.coordinates(x.point)}`), ...x.decisions.map((d) => line("small", `Вибрано інженером: ${d.text}`))].filter(Boolean);
@@ -321,6 +325,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     return el("span", { className: "object-site" }, own ? `Місце: ${VKProjects.siteText(own)}` : "Місце: як у проєкті", " ",
       button(own ? "Змінити" : "Інше місце", () => chooseSite(object), { className: "link", key: `site:${object}`, label: `Вибрати місце об’єкта ${quoted(object)}` }),
       own && keyed(el("a", { className: "link", href: "map.html" + siteHash(own), ariaLabel: `Характеристики місця об’єкта ${quoted(object)}` }, "Характеристики"), `site-map:${object}`),
+      own && keyed(el("a", { className: "link", href: roofUrl(own, state.project, object), ariaLabel: `Дощовий стік з покрівлі для об’єкта ${quoted(object)}` }, "Дощовий стік"), `site-roof:${object}`),
       own && button("Як у проєкті", () => storeSite(object, null), { className: "link", key: `site-remove:${object}`, label: `Для об’єкта ${quoted(object)} взяти місце проєкту` }));
   }
   const chooseSite = (object) => run(() => {
@@ -346,7 +351,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
 
   function renderCalculations() {
-    if (!state.calculations.length) return line("", "У проєкті ще немає розрахунків. Відкрийте калькулятор ", ...calculatorLinks(), ", додайте ділянки до відомості й натисніть «Зберегти в проєкт».");
+    if (!state.calculations.length) return line("", "У проєкті ще немає розрахунків. Відкрийте калькулятор ", ...calculatorLinks(), ", виконайте розрахунок і натисніть «Зберегти в проєкт».");
     // Спершу розрахунки без об'єкта звичайним списком, далі смуги за об'єктами в порядку їх появи.
     const groups = new Map([["", []]]);
     for (const x of state.calculations) groups.set(x.object, [...groups.get(x.object) ?? [], x]);
@@ -368,7 +373,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       el("td", { className: "no" }, String(number)),
       el("td", {}, calculatorName(x), x.system && el("span", { className: "sub" }, `Система ${x.system}`)),
       el("td", { className: "name" }, el("strong", {}, x.title), el("span", { className: "sub warn" }, VKProjects.NEWER_CALCULATION), keyed(el("a", { href: location.href, onclick(event) { event.preventDefault(); location.reload(); } }, "Оновити сторінку"), `reload:${x.id}`)),
-      el("td", { className: "main-result" }, resultOf(VKProjects.viewSummary(x.summary))),
+      el("td", { className: "main-result" }, resultOf(VKProjects.viewSummary(x.summary), x.calculatorId)),
       el("td", {}, day(x.savedAt), el("br"), history),
       el("td", { className: "do" }, remove)), ...noted()];
     const title = keyed(el("input", { id, value: x.title, autocomplete: "off" }), id), error = el("p", { className: "field-error", id: id + "-error", hidden: true });
@@ -384,13 +389,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       el("td", {}, calculatorName(x), x.system && el("span", { className: "sub" }, `Система ${x.system}`),
         button("Об’єкт і система", () => editLabels(x), { className: "link", key: `labels:${x.id}`, label: `Об’єкт і система для ${quoted(x.title)}` })),
       el("td", { className: "name" }, title, error),
-      el("td", { className: "main-result" }, resultOf(x.summary)),
+      el("td", { className: "main-result" }, resultOf(x.summary, x.calculatorId)),
       el("td", {}, day(x.savedAt), el("br"), history),
       el("td", { className: "do" }, open, button("Копія", () => copy(x), { key: `copy:${x.id}`, label: `Копія ${quoted(x.title)}` }), remove));
     return [row, ...noted()];
   }
   function draftNote(x) {
-    const about = `${x.calculationId ? "Незбережена чернетка" : `Незбережена чернетка ${quoted(x.calculationTitle || "без назви")}`} від ${when(x.savedAt)}: ${segments(x.itemCount)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.`;
+    const about = `${x.calculationId ? "Незбережена чернетка" : `Незбережена чернетка ${quoted(x.calculationTitle || "без назви")}`} від ${when(x.savedAt)}: ${segments(x.itemCount, x.calculatorId)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.`;
     const note = el("div", { className: "project-note draft" }, line("", about + (x.active ? " Її зараз відкрито в іншій вкладці." : x.active === null ? ` ${DRAFT_UNCHECKED} Спершу закрийте інші вкладки цього проєкту.` : "")));
     if (!x.supported) note.append(line("", "Її створено новішою версією сайту. Оновіть сторінку."));
     else if (!x.active) note.append(el("div", { className: "actions" }, keyed(el("a", { className: "btn", href: calculatorUrl(x.calculatorId, "draft", x.draftId) }, "Продовжити"), `continue:${x.draftId}`),
@@ -639,14 +644,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   /* ---------- Звіт PDF ---------- */
 
   // Звіт складає assets/projects-report.js зі збережених знімків: калькулятор не запускається, числа не перераховуються.
-  const REPORT_MODES = [["full", "Повний звіт", "Таблиці всіх ділянок і пояснювальна записка."], ["note", "Пояснювальна записка", "Дані, методика, хід розрахунку, перевірки й джерела кожної ділянки."], ["table", "Тільки таблиці результатів", "Зведена відомість кожного розрахунку."]];
+  const REPORT_MODES = [["full", "Повний звіт", "Таблиці результатів і пояснювальна записка."], ["note", "Пояснювальна записка", "Дані, методика, хід розрахунку, перевірки й джерела кожної ділянки чи зони."], ["table", "Тільки таблиці результатів", "Зведена відомість кожного розрахунку."]];
   const LONG_REPORT = 200;
   // chosen — розрахунок і редакція з історії; без нього до звіту входять чинні редакції вибраних розрахунків.
   function askReport(chosen = null) {
     const project = state.project, known = state.calculations.filter((x) => x.supported), skipped = state.calculations.filter((x) => !x.supported);
     const option = (type, name, value, checked, ...text) => { const input = el("input", { type, name, value, checked }); return el("label", { className: "agree" }, input, el("span", {}, text)); };
     const modes = el("fieldset", { className: "choice" }, el("legend", {}, "Вид звіту"), REPORT_MODES.map(([value, title, about], i) => option("radio", "report-mode", value, !i, title, el("span", { className: "sub" }, about))));
-    const list = !chosen && known.length > 1 && el("fieldset", { className: "choice" }, el("legend", {}, "Розрахунки"), known.map((x) => option("checkbox", "report-calculation", x.id, true, x.title, el("span", { className: "sub" }, [calculatorName(x), x.object, x.system && `система ${x.system}`, segments(x.summary.itemCount)].filter(Boolean).join(" · ")))));
+    const list = !chosen && known.length > 1 && el("fieldset", { className: "choice" }, el("legend", {}, "Розрахунки"), known.map((x) => option("checkbox", "report-calculation", x.id, true, x.title, el("span", { className: "sub" }, [calculatorName(x), x.object, x.system && `система ${x.system}`, segments(x.summary.itemCount, x.calculatorId)].filter(Boolean).join(" · ")))));
     const text = [chosen ? `${quoted(chosen.calculation.title)}, редакція ${chosen.revision.number}.` : `Проєкт ${quoted(project.name)}. До звіту ввійдуть чинні редакції.`, "Відкриється вікно друку браузера: виберіть принтер або «Зберегти як PDF». Найкраще друкувати в Chrome: в інших браузерах номери сторінок і альбомні аркуші можуть виглядати інакше."];
     if (!chosen && state.drafts.length) text.push("Незбережені чернетки до звіту не входять.");
     if (!chosen && skipped.length) text.push(`Не ввійдуть, бо створені новішою версією сайту: ${skipped.map((x) => quoted(x.title)).join(", ")}. Оновіть сторінку.`);
@@ -663,7 +668,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       // Про неповні старі записи й дуже довгий звіт попереджаємо до друку, один раз для того самого вибору.
       const notes = mode === "table" ? [] : VKProjectReport.incomplete(entries).map((x) => `Записка буде неповною. ${quoted(x.title)}, ділянки ${x.items.join(", ")}: збережено старішою версією без частини даних. Щоб мати повну записку, порахуйте ці ділянки заново.`);
       const total = entries.reduce((sum, x) => sum + x.snapshot.items.length, 0), key = JSON.stringify([mode, ids]);
-      if (mode !== "table" && total > LONG_REPORT) notes.push(`У звіті ${segments(total)}, це сотні сторінок. Браузер може готувати його кілька хвилин.`);
+      if (mode !== "table" && total > LONG_REPORT) notes.push(`У звіті ${entries.every((x) => wordsOf(x.snapshot.calculatorId) !== SEGMENT) ? segments(total, entries[0].snapshot.calculatorId) : segments(total)}, це сотні сторінок. Браузер може готувати його кілька хвилин.`);
       if (notes.length && agreed !== key) { agreed = key; warning.replaceChildren(...notes.map((x) => line("", x)), line("", "Щоб усе одно продовжити, натисніть «Сформувати звіт» ще раз.")); warning.hidden = false; return "stay"; }
       const { project: fresh } = await state.store.getProject(project.id), report = VKProjectReport.create({ project: fresh, entries, mode });
       setTimeout(() => VKProjectReport.print(report, `${fresh.name}. ${VKProjectReport.MODES[mode]}`));
@@ -699,7 +704,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
         };
         comment.addEventListener("change", save);
         return el("li", {},
-          el("div", {}, el("strong", {}, `Редакція ${r.number}${current ? ", чинна" : ""}`), line("small", `${when(r.createdAt)} · калькулятор ${r.calcVersion}${r.restoredFromRevisionId ? ` · створено з редакції ${number.get(r.restoredFromRevisionId)}` : ""}`), el("div", { className: "main-result" }, resultOf(summary))),
+          el("div", {}, el("strong", {}, `Редакція ${r.number}${current ? ", чинна" : ""}`), line("small", `${when(r.createdAt)} · калькулятор ${r.calcVersion}${r.restoredFromRevisionId ? ` · створено з редакції ${number.get(r.restoredFromRevisionId)}` : ""}`), el("div", { className: "main-result" }, resultOf(summary, x.calculatorId))),
           el("div", { className: "actions" }, button("Переглянути", () => showRevision(x, r, say)), known && !current && button("Створити нову редакцію з цієї", () => restoreRevision(x, calculation, r, say))),
           x.supported ? el("div", { className: "field" }, el("label", { htmlFor: id }, "Коментар"), comment, state_) : r.comment && line("", `Коментар: ${r.comment}`));
       })),
@@ -734,9 +739,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       el("h2", { id: "dialogTitle" }, `Редакція ${r.number}: ${x.title}`),
       line("small", `${when(r.createdAt)} · калькулятор ${snapshot.calcVersion}, методика ${snapshot.methodVersion}. Збережені числа, без перерахунку.`),
       r.comment && line("", r.comment),
-      el("div", { className: "main-result" }, resultOf(snapshot.summary)),
+      el("div", { className: "main-result" }, resultOf(snapshot.summary, x.calculatorId)),
+      ...(snapshot.notices ?? []).map((text) => line("warn", text)),
       el("div", { className: "scroll" }, el("table", { className: "data sheet" }, el("thead", {}, cells("th", table.columns.map((c) => c.unit ? `${c.title}, ${c.unit}` : c.title))), el("tbody", {}, table.rows.map((c) => cells("td", c))))),
-      el("div", {}, items.map((item, i) => el("details", { open: items.length === 1 }, el("summary", {}, `Ділянка ${i + 1}${item.title ? `: ${item.title}` : ""}`), itemView(item)))),
+      el("div", {}, items.map((item, i) => el("details", { open: items.length === 1 }, el("summary", {}, `${wordsOf(x.calculatorId)[0].replace(/^./, (c) => c.toUpperCase())} ${i + 1}${item.title ? `: ${item.title}` : ""}`), itemView(item)))),
       el("details", {}, el("summary", {}, "Набори даних"), el("div", { className: "item" }, el("ul", {}, datasets.map((d) => el("li", {}, `${d.id}: ${d.sourceVersion ?? "версія джерела невідома"}${d.embedded ? ", вбудовано в калькулятор" : ""}`))))))
     ], { wide: true });
   }

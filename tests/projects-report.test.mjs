@@ -17,7 +17,7 @@ const ORIGIN = "https://projects.test", PAGE = ORIGIN + "/projects.html";
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
 const LONG = "Щ".repeat(120);
 const snapshots = (name) => JSON.parse(read(`tests/data/projects/${name}.vk-project.json`)).payload.revisions.map((x) => x.snapshot);
-const [one, two] = snapshots("zrazok-v1"), [sewer] = snapshots("zrazok-kanalizatsiia-v1");
+const [one, two] = snapshots("zrazok-v1"), [sewer] = snapshots("zrazok-kanalizatsiia-v1"), [roof] = snapshots("zrazok-pokrivlia-v1");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 let browser, context, requests, errors;
 
@@ -179,7 +179,7 @@ test("самопливна каналізація: параметри з пох�
 });
 
 test("підстановки: якщо порахувати записаний вираз, виходить записаний результат", async () => {
-  const page = await project([calc("Вода", two), calc("Стоки", sewer)]);
+  const page = await project([calc("Вода", two), calc("Стоки", sewer), calc("Дощ", roof)]);
   await report(page, "note");
   // Незалежний обчислювач записаного тексту: степені, корені, логарифм і десяткові коми.
   const digits = "⁰¹²³⁴⁵⁶⁷⁸⁹", value = (text) => {
@@ -196,13 +196,49 @@ test("підстановки: якщо порахувати записаний �
   let checked = 0;
   for (const [name, substitution, result] of rows) {
     // Без обчислення: перша витрата лише переводиться в м³/с, а нижче — «не визначено» й «не враховано».
-    if (/ л\/с$|^не /.test(substitution)) continue;
+    if (/ л\/с$|^не |ізолініями/.test(substitution)) continue;
     const parts = substitution.split(" = "), written = value(parts.at(-1)), expected = value(result.match(/^[−\d][\d ]*(?:,\d+)?(?:·10⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/)[0]);
     const inverse = parts[0].startsWith("1/√"), actual = inverse ? 1 / written ** 2 : written;
-    assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 2e-3 + 1.1e-3 * (/ м( вод\. ст\.)?$/.test(result) && !/діаметр|радіус/.test(name)), `${name}: ${substitution} → ${actual}, записано ${result}`);
+    assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 2e-3 + 1.1e-3 * (/ м( вод\. ст\.)?$/.test(result) && !/діаметр|радіус/.test(name)) + 5.1e-3 * /^Витрата Q, формула \(21\)/.test(name), `${name}: ${substitution} → ${actual}, записано ${result}`);
     checked++;
   }
   assert.ok(checked > 35, `перевірено підстановок: ${checked}`);
+});
+
+test("дощовий стік з покрівлі: зони, дощ, хід розрахунку й застереження зі знімка, без загального висновку про водостік", async () => {
+  const page = await project([calc("Дах", roof, { object: "Будинок 1" }), calc("Вода", one), calc("Стоки", sewer)]);
+  await report(page);
+  const pages = page.locator("#projectReport .vkr-page"), note = plain(await pages.nth(2).textContent()), sheet = plain(await pages.nth(1).textContent()), cover = plain(await pages.nth(0).textContent());
+  assert.deepEqual((await kinds(page)).map(([x]) => x), ["книжкова", "альбомна", "книжкова", "альбомна", "книжкова", "альбомна", "книжкова"]);
+  has(cover, "5 зон"); has(cover, "Q лише 4 з 5 зон = 91 л/с"); has(cover, "витрату не визначено: 1; не виконано вимоги: 1; перевірити вручну: 1; є застереження: 1");
+  has(sheet, "Параметри дощу: Київ, Північні області, таблиця А.1 ДБН В.2.5-75:2013; q₂₀ = 104 л/(с·га), n₃ = 0,69, P = 1 рік."); has(sheet, "Це не повна витрата з покрівлі."); has(sheet, "У відомості наведено всі зони редакції: 5.");
+  assert.doesNotMatch(note + sheet, /ділян/i);
+  roof.items.forEach((item, i) => {
+    has(note, `Зона ${i + 1} «${item.title}»`);
+    for (const x of item.parameters) { has(note, x.text, x.name); if (x.note) has(note, x.note); }
+    for (const x of item.steps) { has(note, x.title.replace(/[_^]\{(.*?)\}/g, "$1")); has(note, x.substitution.replace(/[_^]\{(.*?)\}/g, "$1")); has(note, x.result); }
+    for (const x of item.checks) for (const part of [x.label, x.title, x.detail, x.source]) has(note, part);
+    has(note, item.status);
+  });
+  has(note, roof.items[4].reading.text);
+  has(note, "Для 3 з 5 зон пропускну здатність воронок не перевірено"); has(note, "Це розрахункова витрата, а не перевірка всього внутрішнього водостоку."); has(note, "DBN64-FIG1");
+  has(note, "Потребують зміни рішення або обґрунтування: Навіс, Довгий скат."); has(note, "Частину вимог треба перевірити вручну: Прибудова.");
+  assert.doesNotMatch(note, /вимоги ДБН виконано|відповідає (нормам|ДБН)|\bnull\b|undefined|NaN/);
+  await done(page);
+
+  // 24 зони, ручний дощ, однакові зони: дивимося, що нічого не губиться й не виходить за край аркуша.
+  const rain = { ...roof.items[0].inputs.rain, mode: "manual", name: "Селище", currentName: "", region: "", dataset: "", verified: "", source: "Лист гідрометеоцентру", q20Text: "104", nText: "0,69", gamma: null, mr: null, n1: null, n2: null, n4: null };
+  const items = Array.from({ length: 24 }, (_, i) => ({ ...roof.items[0], itemId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `Зона ${i} ${LONG}`, inputs: { ...roof.items[0].inputs, rain }, adopted: { ...roof.items[0].adopted, place: "Селище" } }));
+  const many = { ...roof, items, notices: ["Зони мають однакові дані."], summary: { ...roof.summary, itemCount: 24, warningCount: 0, failedCount: 0, manualCheckCount: 0, undefinedCount: 0 }, table: { ...roof.table, rows: items.map((x) => [x.title, ...roof.table.rows[0].slice(1)]) } };
+  const big = await project([calc("Великий дах", many)], { name: "Великий" });
+  await report(big);
+  const text = await textOf(big);
+  for (const x of items) has(text, x.title);
+  has(text, "Селище, введено вручну"); has(text, "Лист гідрометеоцентру"); has(text, "Зони мають однакові дані.");
+  assert.doesNotMatch(text, /таблиця А\.1 ДБН В\.2\.5-75:2013; q₂₀/);
+  await big.emulateMedia({ media: "print" });
+  const outside = await big.locator("#projectReport .vkr-page").evaluateAll((all) => all.flatMap((x) => { const edge = x.getBoundingClientRect().right + 1; return [...x.querySelectorAll("*")].filter((y) => y.getBoundingClientRect().right > edge).map((y) => y.textContent.slice(0, 60)); }));
+  assert.deepEqual(outside, []);
 });
 
 test("три види звіту й вибір розрахунків у змішаному проєкті", async () => {

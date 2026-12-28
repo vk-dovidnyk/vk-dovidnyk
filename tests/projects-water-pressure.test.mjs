@@ -644,7 +644,7 @@ test("невідомий розрахунок і розрахунок у кош�
   const trashed = await open(`${PAGE}#calculation=${id}`);
   await shown(trashed, "Розрахунок у кошику");
   await barButton(trashed, "Повернутися до звичайної відомості").click();
-  await trashed.waitForFunction(() => document.getElementById("projectBar").hidden);
+  await trashed.waitForFunction(() => document.getElementById("projectBar")?.hidden);
 });
 
 test("оновлення бази в іншій вкладці: чернетку записано, сторінка просить оновити", async () => {
