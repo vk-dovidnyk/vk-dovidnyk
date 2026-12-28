@@ -158,7 +158,9 @@ test("розрахунки поділено смугами за об'єктам�
   // Втрати різних ділянок не додаються: показано кількість, межі швидкості й застереження.
   assert.match(await plain(1), /2 ділянки\s+v від 1,189 до 1,463 м\/с\s+Із застереженнями: 1/);
   assert.match(await plain(3), /HΣ = 2,538 м/);
-  assert.doesNotMatch(await text(page, "main"), /PDF|теку/);
+  // PDF згадано рівно раз: це справжня кнопка звіту (перевіряє projects-report.test.mjs), обіцянок і тек немає.
+  assert.deepEqual((await text(page, "main")).match(/[^\n]*PDF[^\n]*/g), ["Звіт PDF"]);
+  assert.doesNotMatch(await text(page, "main"), /теку/);
 });
 
 test("об'єкт, система й назва змінюються без нової редакції", async () => {
