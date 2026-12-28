@@ -59,11 +59,10 @@ test("самопливна каналізація: код у відомості 
   await page.selectOption("#material", "pvc");
   await page.selectOption("#pipeSize", { index: 5 });
   await page.fill("#segmentName", PAYLOAD);
+  await page.click("#methodDetails summary");
   await page.fill("#designation", PAYLOAD);
-  await page.click("#calculate");
   await page.click("#addSegment");
   assert.equal((await page.locator("#historyBody tr td").nth(1).textContent()), PAYLOAD);
-  assert.ok((await page.textContent("#sideHistory")).includes(PAYLOAD));
   // Те саме, коли код є в кожному полі збереженого запису.
   await page.evaluate((payload) => {
     for (const key of Object.keys(localStorage)) {
@@ -75,7 +74,7 @@ test("самопливна каналізація: код у відомості 
   await page.reload();
   assert.ok((await page.textContent("#historyBody")).includes(PAYLOAD));
   await page.waitForTimeout(100);
-  assert.equal(await page.locator("#historyBody :is(img,script,svg), #sideHistory :is(img,script,svg)").count(), 0);
+  assert.equal(await page.locator("#historyBody :is(img,script,svg)").count(), 0);
   assert.equal(await page.evaluate(() => window.hacked), undefined);
   await page.click("#historyBody [data-del]");
   assert.equal(await page.locator("#historyBody [data-del]").count(), 0, "запис можна видалити");

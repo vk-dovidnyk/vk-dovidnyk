@@ -1,156 +1,83 @@
 <!doctype html>
-<html lang="uk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12334b"><link rel="icon" type="image/svg+xml" href="../assets/brand-mark.svg">
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <title>Гідравлічні таблиці труб і каналів — ВК / ЗВК Довідник</title>
-<meta name="description" content="Таблиці каналізаційних труб ПВХ, ПП і ПЕ класів SN4 та SN8 і залізобетонних труб: внутрішній діаметр, площа, пропускна здатність і швидкість. Розрахунок для будь-якого ухилу та наповнення.">
-<link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/reference/pipe-tables.html">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/calc.css">
 <style>
-:root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--ok:#18794e;--warn:#946200;--bad:#b42318}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}
-a{color:var(--blue)}.wrap{max-width:1120px;margin:auto;padding:0 22px}
-.top{background:var(--navy);color:#fff}.nav{height:70px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{font-weight:800;font-size:19px;letter-spacing:.2px;color:#fff;text-decoration:none}.back{font-size:13px;color:#d6e4ec}
-.hero{background:linear-gradient(115deg,#12334b 0%,#175d82 65%,#1b8587 100%);color:#fff;padding:34px 0 38px}
-.eyebrow{text-transform:uppercase;letter-spacing:1.5px;font-size:10px;font-weight:750;color:#b8dce5}
-h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:10px 0 8px}.hero p{margin:0;color:#e0edf2;max-width:70ch}
-main{padding:28px 0 56px;display:grid;gap:18px}
-.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 4px 14px #16364b08}
-h2{font-size:19px;margin:0 0 8px}h3{font-size:15px;margin:14px 0 8px}
-.small{font-size:12px;color:var(--muted);margin:0 0 6px}
-.notice{border-left:3px solid var(--teal);padding:9px 12px;background:#f0f7f7;font-size:13px;margin:12px 0}
-button{border:0;border-radius:8px;padding:10px 15px;font-weight:750;font-size:13px;cursor:pointer;font-family:inherit}
-.tabs{display:flex;gap:7px;flex-wrap:wrap}.tab{background:#edf3f5;color:#345366}.tab[aria-pressed=true]{background:var(--navy);color:#fff}
-.secondary{background:#eaf2f6;color:#174b68}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #5fb3c0;outline-offset:2px}
-.bar{display:flex;gap:14px 22px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-.bar .lbl{font-size:12px;font-weight:700;color:#405767;margin-right:8px}
-.calc{display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,1.1fr);gap:18px;align-items:start}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}.field[hidden]{display:none}
-label{font-size:12px;font-weight:700;color:#405767}
-input,select{width:100%;padding:10px 11px;border:1px solid #cbd7de;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
-.hint{font-size:11px;color:var(--muted)}
-.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.metric{background:#f4f8fa;border:1px solid #e3edf1;border-radius:10px;padding:12px}.metric.main{background:#eaf4f7;border-color:#cfe4ea}
-.metric .k{font-size:11px;color:var(--muted)}.metric .v{font-size:24px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums;color:var(--navy)}.metric .u{font-size:11px;color:var(--muted)}
-.status{padding:10px 12px;border-radius:9px;margin-top:12px;font-size:12px;background:#edf5f8;color:#24536b}.status.warn{background:#fff6df;color:var(--warn)}.status.bad{background:#fff0ef;color:var(--bad)}
-.tbl[hidden],.mat[hidden]{display:none}
-.table-wrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
-caption{text-align:left;padding:8px 10px;font-size:12px;color:var(--muted);caption-side:top}
-th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-thead th{background:#f3f7f9;color:#3b5263;font-size:12px;position:sticky;top:0;z-index:2}
-thead tr:nth-child(2) th{top:31px}
-th.grp{text-align:center}
-tbody th{text-align:left;position:sticky;left:0;background:#fff;z-index:1}
-tbody tr:nth-child(even) td,tbody tr:nth-child(even) th{background:#f9fbfc}
-tbody tr.sel td,tbody tr.sel th{background:#e1f1f4!important}
-td.qv b{color:var(--navy)}
-.pick{background:none;padding:2px 6px;color:var(--blue);text-decoration:underline;text-decoration-style:dotted;font-weight:800;font-size:13px}
-.custom{display:none;background:#f0f7f7}.js .custom{display:table-cell}thead th.custom{background:#e3f1f1;color:#17665f}
-tbody td.custom{background:#f0f7f7!important}
+.lead{margin:-8px 0 0;max-width:76ch;color:var(--muted)}
+.ref-tabbar{display:flex;flex-wrap:wrap;gap:6px 26px;border-bottom:1px solid var(--line)}
+.ref-tab{min-height:44px;padding:0 0 2px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:600 16px var(--sans);cursor:pointer}
+.ref-tab:hover{color:var(--ink)}.ref-tab.active{border-color:var(--accent);color:var(--ink)}
+.source-tab-panel{display:flex;flex-direction:column;gap:18px;min-width:0}.source-tab-panel>*{min-width:0}
+.panel h2{font-size:20px}.panel h3{margin:16px 0 8px;font-size:16px;font-weight:600}.panel>.small{margin:6px 0 0}.small{font-size:14px}.kind{margin:0;font-size:14px;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:12px 0}.bar .lbl{display:block;margin-bottom:4px}.seg .tab{padding-inline:12px;white-space:nowrap}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 28px}.calc>*{min-width:0}
+#calc-panel{scroll-margin-top:12px}#calc-panel .fields{margin:12px 0}#calc-panel .field{grid-column:span 3}#calc-panel .field.full{grid-column:1/-1}.field:has(>.hint){align-self:start}#calc-panel .fields{align-items:start}
+.notice{background:var(--bg)}
+.status{margin-top:10px;font-size:14px;font-weight:400;color:var(--muted)}.status.bad{color:var(--bad);font-weight:500}
+.metric.main{margin-bottom:8px;padding:10px 16px;border:0;border-radius:10px;background:var(--tint)}.metric.main .v{font-size:28px;font-weight:700}
+.table-wrap{overflow:auto;max-height:72vh}#ref-tab-current .table-wrap{max-height:none}
+.panel table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+caption{padding:0 0 8px;text-align:left;font-size:13px;color:var(--muted)}
+.panel th,.panel td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.panel thead th{position:sticky;top:0;z-index:2;background:var(--panel);color:var(--muted);font-size:13px;font-weight:500}.ref-table thead tr:nth-child(2) th{top:34px}
+.panel th.grp{text-align:center}.panel tbody th{position:sticky;left:0;z-index:1;background:var(--panel);text-align:left;font-weight:600}
+.panel tbody tr.sel :is(td,th),.panel tbody tr.selected :is(td,th){background:var(--tint)}
+.pick{min-height:28px;padding:0;border:0;background:none;color:var(--accent);font:600 14px var(--sans);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer}
+.panel .custom{display:none}.js .panel .custom{display:table-cell;color:var(--accent)}
 .js-only{display:none}.js .js-only{display:block}.js li.js-only{display:list-item}.js .no-js{display:none}
-.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f4f7f9;border-radius:7px;padding:9px;font-size:12px;overflow-wrap:anywhere}
-ul{margin:8px 0;padding-left:20px}li{margin:4px 0}
-footer{background:#102b3e;color:#d0dce3;padding:22px 0;font-size:11px}
-@media(max-width:860px){.calc{grid-template-columns:1fr}}
-@media(max-width:700px){.wrap{padding:0 16px}.panel{padding:14px}.nav{height:62px}.brand{font-size:16px}.metric .v{font-size:20px}}
-@media(prefers-reduced-motion:no-preference){.metric .v{transition:color .2s}}
-@media print{.top,.hero,.js-only,.tools,footer{display:none!important}.panel{box-shadow:none;break-inside:avoid}.table-wrap{max-height:none;overflow:visible}.custom{display:none!important}.tbl[hidden],.mat[hidden]{display:block!important}}
-
-.top .wrap{max-width:1160px}.nav{height:72px}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:.2px;line-height:1.15}
-.logo{width:42px;height:42px;display:block;flex:0 0 42px;border-radius:12px;box-shadow:0 4px 12px #061e3038}
-.back{font-size:13px;color:#d6e4ec;text-decoration:none}.back:hover{color:#fff}
-@media(max-width:700px){.nav{height:64px}.brand{font-size:16px}.logo{width:38px;height:38px;flex-basis:38px}}
-
-
-/* Колонка не ширша за екран: широкі таблиці прокручуються всередині власної рамки. */
-main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-margin-top:10px}
-.calc{grid-template-columns:minmax(270px,.85fr) minmax(330px,1.15fr);gap:14px}
-#calc-panel .fields{gap:9px}#calc-panel input,#calc-panel select{padding:8px 9px}
-@media(max-width:860px){.calc{grid-template-columns:1fr}}
-
-
-/* Consistent compact brand mark in the common navigation bar. */
-.logo { width:38px !important; height:38px !important; flex:0 0 38px !important; border-radius:9px !important; border:1px solid #d7e9ec !important; background:#eaf4f7 !important; padding:3px !important; box-shadow:none !important; object-fit:contain; }
-.brand { gap:9px !important; align-items:center; }
-
-.ref-tabbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:8px;background:#eaf2f6;border:1px solid #d9e5ea;border-radius:12px}
-.ref-tab{appearance:none;border:1px solid transparent;border-radius:9px;padding:10px 13px;background:transparent;color:#244b61;font:700 13px inherit;cursor:pointer}
-.ref-tab:hover{background:#f5fafb}.ref-tab.active{background:#12334b;color:#fff;box-shadow:0 2px 6px #12334b20}
-.source-tab-panel[hidden]{display:none!important}.source-panel{margin-bottom:14px}
-.source-heading{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
-.source-heading h2{margin:3px 0 6px}.source-heading p{max-width:740px;margin:0}
-.download-link{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;background:#eaf5f7;border:1px solid #cbdfe4;color:#155d78;text-decoration:none;border-radius:9px;padding:9px 12px;font-weight:700;font-size:12px}
-.source-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px 12px;align-items:end;margin:12px 0}
-.source-form-grid .field{min-width:0}.source-form-grid label{display:block;min-height:2.2em;font-size:12px;font-weight:700;color:#39576a;line-height:1.25;margin-bottom:5px}
-.source-form-grid input,.source-form-grid select{box-sizing:border-box;width:100%;min-width:0;min-height:39px;border:1px solid #cad8de;border-radius:8px;background:#fff;padding:8px 10px;color:#173b52;font:14px inherit}
-.source-panel .actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.source-results{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
-.source-metric{min-width:0;background:#f2f7f9;border:1px solid #dfe9ed;border-radius:9px;padding:9px 10px}
-.source-metric span{display:block;font-size:11px;color:#627989;line-height:1.2;min-height:2.1em}
-.source-metric strong{display:block;color:#173b52;font-size:20px;line-height:1.15;margin:3px 0;overflow-wrap:anywhere}
-.source-metric small{color:#6c818d;font-size:11px}.subhead{font-size:15px;margin:18px 0 7px}
-.source-note{border-left:3px solid #1b8587;background:#f0f7f7;padding:10px 12px;border-radius:0 8px 8px 0;margin-top:14px;color:#526d7c;font-size:12px;line-height:1.45}
-.ref-data-table{min-width:600px;width:100%;border-collapse:collapse;font-size:12px}
-.ref-data-table th{background:#eaf2f6;color:#284d63;text-align:left;padding:8px;border-bottom:1px solid #d4e1e7}
-.ref-data-table td{padding:7px 8px;border-bottom:1px solid #e4ecef;font-variant-numeric:tabular-nums}
-.ref-data-table tr.selected{background:#eef8f7}
-.ref-classic-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:10px;font-variant-numeric:tabular-nums}
-.ref-classic-table th,.ref-classic-table td{min-width:0;text-align:center;white-space:nowrap;overflow:hidden;border-right:1px solid #d8e3e8;border-bottom:1px solid #d8e3e8;padding:5px 2px}
-#luki-classic-table th:first-child{width:62px}
-#luki-classic-table td .qv-pair{display:flex;flex-direction:column;gap:1px;line-height:1.15;font-size:9px}
-#luki-classic-table td .qv-pair span{display:block}
-#luki-classic-table td .qv-pair b{color:#345b72;font-size:8px;font-weight:650}
-#luki-classic-table tbody th{font-size:9px}
-#luki-classic-table thead th{font-size:9px;padding:5px 1px}
-#luki-classic-table{min-width:0}
-@media(max-width:720px){#luki-classic-table{min-width:760px}.luki-panel .table-wrap{overflow-x:auto}}
-.ref-classic-table thead th{background:#eaf2f6;color:#244b61;font-weight:750;position:sticky;top:0;z-index:3}
-.ref-classic-table thead tr:nth-child(2) th{top:32px}
-.ref-classic-table thead th:first-child{left:0;z-index:5}
-.ref-classic-table tbody th{position:sticky;left:0;z-index:2;text-align:center;background:#f3f7f9;font-weight:750}
-.ref-classic-table tbody tr:nth-child(even) td,.ref-classic-table tbody tr:nth-child(even) th{background:#f8fafb}
-.ref-classic-table tbody tr.selected td,.ref-classic-table tbody tr.selected th{background:#e1f1f4!important}
-.ref-classic-table .group-head{background:#dceaf0;color:#123b53}
-
-@media(max-width:950px){.source-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.source-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.ref-tab{flex:1 1 calc(50% - 6px);text-align:center;padding:9px 7px;font-size:12px}.source-form-grid{grid-template-columns:1fr}.source-results{grid-template-columns:repeat(2,minmax(0,1fr))}.source-heading{display:block}.download-link{margin-top:10px}}
-
-
-.ref-tabbar{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
-@media(max-width:600px){
- .ref-tabbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:hidden}
- .ref-tab{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:9px 6px;font:inherit;font-size:12px;font-weight:700}
- .source-panel{min-width:0;max-width:100%}
- .source-form-grid,.source-results{min-width:0;max-width:100%}
- .source-panel .table-wrap{max-width:100%;min-width:0;overflow-x:auto}
- .ref-data-table{min-width:600px}
-}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.js .tools.js-only{display:flex}
+.source-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px 24px}.source-heading p{max-width:74ch}.source-heading .small{margin:4px 0 0}
+.download-link{display:inline-flex;align-items:center;font-size:14px;text-decoration:none}
+.source-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start;margin:16px 0}.source-form-grid .hint{font-size:13px}
+.source-form-grid .field{grid-column:span 1}.source-form-grid label{display:flex;align-items:flex-end;min-height:2.6em}
+.source-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px;margin:12px 0}
+.source-metric{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:8px 0;border-bottom:1px solid var(--line)}.source-metric span{flex:1 0 auto;font-size:15px;color:var(--muted)}.source-metric small{font-size:13px;color:var(--muted)}
+.source-metric:nth-child(-n+2) strong{font-size:22px}
+.source-note{margin-top:14px;font-size:14px;color:var(--muted)}
+.panel .ref-classic-table{table-layout:fixed;font-size:13px}.panel .ref-classic-table :is(th,td){padding:6px 3px;text-align:center}
+.panel #luki-classic-table{font-size:12px}#luki-classic-table th:first-child{width:84px;white-space:normal}.qv-pair{display:flex;flex-direction:column;line-height:1.3}.qv-pair b{font-size:11px;font-weight:500;color:var(--muted)}.panel #luki-classic-table thead th{font-size:12px}
+.panel .ref-classic-table thead tr:nth-child(2) th{top:33px}
+@media(max-width:1240px){.source-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.source-form-grid label{min-height:0}.source-results{grid-template-columns:repeat(2,minmax(0,1fr))}.panel #luki-classic-table{min-width:860px}}
+@media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.ref-tabbar{gap:0 18px}.ref-tab{font-size:15px}.source-form-grid,.source-results{grid-template-columns:minmax(0,1fr)}.bar .seg{width:100%}.bar>div{width:100%}.seg .tab{padding-inline:4px;white-space:normal}#mode{grid-auto-flow:row}}
+@media print{.js-only,.js .js-only,.js .tools.js-only,.ref-tabbar,.download-link,.source-panel .actions{display:none!important}main>.source-tab-panel:not([hidden]){display:block!important}.table-wrap{max-height:none}.js .panel .custom{display:none!important}.panel{border:0;padding:0}.panel thead th,.panel tbody th{position:static}#ref-tab-current .tbl[hidden],#ref-tab-current .mat[hidden]{display:block!important}}
 </style>
-</head>
-<body>
-<div class="top"><div class="wrap nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← На головну</a></div></div>
-<header class="hero"><div class="wrap"><div class="eyebrow">Довідкові таблиці</div><h1>Гідравлічні таблиці труб і каналів</h1><p>Чотири окремі довідкові системи: наявні характеристики труб, методики Лукиних, Шевельова та Добромислова. Проміжні значення визначаються інтерполяцією між сусідніми розрахунковими рядами.</p></div></header>
-<main class="wrap"><nav class="ref-tabbar" role="tablist" aria-label="Гідравлічні таблиці">
-<button type="button" class="ref-tab active" role="tab" aria-selected="true" aria-controls="ref-tab-current" data-ref-tab="current">Наявні таблиці труб</button>
-<button type="button" class="ref-tab" role="tab" aria-selected="false" aria-controls="ref-tab-lukinykh" data-ref-tab="lukinykh">За методикою Лукиних</button>
-<button type="button" class="ref-tab" role="tab" aria-selected="false" aria-controls="ref-tab-shevelev" data-ref-tab="shevelev">За методикою Шевельова</button>
-<button type="button" class="ref-tab" role="tab" aria-selected="false" aria-controls="ref-tab-dobromyslov" data-ref-tab="dobromyslov">За методикою Добромислова</button>
+<script>document.documentElement.classList.add("js")</script></head><body>
+<a class="skip" href="#main">До таблиць</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="../index.html"><img src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<a href="../projects.html">Проєкти</a>
+<div><p>Калькулятори</p><a href="../calculators/water-pressure.html">Напірний водопровід</a><a href="../calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="../calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="../calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="../calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="../reference/pipe-tables.html" aria-current="page">Гідравлічні таблиці</a><a href="../map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="../reference/normative.html">Нормативна база</a><a href="../methodology.html">Методика карти</a><a href="../about.html">Про довідник</a></div>
+</nav></div></div>
+
+<div class="content">
+<main id="main">
+<nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / Гідравлічні таблиці</nav>
+<div class="page-head"><h1>Гідравлічні таблиці</h1><details class="mark-more"><summary class="mark formulas">Формули каналізації звірено з ДБН</summary><div>
+<p><strong>Звірено 28.12.2026</strong> з ДБН В.2.5-75:2013 зі Зміною №1: формули (10), (14), (15) і параметри Δ та a₂ для вкладки «Каналізаційні труби».</p>
+<p><strong>Ще не звірено:</strong> розміри труб зі стандартами, а також формули за Лукиних, Шевельовим і Добромисловим із самими книжками.</p></div></details></div>
+<p class="lead">Чотири окремі довідкові системи. Проміжні значення каналізаційних труб рахуються за формулою, у таблицях за книжками можна вибрати інтерполяцію або формулу.</p>
+<nav class="ref-tabbar" role="tablist" aria-label="Гідравлічні таблиці">
+<button type="button" class="ref-tab active" role="tab" aria-selected="true" aria-controls="ref-tab-current" data-ref-tab="current">Каналізаційні труби</button>
+<button type="button" class="ref-tab" role="tab" aria-selected="false" aria-controls="ref-tab-lukinykh" data-ref-tab="lukinykh">За Лукиних</button>
+<button type="button" class="ref-tab" role="tab" aria-selected="false" aria-controls="ref-tab-shevelev" data-ref-tab="shevelev">За Шевельовим</button>
+<button type="button" class="ref-tab" role="tab" aria-selected="false" aria-controls="ref-tab-dobromyslov" data-ref-tab="dobromyslov">За Добромисловим</button>
 </nav><section class="source-tab-panel active" id="ref-tab-current" role="tabpanel">
 <section class="panel js-only" id="calc-panel" aria-labelledby="calc-h">
 <h2 id="calc-h">Проміжні значення</h2>
 <div class="bar">
-<div><span class="lbl">Матеріал</span><div class="tabs" id="mat" role="group" aria-label="Матеріал"><button type="button" class="tab" data-v="pvc" aria-pressed="true">ПВХ</button><button type="button" class="tab" data-v="pp" aria-pressed="false">ПП</button><button type="button" class="tab" data-v="pe" aria-pressed="false">ПЕ</button><button type="button" class="tab" data-v="concrete" aria-pressed="false">Залізобетон</button></div></div>
-<div id="sn-wrap"><span class="lbl">Клас жорсткості</span><div class="tabs" id="sn" role="group" aria-label="Клас жорсткості"><button type="button" class="tab" data-v="SN4" aria-pressed="true">SN4</button><button type="button" class="tab" data-v="SN8" aria-pressed="false">SN8</button></div></div>
+<div><span class="lbl">Матеріал</span><div class="seg" id="mat" role="group" aria-label="Матеріал"><button type="button" class="tab" data-v="pvc" aria-pressed="true">ПВХ</button><button type="button" class="tab" data-v="pp" aria-pressed="false">ПП</button><button type="button" class="tab" data-v="pe" aria-pressed="false">ПЕ</button><button type="button" class="tab" data-v="concrete" aria-pressed="false">Залізобетон</button></div></div>
+<div id="sn-wrap"><span class="lbl">Клас жорсткості</span><div class="seg" id="sn" role="group" aria-label="Клас жорсткості"><button type="button" class="tab" data-v="SN4" aria-pressed="true">SN4</button><button type="button" class="tab" data-v="SN8" aria-pressed="false">SN8</button></div></div>
 </div>
 <div class="calc">
 <div>
-<div class="tabs" id="mode" role="group" aria-label="Що шукаємо" style="margin-bottom:12px"><button type="button" class="tab" data-v="slope" aria-pressed="true">Є ухил → знайти Q і v</button><button type="button" class="tab" data-v="q" aria-pressed="false">Є витрата → знайти ухил</button></div>
+<div class="seg" id="mode" role="group" aria-label="Що шукаємо"><button type="button" class="tab" data-v="slope" aria-pressed="true">Є ухил → знайти Q і v</button><button type="button" class="tab" data-v="q" aria-pressed="false">Є витрата → знайти ухил</button></div>
 <div class="fields">
 <div class="field full"><label for="dn">Труба</label><select id="dn"></select></div>
 <div class="field" id="f-slope"><label for="slope">Ухил i, ‰</label><input id="slope" type="text" inputmode="decimal" value="7" autocomplete="off"><span class="hint">Наприклад 7 або 12,5</span></div>
@@ -179,7 +106,7 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <section class="panel" id="method">
 <h2>Метод розрахунку</h2>
 <p>Q = A·v. Швидкість v визначено за методом Δ/a₂ з пункту 8.2.1 ДБН В.2.5-75:2013 (формули 10, 14, 15), як у калькуляторі на цьому сайті:</p>
-<p class="formula">i = λ·v² / (8·R·g)<br>1/√λ = −2·lg(Δ/(13,68·R) + a₂/Re)<br>Re = v·4R / ν, R = A/χ</p>
+<div class="book" id="book"></div>
 <ul>
 <li>Δ — еквівалентна шорсткість (см), a₂ — коефіцієнт за таблицею 5 ДБН; у формулі Δ і R підставляють у сантиметрах.</li>
 <li>ν = 1,49·10⁻⁶ м²/с (побутові стоки, ДСТУ-Н Б В.2.5-40:2009, п. 6.5.5); g = 9,80665 м/с².</li>
@@ -198,12 +125,12 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <li>Для проєкту потрібні наповнення h/D і перевірки за ДБН. Їх виконує <a href="../calculators/sewer-hydraulics.html">калькулятор самопливної каналізації</a> з тими самими параметрами шорсткості.</li>
 </ul>
 <div class="notice"><b>Увага.</b> Таблиці довідкові. Розміри труб беріть із паспорта вибраного виробника та чинного стандарту, а результати перевіряйте відповідно до вихідних даних об’єкта.</div>
-<div class="tools js-only"><button type="button" class="secondary" id="copy">Копіювати таблицю в Excel</button><button type="button" class="secondary" id="print">Друк / PDF</button><span class="small" id="copy-status" role="status"></span></div>
+<div class="tools js-only"><button type="button" class="btn" id="copy">Копіювати таблицю в Excel</button><button type="button" class="btn" id="print">Друк / PDF</button><span class="small" id="copy-status" role="status"></span></div>
 <p class="no-js small">Для вибору матеріалу й розрахунку проміжних значень увімкніть JavaScript. Нижче наведено всі таблиці.</p>
 </section>
 </section><section class="source-tab-panel" id="ref-tab-lukinykh" role="tabpanel" hidden>
 <section class="panel source-panel luki-panel">
-<div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1974</div><h2>Розрахунок за формулою Павловського</h2><p class="small">Круглі самопливні труби, прямокутні канали та повнопрофільні дюкери. Перелік діаметрів/ширин відповідає табличним типорозмірам джерела; табличний вигляд відтворює класичну структуру, значення обчислюються за формулами.</p></div><a class="download-link" href="../data/library/hydraulics/lukinykh-pavlovsky-derived.csv" download>Завантажити CSV ↗</a></div>
+<div class="source-heading"><div><p class="kind">Історична довідкова методика · 1974</p><h2>Розрахунок за формулою Павловського</h2><p class="small">Круглі самопливні труби, прямокутні канали та повнопрофільні дюкери. Перелік діаметрів/ширин відповідає табличним типорозмірам джерела; табличний вигляд відтворює класичну структуру, значення обчислюються за формулами.</p></div><a class="btn download-link" href="../data/library/hydraulics/lukinykh-pavlovsky-derived.csv" download>Завантажити CSV</a></div>
 <div class="source-form-grid">
 <div class="field"><label for="luki-kind">Тип перерізу</label><select id="luki-kind"><option value="circle">Кругла самопливна труба</option><option value="rect">Прямокутний канал / лоток</option><option value="dyker">Дюкер, повне заповнення</option></select></div>
 <div class="field"><label for="luki-size" id="luki-size-label">Внутрішній діаметр D, мм</label><select id="luki-size" aria-label="Діаметр труби або ширина каналу"></select></div>
@@ -215,7 +142,7 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <div class="field" id="luki-length-field" hidden><label for="luki-length">Довжина дюкера L, м</label><input id="luki-length" type="number" min="0" step="any" value="100"></div>
 <div class="field" id="luki-zeta-field" hidden><label for="luki-zeta">Сума місцевих коефіцієнтів Σζ</label><input id="luki-zeta" type="number" min="0" step="any" value="0"></div>
 </div>
-<div class="actions"><button class="primary" type="button" id="luki-calc">Розрахувати</button><button class="secondary" type="button" id="luki-reset">Скинути</button></div>
+<div class="actions"><button class="btn primary" type="button" id="luki-calc">Розрахувати</button><button class="btn" type="button" id="luki-reset">Скинути</button></div>
 <div id="luki-status" class="status info" aria-live="polite">Введіть геометрію перерізу та ухил або витрату.</div>
 <div class="source-results">
 <div class="source-metric"><span>Витрата Q</span><strong id="luki-out-q">—</strong><small>л/с</small></div>
@@ -232,7 +159,7 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <div class="source-note"><b>Джерело методики:</b> Лукиних А. А., Лукиных Н. А. «Таблицы для гидравлического расчета канализационных сетей и дюкеров по формуле акад. Н. Н. Павловского», 4-те вид., 1974, розділи I–III, таблиці 1–50. У джерелі для самопливних колекторів прийнято n=0,014; для сталевих/чавунних дюкерів — n=0,013. Це історична довідкова методика, не чинна нормативна вимога.</div>
 </section></section><section class="source-tab-panel" id="ref-tab-shevelev" role="tabpanel" hidden>
 <section class="panel source-panel">
-<div class="source-heading"><div><div class="eyebrow">Історична довідкова методика · 1973</div><h2>Напірні водопровідні труби</h2><p class="small">Окремі формули Шевельова для сталі, чавуну, азбестоцементу, пластмас і скла. Виберіть розрахунковий внутрішній діаметр dₚ зі списку відповідного матеріалу та стану труби.</p></div><a class="download-link" href="../data/library/hydraulics/shevelev-water-derived.csv" download>Завантажити CSV ↗</a></div>
+<div class="source-heading"><div><p class="kind">Історична довідкова методика · 1973</p><h2>Напірні водопровідні труби</h2><p class="small">Окремі формули Шевельова для сталі, чавуну, азбестоцементу, пластмас і скла. Виберіть розрахунковий внутрішній діаметр dₚ зі списку відповідного матеріалу та стану труби.</p></div><a class="btn download-link" href="../data/library/hydraulics/shevelev-water-derived.csv" download>Завантажити CSV</a></div>
 <div class="source-form-grid">
 <div class="field"><label for="shev-kind">Матеріал і стан труби</label><select id="shev-kind"><option value="steel-new">Сталь — нова (окрема формула)</option><option value="steel-old" selected>Сталь — ненова (табличний варіант)</option><option value="cast-la">Чавун — клас LA, новий</option><option value="cast-old-la">Чавун — клас LA, неновий</option><option value="cast-a">Чавун — клас A, новий</option><option value="cast-old-a">Чавун — клас A, неновий</option><option value="asbestos">Азбестоцемент</option><option value="plastic">Пластмаса (поліетилен / вініпласт)</option><option value="glass">Скляна труба</option></select></div>
 <div class="field"><label for="shev-d">Розрахунковий внутрішній діаметр dₚ, мм</label><select id="shev-d" aria-label="Розрахунковий внутрішній діаметр"></select></div>
@@ -242,7 +169,7 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <div class="field"><label for="shev-length">Довжина L, м</label><input id="shev-length" type="number" min="0" step="any" value="100"></div>
 <div class="field"><label for="shev-interp">Спосіб отримання значення</label><select id="shev-interp"><option value="linear">Лінійна інтерполяція таблиці</option><option value="formula">Прямий розрахунок за формулою</option></select></div>
 </div>
-<div class="actions"><button class="primary" type="button" id="shev-calc">Розрахувати</button><button class="secondary" type="button" id="shev-reset">Скинути</button></div>
+<div class="actions"><button class="btn primary" type="button" id="shev-calc">Розрахувати</button><button class="btn" type="button" id="shev-reset">Скинути</button></div>
 <div id="shev-status" class="status info" aria-live="polite">Введіть внутрішній діаметр, витрату та виберіть формулу.</div>
 <div class="source-results">
 <div class="source-metric"><span>Швидкість v</span><strong id="shev-out-v">—</strong><small>м/с</small></div>
@@ -258,7 +185,7 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <div class="source-note"><b>В’язкість води:</b> для вибраної температури 0–30 °C із кроком 5 °C ν підставляється автоматично за таблицею властивостей дистильованої води IEC 63461:2024, табл. B.3 (абсолютний тиск 10⁵ Па). За іншої температури, складу або тиску виберіть «Ввести ν вручну» та задайте розрахункове значення.</div>
 </section></section><section class="source-tab-panel" id="ref-tab-dobromyslov" role="tabpanel" hidden>
 <section class="panel source-panel">
-<div class="source-heading"><div><div class="eyebrow">Методика напірних полімерних труб · 2004</div><h2>Напірні полімерні трубопроводи</h2><p class="small">Розрахунок за Дарсі—Вейсбахом із залежністю для λ за СП 40-102-2000, формули (2)–(6). Для проміжних витрат доступна інтерполяція між сусідніми швидкісними рядами.</p></div><a class="download-link" href="../data/library/hydraulics/dobromyslov-polymer-derived.csv" download>Завантажити CSV ↗</a></div>
+<div class="source-heading"><div><p class="kind">Методика напірних полімерних труб · 2004</p><h2>Напірні полімерні трубопроводи</h2><p class="small">Розрахунок за Дарсі—Вейсбахом із залежністю для λ за СП 40-102-2000, формули (2)–(6). Для проміжних витрат доступна інтерполяція між сусідніми швидкісними рядами.</p></div><a class="btn download-link" href="../data/library/hydraulics/dobromyslov-polymer-derived.csv" download>Завантажити CSV</a></div>
 <div class="source-form-grid">
 <div class="field"><label for="dobro-type">Матеріал / серія труб</label><select id="dobro-type">
 <option value="C">Поліетилен ПВД (PE-LD), тип C · Добромислов, табл. 1</option>
@@ -275,7 +202,7 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <div class="field"><label for="dobro-length">Довжина L, м</label><input id="dobro-length" type="number" min="0" step="any" value="100"></div>
 <div class="field"><label for="dobro-interp">Спосіб отримання значення</label><select id="dobro-interp"><option value="linear">Лінійна інтерполяція таблиці</option><option value="formula">Прямий розрахунок за формулою</option></select></div>
 </div>
-<div class="actions"><button class="primary" type="button" id="dobro-calc">Розрахувати</button><button class="secondary" type="button" id="dobro-reset">Скинути</button></div>
+<div class="actions"><button class="btn primary" type="button" id="dobro-calc">Розрахувати</button><button class="btn" type="button" id="dobro-reset">Скинути</button></div>
 <div id="dobro-status" class="status info" aria-live="polite">Оберіть типорозмір, задайте витрату та шорсткість.</div>
 <div class="source-results">
 <div class="source-metric"><span>Внутрішній діаметр dₚ</span><strong id="dobro-out-d">—</strong><small>мм</small></div>
@@ -290,8 +217,12 @@ main{padding-top:14px;grid-template-columns:minmax(0,1fr)}#calc-panel{scroll-mar
 <div class="table-wrap"><table class="ref-data-table ref-classic-table"><thead id="dobro-table-head"><tr><th rowspan="2">Q, л/с</th><th colspan="2">Вибраний типорозмір</th></tr><tr><th>v, м/с</th><th>1000i, мм/м</th></tr></thead><tbody id="dobro-table-body"><tr><td colspan="3">Натисніть «Розрахувати».</td></tr></tbody></table></div>
 <div class="source-note"><b>Джерело методики:</b> Добромыслов А. Я. «Таблицы для гидравлического расчета трубопроводов из полимерных материалов», том 1 «Напорные трубопроводы», 2004. Для λ застосовано залежність СП 40-102-2000, п. 3.5.2, формули (2)–(6), а не Кольбрука—Вайта. Мінімальне kₑ у цій залежності — 0,01 мм; початкове 0,02 мм у полі є прийнятим довідковим припущенням, його слід замінити паспортним/виміряним значенням. Для Re<2300 використовується окремий ламінарний розрахунок λ=64/Re; це інженерне доповнення, а не сама формула (3). СП — методичне джерело, не українська нормативна вимога.</div>
 <div class="source-note"><b>Дані типорозмірів:</b> Поліетилен низької густини (PE-LD), типи C/T, залишені за таблицями 1–2 Добромислова. PP-R PN10/16/20 наведені за сортаментом <a href="https://mediahub.wavin.com/m/35f9150f6b61196a/original/Wavin-Ekoplastik-PP-R-PP-RCT-Piping-System.pdf" target="_blank" rel="noopener">Wavin Ekoplastik PP-R/PP-RCT, каталог 2024</a> (PN16 доданий із каталогу виробника, а не з таблиць 2004 року). REHAU — PE-Xa RAUTITAN flex за <a href="https://www.rehau.com/downloads/316834/technische-information-rautitan.pdf" target="_blank" rel="noopener">технічною інформацією REHAU 2023 року</a>. Для нових позицій використовуються розміри виробників OD/e, а не вигадані відповідності PN/SDR.</div>
-</section></section></main>
-<footer><div class="wrap">ВК / ЗВК Довідник · Допоміжний інженерний інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта.</div></footer>
+</section></section>
+</main>
+<footer>Допоміжний інженерний інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта.</footer>
+</div></div>
+<script src="../assets/site.js"></script>
+<script src="../assets/calc.js"></script>
 <script>
 (function(){
 'use strict';
@@ -430,7 +361,15 @@ bind('copy','click',function(){
 bind('print','click',function(){window.print();});
 apply();setMode('slope');
 })();
+// Формули в тому самому вигляді, що в ДБН.
+(function(){
+  var M=Calc.M;
+  document.getElementById('book').innerHTML=Calc.formulas([
+    {no:'14',eq:M.i('i')+M.o('=')+M.f(M.i('λ')+M.o('·')+M.p(M.i('v'),M.m(2)),M.m(8)+M.i('R')+M.o('·')+M.i('g'))},
+    {no:'15',eq:M.f(M.m(1),M.r(M.i('λ')))+M.o('=')+M.o('−')+M.m(2)+'<mi mathvariant="normal">lg</mi>'+M.o('(')+M.f(M.i('Δ'),M.m('13,68')+M.i('R'))+M.o('+')+M.f(M.n('a',2),M.i('Re'))+M.o(')')},
+    {no:'',eq:M.i('Re')+M.o('=')+M.f(M.i('v')+M.o('·')+M.m(4)+M.i('R'),M.i('ν'))+M.o(',')+'<mspace width="1em"/>'+M.i('R')+M.o('=')+M.f(M.i('A'),M.i('χ'))}
+  ]);
+})();
 </script>
 <script src="../assets/hydraulic-reference-tables.js"></script>
-</body>
-</html>
+</body></html>

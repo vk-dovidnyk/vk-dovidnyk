@@ -1,71 +1,92 @@
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналіз рельєфу та поверхневого стоку — ВК / ЗВК Довідник</title>
-<meta name="description" content="Попередній геометричний аналіз цифрової поверхні LandXML: TIN, напрямки стоку, замкнуті пониження та оцінка їх об'єму.">
-<link rel="icon" type="image/svg+xml" href="../assets/brand-mark.svg">
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<title>Рельєф і поверхневий стік — ВК / ЗВК Довідник</title>
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/calc.css">
 <style>
-:root{--navy:#12334b;--blue:#176d9d;--teal:#1b8b88;--ink:#1d2d3b;--muted:#687987;--line:#e2e9ee;--bg:#f5f8fa;--white:#fff;--orange:#e68a32}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}button,input,select{font:inherit}a{color:inherit;text-decoration:none}
-.top{background:var(--navy);color:#fff}.nav{max-width:1440px;margin:auto;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}.logo{width:36px;height:36px;object-fit:contain;background:#eaf4f7;border:1px solid #d7e9ec;border-radius:9px;padding:3px}.back{font-size:13px;color:#d6e4ec}.back:hover{color:#fff}
-.shell{max-width:1440px;margin:22px auto;padding:0 20px}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin:0 0 16px}.eyebrow{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-weight:800;color:var(--teal)}h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.7px;line-height:1.15;margin:5px 0}.sub{color:var(--muted);margin:0;font-size:13px}.local{font-size:11px;color:#557181;background:#eaf2f6;border-radius:20px;padding:7px 11px;white-space:nowrap}
-.app{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}.stage,.panel{background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 4px 14px #16364b08;overflow:hidden}.stagebar{height:52px;display:flex;align-items:center;gap:7px;padding:0 13px;border-bottom:1px solid var(--line);flex-wrap:wrap}.tab,.toolbtn,.btn{border:1px solid #dce6eb;background:#fff;color:#365365;padding:7px 11px;border-radius:7px;font-weight:650;font-size:12px;cursor:pointer}.tab.active,.toolbtn.active{background:#e9f4f5;border-color:#9dcac8;color:#126d6a}.toolbtn.primary,.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}.toolbtn:disabled{opacity:.4;cursor:not-allowed}.spacer{flex:1}.stageview{position:relative;background:#f2f6f8;min-height:520px}.stageview canvas{display:block;width:100%;height:520px;touch-action:none}.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#5d7280;pointer-events:none}.emptybox{max-width:390px;background:#ffffffed;border:1px solid #dfe8ed;border-radius:12px;padding:24px;box-shadow:0 8px 30px #16364b12}.emptybox strong{display:block;color:var(--navy);font-size:17px;margin-bottom:7px}.emptybox p{margin:0 0 15px;font-size:13px}.emptybox .btn{pointer-events:auto}.stagefoot{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);flex-wrap:wrap}
-.panel{padding:14px}.panel h2{font-size:14px;margin:0 0 12px;color:var(--navy)}.section{padding:0 0 14px;margin:0 0 14px;border-bottom:1px solid var(--line)}.section:last-child{border:0;margin:0;padding:0}.drop{border:1px dashed #9bb9c7;background:#f6fafb;border-radius:9px;padding:13px;text-align:center}.drop.drag{border-color:var(--teal);background:#edf8f7}.drop strong{display:block;font-size:12px;color:var(--navy)}.drop small{display:block;color:var(--muted);font-size:10px;margin:4px 0 9px}.drop input{max-width:100%;font-size:11px}.field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0;font-size:12px}.field label{color:#425c6b}.field select,.field input[type=number]{max-width:125px;border:1px solid #d8e2e8;border-radius:6px;padding:6px;background:#fff;color:var(--ink)}.check{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:12px;color:#425c6b}.check input{accent-color:var(--teal)}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:#f3f7f9;border-radius:8px;padding:10px}.stat b{display:block;font-size:20px;color:var(--navy);font-variant-numeric:tabular-nums}.stat span{font-size:10px;color:var(--muted)}.result{border:1px solid #e5ecef;border-radius:8px;padding:9px;margin:8px 0}.result button{width:100%;border:0;background:none;text-align:left;padding:0;cursor:pointer;color:var(--ink)}.result b{display:block;font-size:12px}.result small{color:var(--muted);font-size:10px}.result.selected{border-color:#e4a35d;background:#fffaf4}.hint{font-size:10px;color:var(--muted);line-height:1.5}.statusline{font-size:11px;color:var(--teal);font-weight:650;min-height:17px;margin-top:7px}.legend{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted)}.gradient{width:90px;height:8px;border-radius:5px;background:linear-gradient(90deg,#1c6f9a,#56a9a1,#e5c86b,#c66a42)}
-details{border-top:1px solid var(--line);margin-top:14px;padding-top:11px}summary{font-size:12px;font-weight:700;color:var(--navy);cursor:pointer}details p,details li{font-size:11px;color:#617583;line-height:1.55}.footnote{margin:16px 2px 30px;color:#71818b;font-size:10px}
-@media(max-width:900px){.app{grid-template-columns:1fr}.panel{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.panel h2,.panel .section:first-of-type{grid-column:1/-1}.stageview,.stageview canvas{min-height:430px;height:430px}}
-@media(max-width:600px){.shell{padding:0 10px;margin:14px auto}.nav{padding:0 14px}.heading{display:block}.local{display:inline-block;margin-top:9px}.panel{display:block}.stagebar{height:auto;min-height:50px;padding:8px;gap:5px}.stageview,.stageview canvas{height:360px;min-height:360px}.tab,.toolbtn{padding:7px 9px;font-size:11px}.back{font-size:11px}}
+.lead{margin:-8px 0 0;max-width:76ch;color:var(--muted)}
+.load{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;align-items:center;padding:14px}
+.drop{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding:14px 16px;border:1.5px dashed var(--field-line);border-radius:8px;cursor:pointer}
+.drop strong{color:var(--accent)}.drop:hover,.drop.drag{border-color:var(--accent);background:var(--tint)}
+.drop input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}.drop:focus-within{outline:3px solid var(--loss);outline-offset:2px}
+.load-side{display:flex;flex-direction:column;gap:6px;max-width:280px;font-size:14px}.load-side .btn{align-self:flex-start}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.side-panels .panel.stage{gap:0;padding:0;overflow:hidden}.show{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 20px}
+.stagebar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:12px}.stagebar .seg{width:150px}.tools{display:flex;flex-wrap:wrap;gap:8px}
+.btn.active{background:var(--tint);border-color:var(--accent)}
+.stageview{position:relative;height:min(68vh,640px);min-height:340px;border-block:1px solid var(--line)}
+#view{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:var(--muted);pointer-events:none}
+.stagefoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 14px;font-size:14px;color:var(--muted)}
+.legend{display:flex;align-items:center;gap:8px}.gradient{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1c6f9a,#48a19d,#cac370,#c66a42)}
+.side-panels{display:flex;flex-direction:column;gap:16px}.side-panels .panel{display:flex;flex-direction:column;gap:8px;padding:16px}.side-panels h2{font-size:18px}
+.stats .metric:last-child,.side-panels .panel>.metric{border-bottom:0}
+.check{display:flex;align-items:center;gap:10px;min-height:30px;font-size:15px;cursor:pointer}.check input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent)}
+#basinList{max-height:320px;overflow:auto}
+.result button{display:flex;flex-direction:column;width:100%;padding:8px 10px;border:1px solid transparent;border-bottom-color:var(--line);background:none;color:var(--ink);font:400 14px/1.4 var(--sans);text-align:left;cursor:pointer}
+.result button:hover{background:var(--bg)}.result.selected button{border-color:var(--accent);border-radius:8px;background:var(--tint)}.result small{font-size:13px;color:var(--muted)}
+.docs p{margin:6px 0}
+@media(max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.load{grid-template-columns:minmax(0,1fr)}.check{min-height:44px}.stageview{height:62vh}}
 </style>
-</head>
-<body>
-<div class="top"><div class="nav"><a class="brand" href="../index.html"><img class="logo" src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a><a class="back" href="../index.html">← До головної</a></div></div>
-<main class="shell">
-<div class="heading"><div><div class="eyebrow">Інструмент · Дощова каналізація</div><h1>Аналіз рельєфу та поверхневого стоку</h1><p class="sub">Попередній геометричний аналіз цифрової поверхні TIN за файлом LandXML.</p></div><span class="local">Обробка виконується локально у браузері</span></div>
+<script>document.documentElement.classList.add("js")</script></head><body>
+<a class="skip" href="#main">До вмісту</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="../index.html"><img src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<a href="../projects.html">Проєкти</a>
+<div><p>Калькулятори</p><a href="../calculators/water-pressure.html">Напірний водопровід</a><a href="../calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="../calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="../calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="../calculators/surface-drainage.html" aria-current="page">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="../reference/pipe-tables.html">Гідравлічні таблиці</a><a href="../map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="../reference/normative.html">Нормативна база</a><a href="../methodology.html">Методика карти</a><a href="../about.html">Про довідник</a></div>
+</nav></div></div>
+
+<div class="content">
+<main id="main">
+<nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Рельєф і поверхневий стік</nav>
+<div class="page-head"><h1>Рельєф і поверхневий стік</h1><details class="mark-more"><summary class="mark">Тестова версія</summary><div><p>Версія 0.1. Результат є попередньою геометричною оцінкою, а не розрахунком дощової каналізації.</p><p><strong>Ще не порівняно</strong> з іншою програмою чи реальним об’єктом.</p></div></details></div>
+<p class="lead">Попередній аналіз цифрової поверхні з файлу LandXML: куди тече вода, де вона застоюється і скільки її там збереться. Файл обробляється у вашому браузері й нікуди не передається.</p>
+<section class="panel load"><label class="drop" id="drop"><strong>Відкрити LandXML</strong><span class="hint">Натисніть або перетягніть файл .xml чи .landxml, до 30 МБ</span><input id="file" type="file" accept=".xml,.landxml,text/xml,application/xml"></label><div class="load-side"><button class="btn" id="demoBtn" type="button">Показати приклад</button><div class="status" id="status" role="status">Файл ще не відкрито.</div></div></section>
 <div class="app">
-<section class="stage">
-<div class="stagebar"><button class="tab active" id="planTab">План</button><button class="tab" id="threeTab">3D</button><span class="spacer"></span><button class="toolbtn" id="fitBtn">Вписати</button><button class="toolbtn" id="zoomIn">＋</button><button class="toolbtn" id="zoomOut">－</button><button class="toolbtn" id="flowBtn">Анімація стоку</button></div>
-<div class="stageview" id="stageview"><canvas id="view" aria-label="Візуалізація цифрової поверхні"></canvas><div class="empty" id="empty"><div class="emptybox"><strong>Завантажте цифрову поверхню</strong><p>Відкрийте файл LandXML із поверхнею TIN або перегляньте демонстраційний приклад.</p><button class="btn primary" id="demoBtn">Завантажити демонстрацію</button></div></div></div>
-<div class="stagefoot"><span id="viewStatus">Очікування моделі</span><span class="legend"><span>Низько</span><i class="gradient"></i><span>Високо</span></span></div>
+<div class="side-panels">
+<section class="panel stage">
+<div class="stagebar"><div class="seg" role="group" aria-label="Вигляд"><button id="planTab" type="button" aria-pressed="true">План</button><button id="threeTab" type="button" aria-pressed="false">3D</button></div><div class="tools"><button class="btn" id="fitBtn" type="button">Вписати</button><button class="btn" id="zoomIn" type="button" aria-label="Збільшити">+</button><button class="btn" id="zoomOut" type="button" aria-label="Зменшити">−</button><button class="btn" id="flowBtn" type="button">Анімація стоку</button></div></div>
+<div class="stageview" id="stageview"><canvas id="view" aria-label="Візуалізація цифрової поверхні"></canvas><div class="empty" id="empty">Відкрийте файл із поверхнею TIN або подивіться приклад.</div></div>
+<div class="stagefoot"><span id="viewStatus">Поверхню ще не відкрито</span><span class="legend"><span>Низько</span><i class="gradient"></i><span>Високо</span></span></div>
 </section>
-<aside class="panel">
-<h2>Вхідні дані та аналіз</h2>
-<div class="section"><div class="drop" id="drop"><strong>Відкрити LandXML</strong><small>Файл .xml / .landxml · до 30 МБ</small><input id="file" type="file" accept=".xml,.landxml,text/xml,application/xml"></div><div class="statusline" id="status">Готово до завантаження.</div></div>
-<div class="section"><h2>Параметри відображення</h2>
-<label class="check"><input type="checkbox" id="showContours" checked> Горизонталі через 0,25 м</label>
-<label class="check"><input type="checkbox" id="showFlow"> Напрямки стоку</label>
-<label class="check"><input type="checkbox" id="showStreams"> Концентрація стоку</label>
-<label class="check"><input type="checkbox" id="showBasins"> Замкнуті пониження</label>
-<label class="check"><input type="checkbox" id="showCandidates"> Кандидати для дощоприймачів</label>
-<label class="check"><input type="checkbox" id="showOutlets"> Виходи води за межі</label>
-<label class="check"><input type="checkbox" id="showEdges" checked> Ребра трикутників TIN</label>
-<label class="check"><input type="checkbox" id="showPoints"> Вершини поверхні</label>
-<div class="field"><label for="depth">Мінімальна глибина</label><select id="depth"><option value="0.02">2 см</option><option value="0.05">5 см</option><option value="0.1">10 см</option><option value="0.2">20 см</option></select></div>
-<div class="field"><label for="area">Мінімальна площа пониження</label><select id="area"><option value="0.25">0,25 м²</option><option value="1">1 м²</option><option value="5">5 м²</option><option value="10">10 м²</option></select></div>
+<section class="panel"><h2>Що показувати</h2><div class="show"><label class="check"><input type="checkbox" id="showContours" checked> Горизонталі через 0,25 м</label><label class="check"><input type="checkbox" id="showFlow"> Напрямки стоку</label><label class="check"><input type="checkbox" id="showStreams"> Концентрація стоку</label><label class="check"><input type="checkbox" id="showBasins"> Замкнуті пониження</label><label class="check"><input type="checkbox" id="showCandidates"> Кандидати для дощоприймачів</label><label class="check"><input type="checkbox" id="showOutlets"> Виходи води за межі</label><label class="check"><input type="checkbox" id="showEdges" checked> Ребра трикутників TIN</label><label class="check"><input type="checkbox" id="showPoints"> Вершини поверхні</label></div></section>
 </div>
-<div class="section"><h2>Аналіз поверхні</h2><div class="stats"><div class="stat"><b id="vertices">—</b><span>Вершин</span></div><div class="stat"><b id="triangles">—</b><span>Трикутників</span></div><div class="stat"><b id="areaTotal">—</b><span>Площа, га*</span></div><div class="stat"><b id="relief">—</b><span>Перепад, м</span></div></div><p class="hint">*Площа за плановими проєкціями трикутників.</p></div>
-<div class="section"><h2>Пониження до переливу</h2><div id="basinList"><p class="hint">Завантажте поверхню, щоб визначити замкнуті пониження.</p></div><div class="field"><b>Сумарний об'єм</b><b id="totalVolume">—</b></div><button class="btn" id="csvBtn" disabled>Завантажити CSV</button></div>
-<div class="section"><h2>Вибране пониження</h2><div id="selectedInfo" class="hint">Виберіть пониження у списку, щоб переглянути його параметри.</div></div>
-</aside>
-</div>
-<details><summary>Методика та обмеження розрахунку</summary>
+<div class="side-panels">
+<section class="panel"><h2>Поверхня</h2><div class="stats"><div class="metric"><span class="k">Площа, га</span><b class="v" id="areaTotal">—</b></div><div class="metric"><span class="k">Перепад, м</span><b class="v" id="relief">—</b></div><div class="metric"><span class="k">Вершин</span><b class="v" id="vertices">—</b></div><div class="metric"><span class="k">Трикутників</span><b class="v" id="triangles">—</b></div></div><p class="sheet-note">Площу обчислено в плані, без урахування схилу.</p></section>
+<section class="panel"><h2>Замкнуті пониження</h2>
+<div class="fields"><div class="field wide"><label for="depth">Глибина, від</label><select id="depth"><option value="0.02">2 см</option><option value="0.05">5 см</option><option value="0.1">10 см</option><option value="0.2">20 см</option></select></div><div class="field wide"><label for="area">Площа, від</label><select id="area"><option value="0.25">0,25 м²</option><option value="1">1 м²</option><option value="5">5 м²</option><option value="10">10 м²</option></select></div></div>
+<div class="metric"><span class="k">Сумарний об’єм до переливу</span><b class="v" id="totalVolume">—</b></div>
+<div id="basinList"><p class="hint">Відкрийте поверхню, щоб знайти пониження.</p></div>
+<div id="selectedInfo" class="hint">Виберіть пониження у списку, щоб побачити його параметри.</div>
+<div class="actions"><button class="btn" id="csvBtn" type="button" disabled>Завантажити таблицю CSV</button></div></section>
+</div></div>
+<section class="panel docs"><h2>Методика та обмеження</h2>
 <p>LandXML зчитується як TIN: координати точок інтерпретуються у стандартному порядку North, East, Elevation; для внутрішнього відображення X відповідає East, Y — North. Трикутники, позначені у файлі як видалені, не використовуються. Одиниці довжини визначаються з атрибутів LandXML; якщо одиниці не вказані, приймаються метри — це припущення, яке потрібно перевірити.</p>
 <p>Замкнуті пониження визначаються наближеним алгоритмом заповнення рельєфу (priority-flood) на графі ребер TIN. Для кожної вершини оцінюється мінімальна висота, до якої потрібно підняти її, щоб існував шлях до відкритої межі поверхні. Площі та об'єми оцінюються за фрагментами вихідних трикутників нижче рівня переливу. Вкладені пониження можуть бути об'єднані.</p>
 <p>Напрямки стоку визначаються за найкрутішим спадом уздовж ребер TIN. Це наближена маршрутизація, залежна від триангуляції; на плоских ділянках напрямок може бути умовним. Оцінка водозбору не є гідрологічним розрахунком.</p>
 <ul><li>Не враховуються дощ, інтенсивність опадів, інфільтрація, бордюри й лотки, якщо вони не відображені в TIN.</li><li>Потенційні місця дощоприймачів — лише точки для перевірки проєктувальником.</li><li>Об'єм до переливу не є об'ємом затоплення за конкретний дощ.</li><li>Перед проєктним використанням перевірте систему координат, одиниці, межі та якість вихідної поверхні.</li></ul>
 <p>Обробка виконується у браузері. Файл не передається на сервер. Обмеження цієї версії: 200 000 точок, 300 000 трикутників і 30 МБ.</p>
-</details>
-<p class="footnote">Попередній геометричний аналіз · Версія 0.1 · Не замінює гідравлічний розрахунок дощової каналізації та перевірку проєктувальником.</p>
+</section>
 </main>
+<footer>Попередній геометричний аналіз, версія 0.2. Не замінює гідравлічного розрахунку дощової каналізації та перевірки проєктувальником.</footer>
+</div></div>
+<script src="../assets/site.js"></script>
 <script>
 (function(){
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('view'),ctx=canvas.getContext('2d');
 let model=null,basins=[],selected=-1,viewMode='plan',scale=1,zoom3d=1,offset={x:0,y:0},bounds=null,anim=false,animFrame=0,animRequest=0,drag=null,rot={x:-.65,y:.55};
 const fmt=(n,d=2)=>Number(n).toLocaleString('uk-UA',{minimumFractionDigits:d,maximumFractionDigits:d});
-function setStatus(t,err=false){$('status').textContent=t;$('status').style.color=err?'#b34b3e':'#1b8b88'}
+function setStatus(t,err=false){$('status').textContent=t;$('status').className='status '+(err?'bad':'ok')}
 function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);draw()}
 new ResizeObserver(resize).observe(canvas);
-function demo(){const n=31,pts=[],faces=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=i*2,y=j*2,dx=x-30,dy=y-30;let z=100+0.012*x+0.004*y-0.78*Math.exp(-(dx*dx+dy*dy)/190);z+=0.0008*Math.sin(i*.8)*Math.cos(j*.5);pts.push({id:String(j*n+i+1),x,y,z})}for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const a=j*n+i,b=a+1,c=a+n,d=c+1;faces.push([a,b,d],[a,d,c])}loadModel({pts,faces,unit:'м',label:'Демонстраційна поверхня'});setStatus('Демонстраційну поверхню завантажено.')}
+function demo(){const n=31,pts=[],faces=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=i*2,y=j*2,dx=x-30,dy=y-30;let z=100+0.012*x+0.004*y-0.78*Math.exp(-(dx*dx+dy*dy)/190);z+=0.0008*Math.sin(i*.8)*Math.cos(j*.5);pts.push({id:String(j*n+i+1),x,y,z})}for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const a=j*n+i,b=a+1,c=a+n,d=c+1;faces.push([a,b,d],[a,d,c])}loadModel({pts,faces,unit:'м',label:'Демонстраційна поверхня'});setStatus('Показано приклад.')}
 function parseLandXML(txt){
  const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.querySelector('parsererror'))throw Error('Файл не є коректним XML.');
  const root=doc.documentElement,metric=[...doc.getElementsByTagName('*')].find(e=>e.localName==='Metric'),imperial=[...doc.getElementsByTagName('*')].find(e=>e.localName==='Imperial'),unitAttr=(root.getAttribute('linearUnit')||(metric&&metric.getAttribute('linearUnit'))||(imperial&&imperial.getAttribute('linearUnit'))||'').toLowerCase();let factor=1,unit='м';if(unitAttr.includes('millimeter')){factor=.001;unit='мм → м'}else if(unitAttr.includes('centimeter')){factor=.01;unit='см → м'}else if(unitAttr.includes('foot')){factor=.3048;unit='ft → м'}else if(unitAttr.includes('inch')){factor=.0254;unit='in → м'}else if(unitAttr.includes('meter')){factor=1;unit='м'}else unit='м (прийнято)';
@@ -188,13 +209,13 @@ function draw3d(){
  if(anim)drawFlowParticles(pts)
 }
 ['showEdges','showContours','showFlow','showStreams','showBasins','showCandidates','showOutlets','showPoints','depth','area'].forEach(id=>$(id).addEventListener('change',()=>{if(model&&['depth','area'].includes(id)){analyse();showSelected()}draw()}));
-$('fitBtn').onclick=fit;$('zoomIn').onclick=()=>{if(viewMode==='3d')zoom3d=Math.min(zoom3d*1.25,12);else scale*=1.2;draw()};$('zoomOut').onclick=()=>{if(viewMode==='3d')zoom3d=Math.max(zoom3d/1.25,.08);else scale/=1.2;draw()};
-$('planTab').onclick=()=>setView('plan');$('threeTab').onclick=()=>setView('3d');function setView(v){viewMode=v;$('planTab').classList.toggle('active',v==='plan');$('threeTab').classList.toggle('active',v==='3d');draw()}
-$('flowBtn').onclick=()=>{if(!model){setStatus('Спочатку завантажте поверхню або демонстраційний приклад.',true);return}anim=!anim;$('flowBtn').classList.toggle('active',anim);$('flowBtn').textContent=anim?'Зупинити анімацію':'Анімація стоку';if(anim){if(!model.flowPaths?.length){setStatus('Для цієї поверхні не побудовано ліній стоку.',true);anim=false;$('flowBtn').classList.remove('active');$('flowBtn').textContent='Анімація стоку';return}animate()}};function animate(){if(!anim)return;animFrame=(animFrame+1)%100000;draw();animRequest=requestAnimationFrame(animate)}
-canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=e.deltaY<0?1.1:.9;if(viewMode==='3d')zoom3d=Math.max(.08,Math.min(12,zoom3d*factor));else scale*=factor;draw()},{passive:false});canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y,rx:rot.x,ry:rot.y};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(viewMode==='3d'){rot.y=drag.ry+dx*.008;rot.x=Math.max(-1.4,Math.min(1.4,drag.rx+dy*.008))}else{offset.x=drag.ox+dx;offset.y=drag.oy+dy}draw()});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
-function csv(){const rows=[['ID','X_East_m','Y_North_m','Z_m','Depth_m','Area_m2','Volume_m3','Spill_elevation_m','Catchment_vertices']];basins.forEach(b=>{const p=model.pts[b.low];rows.push([b.id,p.x,p.y,p.z,b.depth,b.area,b.volume,b.spill,b.catchment])});const blob=new Blob(['\uFEFF'+rows.map(r=>r.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='surface-drainage-results.csv';a.click();URL.revokeObjectURL(url)}$('csvBtn').onclick=csv;
-const oldLoad=loadModel; // keep all model initialization in one place
-const original=loadModel;
+$('fitBtn').onclick=fit;$('zoomIn').onclick=()=>{if(viewMode==='3d')zoom3d=Math.min(zoom3d*1.25,12);else zoomPlan(1.2);draw()};$('zoomOut').onclick=()=>{if(viewMode==='3d')zoom3d=Math.max(zoom3d/1.25,.08);else zoomPlan(1/1.2);draw()};
+// План збільшується навколо вибраної точки, інакше поверхня з великими координатами зникає з екрана.
+function zoomPlan(k,x=canvas.clientWidth/2,y=canvas.clientHeight/2){scale*=k;offset.x=x-(x-offset.x)*k;offset.y=y-(y-offset.y)*k}
+$('planTab').onclick=()=>setView('plan');$('threeTab').onclick=()=>setView('3d');function setView(v){viewMode=v;$('planTab').setAttribute('aria-pressed',String(v==='plan'));$('threeTab').setAttribute('aria-pressed',String(v==='3d'));draw()}
+$('flowBtn').onclick=()=>{if(!model){setStatus('Спершу відкрийте поверхню або приклад.',true);return}anim=!anim;$('flowBtn').classList.toggle('active',anim);$('flowBtn').textContent=anim?'Зупинити анімацію':'Анімація стоку';if(anim){if(!model.flowPaths?.length){setStatus('Для цієї поверхні не побудовано ліній стоку.',true);anim=false;$('flowBtn').classList.remove('active');$('flowBtn').textContent='Анімація стоку';return}animate()}};function animate(){if(!anim)return;animFrame=(animFrame+1)%100000;draw();animRequest=requestAnimationFrame(animate)}
+canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=e.deltaY<0?1.1:.9;if(viewMode==='3d')zoom3d=Math.max(.08,Math.min(12,zoom3d*factor));else zoomPlan(factor,e.offsetX,e.offsetY);draw()},{passive:false});canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y,rx:rot.x,ry:rot.y};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(viewMode==='3d'){rot.y=drag.ry+dx*.008;rot.x=Math.max(-1.4,Math.min(1.4,drag.rx+dy*.008))}else{offset.x=drag.ox+dx;offset.y=drag.oy+dy}draw()});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+function csv(){const rows=[['ID','X_East_m','Y_North_m','Z_m','Depth_m','Area_m2','Volume_m3','Spill_elevation_m','Catchment_m2']];basins.forEach(b=>{const p=model.pts[b.low];rows.push([b.id,p.x,p.y,p.z,b.depth,b.area,b.volume,b.spill,b.catchment])});const blob=new Blob(['\uFEFF'+rows.map(r=>r.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='surface-drainage-results.csv';a.click();URL.revokeObjectURL(url)}$('csvBtn').onclick=csv;
 })();
 </script>
 </body></html>
