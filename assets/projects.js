@@ -116,9 +116,12 @@ const VKProjects = (() => {
     status: TEXT, notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })),
     infos: list(TEXT), sources: list(TEXT), rows: list(pair)
   });
-  // Схеми ділянок підключених калькуляторів.
-  const CALCULATORS = { "water-pressure": { item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS, results: WATER_PRESSURE_RESULTS, checks: WATER_PRESSURE_CHECKS } };
+  // Схеми ділянок підключених калькуляторів. dataVersion — найновіша відома версія структури даних калькулятора.
+  const CALCULATORS = { "water-pressure": { dataVersion: 1, item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS, results: WATER_PRESSURE_RESULTS, checks: WATER_PRESSURE_CHECKS } };
   const CALCULATOR_ID = oneOf(...Object.keys(CALCULATORS));
+  // Розрахунок новішої версії сайту може лежати в базі, коли вкладку давно не оновлювали. Його лише показуємо.
+  const supports = ({ calculatorId, adapterDataVersion }) => Object.hasOwn(CALCULATORS, calculatorId) && !(Number.isInteger(adapterDataVersion) && adapterDataVersion > CALCULATORS[calculatorId].dataVersion);
+  const NEWER_CALCULATION = "Цей розрахунок створено новішою версією сайту. Оновіть сторінку.";
 
   const itemList = (calculatorId) => (value, path, replaced) => {
     const items = list(CALCULATORS[calculatorId].item, LIMITS.items)(value, path, replaced);
@@ -147,6 +150,22 @@ const VKProjects = (() => {
     calculationTitle: NAME, object: NAME, system: NAME, baseRevisionId: nullable(ID), items: itemList(id),
     editing: record({ itemId: nullable(ID), inputs: CALCULATORS[id].inputs, changed: BOOL })
   }));
+  // Спільна частина знімка, яку можна показати, не знаючи калькулятора. Решту полів пропускаємо; null — показати нічого.
+  const part = (fields) => (value, path, replaced) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) wrong(path, "має бути запис");
+    return Object.fromEntries(Object.entries(fields).map(([key, type]) => [key, type(value[key], `${path}.${key}`, replaced)]));
+  };
+  const VIEW_SUMMARY = part({ itemCount: COUNT, warningCount: COUNT, values: list(part(same("key label text unit", TEXT))) });
+  const VIEW = part({
+    calcVersion: TEXT, methodVersion: TEXT, datasets: list(part({ id: TEXT, sourceVersion: nullable(TEXT), embedded: BOOL })), summary: VIEW_SUMMARY,
+    table: part({ columns: list(part(same("title unit", TEXT))), rows: list(list(TEXT)) }),
+    items: list(part({
+      title: NAME, complete: BOOL, status: TEXT, notes: TEXT, rows: list(pair), infos: list(TEXT), sources: list(TEXT),
+      checks: list(part({ cls: LEVEL, ...same("label title detail source", TEXT) })), warnings: list(part({ cls: LEVEL, text: TEXT }))
+    }), LIMITS.items)
+  });
+  const viewWith = (type) => (value) => { try { return type(value, "snapshot", []); } catch { return null; } };
+  const viewSnapshot = viewWith(VIEW), viewSummary = viewWith(VIEW_SUMMARY);
   // Повідомлення між сторінкою калькулятора та її ізольованою копією, яка перераховує збережені ділянки.
   const COMPARE = {
     request: ({ inputs }) => record({ type: oneOf("vk-compare"), protocol: oneOf(1), nonce: ID, items: list(record({ itemId: ID, inputs }), LIMITS.items) }),
@@ -218,7 +237,7 @@ const VKProjects = (() => {
     if (newer(file.formatVersion, FORMAT_VERSION)) fail("newer-version", NEWER);
     if (file.formatVersion !== FORMAT_VERSION) wrong("formatVersion", "невідома версія формату");
     const items = (key) => Array.isArray(file.payload?.[key]) ? file.payload[key] : [];
-    const unknown = (x) => typeof x?.calculatorId === "string" && !Object.hasOwn(CALCULATORS, x.calculatorId);
+    const unknown = (x) => typeof x?.calculatorId === "string" && !supports(x);
     if (items("revisions").some((x) => newer(x?.snapshot?.snapshotVersion, SNAPSHOT_VERSION) || unknown(x?.snapshot)) ||
       items("calculations").some(unknown) || items("drafts").some((x) => newer(x?.draftVersion, DRAFT_VERSION) || unknown(x))) fail("newer-version", NEWER);
   }
@@ -378,6 +397,8 @@ const VKProjects = (() => {
     const need = async (store, id, message) => await result(store.get(id)) ?? fail("not-found", message, { id });
     const needProject = (s, id) => need(s.projects, id, "Проєкт не знайдено: можливо, його видалено в іншій вкладці.");
     const needCalculation = (s, id) => need(s.calculations, id, "Розрахунок не знайдено: можливо, його видалено в іншій вкладці.");
+    const supported = async (s, calculation) => supports({ calculatorId: calculation.calculatorId, adapterDataVersion: (await result(s.revisions.get(calculation.currentRevisionId)))?.adapterDataVersion });
+    const needSupported = async (s, calculation) => await supported(s, calculation) || fail("newer-version", NEWER_CALCULATION, { id: calculation.id });
     const needActive = (value, message) => value.trashedAt === null || fail("in-trash", message, { id: value.id });
     const needActiveProject = async (s, id) => { const project = await needProject(s, id); needActive(project, "Проєкт у кошику. Спершу відновіть його."); return project; };
     const needMeta = (value, metaVersion, what) => value.metaVersion === metaVersion || fail("conflict", `${what} уже змінено в іншій вкладці. Перегляньте актуальні дані й повторіть.`, { current: value });
@@ -467,7 +488,7 @@ const VKProjects = (() => {
     });
     const describe = async (s, calculation) => {
       const revision = await result(s.revisions.get(calculation.currentRevisionId));
-      return { ...calculation, revisionCount: revision.number, savedAt: revision.createdAt, calcVersion: revision.calcVersion, summary: revision.summary };
+      return { ...calculation, revisionCount: revision.number, savedAt: revision.createdAt, calcVersion: revision.calcVersion, summary: revision.summary, supported: supports({ calculatorId: calculation.calculatorId, adapterDataVersion: revision.adapterDataVersion }) };
     };
     const getProject = (id) => read(async (s) => {
       const project = await needProject(s, id), calculations = await ofProject(s.calculations, id);
@@ -524,6 +545,7 @@ const VKProjects = (() => {
       const replaced = [], values = patchOf({ ...LABEL_FIELDS, order: COUNT }, patch, "calculation", replaced);
       const calculation = await write(async (s) => {
         const current = await needCalculation(s, id), at = now();
+        await needSupported(s, current);
         needMeta(current, metaVersion, "Розрахунок");
         needActive(current, "Розрахунок у кошику. Спершу відновіть його.");
         const project = await needActiveProject(s, current.projectId);
@@ -539,6 +561,7 @@ const VKProjects = (() => {
       const replaced = [], values = title === undefined ? {} : patchOf(LABEL_FIELDS, { title }, "calculation", replaced);
       const saved = await write(async (s) => {
         const source = await needCalculation(s, id);
+        await needSupported(s, source);
         needActive(source, "Розрахунок у кошику. Спершу відновіть його.");
         const project = await needActiveProject(s, source.projectId);
         const { snapshot } = await result(s.snapshots.get(source.currentRevisionId));
@@ -559,6 +582,7 @@ const VKProjects = (() => {
     async function nextRevision({ calculationId, baseRevisionId, comment, draftId = null }, snapshotOf, restoredFromRevisionId = null) {
       return write(async (s) => {
         const calculation = await needCalculation(s, calculationId), at = now();
+        await needSupported(s, calculation);
         needActive(calculation, "Розрахунок у кошику. Спершу відновіть його або збережіть як новий.");
         const project = await needActiveProject(s, calculation.projectId);
         if (calculation.currentRevisionId !== baseRevisionId) fail("conflict", "Розрахунок уже збережено в іншій вкладці. Збережіть свої зміни як новий розрахунок або відкрийте актуальну редакцію.", { currentRevisionId: calculation.currentRevisionId });
@@ -585,7 +609,9 @@ const VKProjects = (() => {
       return { ...await nextRevision({ calculationId, baseRevisionId, comment: text }, async (s) => {
         const source = await need(s.revisions, revisionId, "Редакцію не знайдено.");
         if (source.calculationId !== calculationId) wrong("revisionId", "редакція іншого розрахунку");
-        return (await result(s.snapshots.get(revisionId))).snapshot;
+        const { snapshot } = await result(s.snapshots.get(revisionId));
+        if (!supports(snapshot)) fail("newer-version", NEWER_CALCULATION);
+        return snapshot;
       }, revisionId), replaced };
     }
     async function setRevisionComment(revisionId, comment) {
@@ -594,6 +620,7 @@ const VKProjects = (() => {
         const current = await need(s.revisions, revisionId, "Редакцію не знайдено.");
         current.comment = text;
         const calculation = await needCalculation(s, current.calculationId);
+        await needSupported(s, calculation);
         await touch(s, await needProject(s, calculation.projectId), now());
         s.revisions.put(current);
         return current;
@@ -664,7 +691,7 @@ const VKProjects = (() => {
     }
     const listDrafts = ({ projectId, calculationId } = {}) => read(async (s) => {
       const all = await result(calculationId ? s.drafts.index("calculationId").getAll(calculationId) : projectId ? s.drafts.index("projectId").getAll(projectId) : s.drafts.getAll());
-      return all.map(({ items, editing, ...x }) => ({ ...x, itemCount: items.length, unfinishedItem: editing.changed })).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+      return all.map(({ items, editing, ...x }) => ({ ...x, itemCount: items?.length ?? 0, unfinishedItem: !!editing?.changed, supported: supports(x) })).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
     });
     const getDraft = (draftId) => read((s) => need(s.drafts, draftId, "Чернетку не знайдено: можливо, її продовжили або відкинули в іншій вкладці."));
     const discardDraft = (draftId) => write(async (s) => {
@@ -675,6 +702,7 @@ const VKProjects = (() => {
     // Залишена чернетка переходить до цієї вкладки під новим draftId. Дві вкладки не заберуть її одночасно.
     const continueDraft = (draftId) => write(async (s) => {
       const draft = await need(s.drafts, draftId, "Чернетку вже продовжили або відкинули в іншій вкладці.");
+      if (!supports(draft)) fail("newer-version", "Цю чернетку створено новішою версією сайту. Оновіть сторінку.");
       await touchWorkspace(s);
       draft.draftId = newId();
       s.drafts.add(draft);
@@ -691,7 +719,10 @@ const VKProjects = (() => {
         for (const calculation of calculations) for (const revision of (await ofCalculation(s.revisions, calculation.id)).sort((a, b) => a.number - b.number)) {
           revisions.push({ ...revisionForFile(revision), snapshot: (await result(s.snapshots.get(revision.id))).snapshot });
         }
-        groups.push({ project: projectForFile(project), calculations: calculations.map(calculationForFile), revisions, drafts: wholeWorkspace ? await ofProject(s.drafts, project.id) : [] });
+        const drafts = wholeWorkspace ? await ofProject(s.drafts, project.id) : [];
+        // Часткового файла не робимо: у ньому непомітно бракувало б розрахунку.
+        if (![...calculations, ...revisions.map((x) => x.snapshot), ...drafts].every(supports)) fail("newer-version", `Файл не створено: у проєкті «${project.name}» є розрахунок, створений новішою версією сайту. Оновіть сторінку й повторіть.`);
+        groups.push({ project: projectForFile(project), calculations: calculations.map(calculationForFile), revisions, drafts });
       }
       return groups;
     }
@@ -834,5 +865,5 @@ const VKProjects = (() => {
     try { return await navigator.storage.estimate(); } catch { return null; }
   }
 
-  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
+  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, supports, viewSnapshot, viewSummary, NEWER_CALCULATION, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
 })();

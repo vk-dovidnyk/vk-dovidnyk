@@ -123,7 +123,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
-<script src="assets/projects.js?v=67c95bb8"></script>
+<script src="assets/projects.js?v=9157cff3"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
@@ -145,6 +145,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const quoted = (text) => `«${text}»`;
   const explain = (error) => error instanceof VKProjects.ProjectsError ? error.message : `Несподівана помилка: ${error?.message ?? error}`;
   const replacedNote = (replaced) => replaced?.length ? ` Пошкоджені символи замінено в полях: ${[...new Set(replaced)].join(", ")}.` : "";
+  // Розрахунок новішої версії сайту сторінка лише показує: назву, дати та спільну частину знімка.
+  const calculatorName = (x) => Object.hasOwn(CALCULATORS, x.calculatorId) ? CALCULATORS[x.calculatorId].name : "Невідомий калькулятор";
   const calculatorUrl = (calculatorId, kind, id) => `${CALCULATORS[calculatorId].page}#${kind}=${id}`;
 
   const state = { store: null, stopped: false, project: null, calculations: [], drafts: [], fieldState: "" };
@@ -251,7 +253,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     })));
   }
 
-  function resultOf({ itemCount, warningCount, values }) {
+  function resultOf(summary) {
+    if (!summary) return ["—"];
+    const { itemCount, warningCount, values } = summary;
     // Одиниця не відривається від числа й не ділиться на два рядки.
     const unit = (x) => "\u00a0" + x.unit.replace("/", "/\u2060"), out = [], text = (x) => `${x.label} = ${x.text}${unit(x)}`, [a, b] = values;
     if (itemCount === 1) out.push(...values.map((x) => el("span", {}, text(x))));
@@ -302,6 +306,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
   function calculationRows(x, number) {
     const drafts = state.drafts.filter((d) => d.calculationId === x.id), id = `title-${x.id}`;
+    const history = button(revisions(x.revisionCount), () => showHistory(x), { className: "link", key: `history:${x.id}`, label: `Історія ${quoted(x.title)}: ${revisions(x.revisionCount)}` });
+    const remove = button("Видалити", () => trashCalculation(x), { key: `trash:${x.id}`, label: `Видалити ${quoted(x.title)}` });
+    const noted = () => drafts.map((d, i) => el("tr", { className: "draft" + (i < drafts.length - 1 ? " has-draft" : "") }, el("td", { colSpan: 6 }, draftNote(d))));
+    if (!x.supported) return [el("tr", { className: drafts.length ? "has-draft" : "" },
+      el("td", { className: "no" }, String(number)),
+      el("td", {}, calculatorName(x), x.system && el("span", { className: "sub" }, `Система ${x.system}`)),
+      el("td", { className: "name" }, el("strong", {}, x.title), el("span", { className: "sub warn" }, VKProjects.NEWER_CALCULATION), keyed(el("a", { href: location.href, onclick(event) { event.preventDefault(); location.reload(); } }, "Оновити сторінку"), `reload:${x.id}`)),
+      el("td", { className: "main-result" }, resultOf(VKProjects.viewSummary(x.summary))),
+      el("td", {}, day(x.savedAt), el("br"), history),
+      el("td", { className: "do" }, remove)), ...noted()];
     const title = keyed(el("input", { id, value: x.title, autocomplete: "off" }), id), error = el("p", { className: "field-error", id: id + "-error", hidden: true });
     title.setAttribute("aria-label", `Назва розрахунку ${number}`);
     title.dataset.calculation = x.id;
@@ -312,18 +326,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     open.setAttribute("aria-label", `Відкрити ${quoted(x.title)}`);
     const row = el("tr", { className: drafts.length ? "has-draft" : "" },
       el("td", { className: "no" }, String(number)),
-      el("td", {}, CALCULATORS[x.calculatorId].name, x.system && el("span", { className: "sub" }, `Система ${x.system}`),
+      el("td", {}, calculatorName(x), x.system && el("span", { className: "sub" }, `Система ${x.system}`),
         button("Об’єкт і система", () => editLabels(x), { className: "link", key: `labels:${x.id}`, label: `Об’єкт і система для ${quoted(x.title)}` })),
       el("td", { className: "name" }, title, error),
       el("td", { className: "main-result" }, resultOf(x.summary)),
-      el("td", {}, day(x.savedAt), el("br"), button(revisions(x.revisionCount), () => showHistory(x), { className: "link", key: `history:${x.id}`, label: `Історія ${quoted(x.title)}: ${revisions(x.revisionCount)}` })),
-      el("td", { className: "do" }, open, button("Копія", () => copy(x), { key: `copy:${x.id}`, label: `Копія ${quoted(x.title)}` }), button("Видалити", () => trashCalculation(x), { key: `trash:${x.id}`, label: `Видалити ${quoted(x.title)}` })));
-    return [row, ...drafts.map((d, i) => el("tr", { className: "draft" + (i < drafts.length - 1 ? " has-draft" : "") }, el("td", { colSpan: 6 }, draftNote(d))))];
+      el("td", {}, day(x.savedAt), el("br"), history),
+      el("td", { className: "do" }, open, button("Копія", () => copy(x), { key: `copy:${x.id}`, label: `Копія ${quoted(x.title)}` }), remove));
+    return [row, ...noted()];
   }
   function draftNote(x) {
     const about = `${x.calculationId ? "Незбережена чернетка" : `Незбережена чернетка ${quoted(x.calculationTitle || "без назви")}`} від ${when(x.savedAt)}: ${segments(x.itemCount)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.`;
     const note = el("div", { className: "project-note draft" }, line("", about + (x.active ? " Її зараз відкрито в іншій вкладці." : x.active === null ? ` ${DRAFT_UNCHECKED} Спершу закрийте інші вкладки цього проєкту.` : "")));
-    if (!x.active) note.append(el("div", { className: "actions" }, keyed(el("a", { className: "btn", href: calculatorUrl(x.calculatorId, "draft", x.draftId) }, "Продовжити"), `continue:${x.draftId}`),
+    if (!x.supported) note.append(line("", "Її створено новішою версією сайту. Оновіть сторінку."));
+    else if (!x.active) note.append(el("div", { className: "actions" }, keyed(el("a", { className: "btn", href: calculatorUrl(x.calculatorId, "draft", x.draftId) }, "Продовжити"), `continue:${x.draftId}`),
       button("Відкинути", () => askWithDrafts(async () => (await state.store.listDrafts({ projectId: x.projectId })).filter((d) => d.draftId === x.draftId), { title: "Відкинути чернетку?", text: ["Незбережені зміни зникнуть назавжди. Збережені редакції лишаться."], submit: "Відкинути", danger: true, async work() { await state.store.discardDraft(x.draftId); await refresh(); } }), { key: `discard:${x.draftId}` })));
     return note;
   }
@@ -568,6 +583,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 
   /* ---------- Історія редакцій ---------- */
 
+  const isKnown = (x, r) => x.supported && VKProjects.supports({ calculatorId: x.calculatorId, adapterDataVersion: r.adapterDataVersion });
   async function showHistory(x) {
     if (state.stopped) return;
     remember();
@@ -585,7 +601,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       line("small", "Збережені редакції не змінюються й не видаляються. Нова редакція зі старої не прибирає наступних."),
       said,
       el("ol", { className: "revisions" }, list.map((r) => {
-        const current = r.id === calculation.currentRevisionId, id = `comment-${r.id}`, comment = el("input", { id, value: r.comment, autocomplete: "off" }), state_ = line("saved-state", "");
+        const current = r.id === calculation.currentRevisionId, known = isKnown(x, r), summary = known ? r.summary : VKProjects.viewSummary(r.summary), id = `comment-${r.id}`, comment = el("input", { id, value: r.comment, autocomplete: "off" }), state_ = line("saved-state", "");
         state_.setAttribute("role", "status");
         const save = async () => {
           if (comment.value === r.comment) return;
@@ -594,9 +610,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
         };
         comment.addEventListener("change", save);
         return el("li", {},
-          el("div", {}, el("strong", {}, `Редакція ${r.number}${current ? ", чинна" : ""}`), line("small", `${when(r.createdAt)} · калькулятор ${r.calcVersion}${r.restoredFromRevisionId ? ` · створено з редакції ${number.get(r.restoredFromRevisionId)}` : ""}`), el("div", { className: "main-result" }, resultOf(r.summary))),
-          el("div", { className: "actions" }, button("Переглянути", () => showRevision(x, r)), !current && button("Створити нову редакцію з цієї", () => restoreRevision(x, calculation, r, say))),
-          el("div", { className: "field" }, el("label", { htmlFor: id }, "Коментар"), comment, state_));
+          el("div", {}, el("strong", {}, `Редакція ${r.number}${current ? ", чинна" : ""}`), line("small", `${when(r.createdAt)} · калькулятор ${r.calcVersion}${r.restoredFromRevisionId ? ` · створено з редакції ${number.get(r.restoredFromRevisionId)}` : ""}`), el("div", { className: "main-result" }, resultOf(summary))),
+          el("div", { className: "actions" }, button("Переглянути", () => showRevision(x, r, say)), known && !current && button("Створити нову редакцію з цієї", () => restoreRevision(x, calculation, r, say))),
+          x.supported ? el("div", { className: "field" }, el("label", { htmlFor: id }, "Коментар"), comment, state_) : r.comment && line("", `Коментар: ${r.comment}`));
       })),
       el("div", { className: "actions" }, button("Закрити", closeDialog, { className: "btn primary" }))
     ], { wide: true });
@@ -618,9 +634,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     }
   }
   // Перегляд складається лише зі збереженого знімка: калькулятор не запускається, числа не перераховуються.
-  async function showRevision(x, r) {
+  async function showRevision(x, r, say) {
     let snapshot;
     try { snapshot = await state.store.getSnapshot(r.id); } catch (error) { closeDialog(); return failed(error); }
+    if (!isKnown(x, r) && !(snapshot = VKProjects.viewSnapshot(snapshot))) return say(new VKProjects.ProjectsError("newer-version", "Ця версія сайту не може показати збережені числа редакції. Оновіть сторінку."));
     const cells = (tag, list) => el("tr", {}, list.map((c) => el(tag, {}, c)));
     const { table, items, datasets } = snapshot;
     openDialog([el("div", { className: "view" },
@@ -636,7 +653,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
   function itemView(item) {
     const list = (title, values) => values.length ? [el("h3", {}, title), el("ul", {}, values)] : [];
-    const rows = item.rows.length ? item.rows : [["Труба", item.adopted.pipe], ["Q, л/с", item.display.Q], ["v, м/с", item.display.v], ["HΣ, м", item.display.H]].filter(([, value]) => value);
+    const rows = item.rows.length || !item.display ? item.rows : [["Труба", item.adopted.pipe], ["Q, л/с", item.display.Q], ["v, м/с", item.display.v], ["HΣ, м", item.display.H]].filter(([, value]) => value);
     return el("div", { className: "item" },
       !item.complete && line("warn", "Лише перегляд: у цьому записі недостатньо вихідних даних."),
       item.status && line("", item.status),
