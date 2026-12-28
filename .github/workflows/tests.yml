@@ -17,6 +17,8 @@ jobs:
         run: node --test tests/library.test.mjs
       - name: Розрахункове ядро
         run: node --test tests/water-pressure-core.test.mjs
+      - name: Дощовий стік з покрівлі, розрахункове ядро
+        run: node --test tests/roof-runoff-core.test.mjs
       - name: Браузер для перевірки сторінки
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
@@ -29,6 +31,8 @@ jobs:
         run: node --test tests/sewer-checks.test.mjs
       - name: Водоспоживання в браузері
         run: node --test tests/water-consumption.test.mjs
+      - name: Дощовий стік з покрівлі, сторінка і звіти
+        run: node --test tests/roof-runoff-page.test.mjs
       - name: Безпека сторінок і старі записи відомостей
         run: node --test tests/site-safety.test.mjs
       - name: Сховище проєктів і файли
