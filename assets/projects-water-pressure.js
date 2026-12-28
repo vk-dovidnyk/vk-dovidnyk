@@ -25,6 +25,10 @@ const VKWaterPressure = (() => {
     "PIPE-DN-OD": "Дата файла невідома", "PIPE-PE-PRESSURE": "Дата файла невідома", "PIPE-STEEL-8943": "2019", "PIPE-STEEL-8936": "2019", "HYD-VISCOSITY": null,
     "DBN74-K": "Актуалізований текст зі Зміною № 1", "NORM-VELOCITY": "Актуалізовані тексти зі Змінами № 1", "OWNER-DECISIONS": "26.12.2026"
   };
+  // Чи відкрито чернетку в іншій вкладці: true — так, false — ні, null — браузер не вміє цього перевірити.
+  const draftActivity = async (draftId) => { const active = await VKProjects.activeDrafts().catch(() => null); return active && active.has(draftId); };
+  const DRAFT_OPENED = "Чернетку зараз відкрито в іншій вкладці, тому її не змінено. Збережіть там зміни або закрийте ту вкладку й повторіть.";
+  const DRAFT_UNCHECKED = "Цей браузер не дає перевірити, чи чернетку відкрито в іншій вкладці.";
   const COMPARE_TIMEOUT = 20000, COMPARE_BATCH = 50, DRAFT_DELAY = 800;
 
   const versionParts = (version) => version.split(".").map(Number);
@@ -221,7 +225,7 @@ const VKWaterPressure = (() => {
     if (host.COMPARE_MODE) { answerComparisons(host); return null; }
 
     // calculation === null: звичайна відомість або чернетка, з якої ще немає збереженої редакції.
-    const state = { project: null, calculation: null, revision: null, baseItems: [], items: [], draftId: VKProjects.newId(), labels: { title: "", object: "", system: "" }, draftSavedAt: null, draftError: "", changeNo: 0, writtenNo: 0, drafts: [], openedElsewhere: false, stopped: "", notice: "", ready: false, leaving: false };
+    const state = { project: null, calculation: null, revision: null, baseItems: [], items: [], draftId: VKProjects.newId(), labels: { title: "", object: "", system: "" }, draftSavedAt: null, draftError: "", changeNo: 0, writtenNo: 0, drafts: [], openedElsewhere: false, stopped: "", notice: "", confirmDraft: null, ready: false, leaving: false };
     const itemByRecord = new WeakMap();
     let storePromise = null, lock = null, draftTimer = 0, draftWork = Promise.resolve();
 
@@ -326,7 +330,7 @@ const VKWaterPressure = (() => {
       const { project, calculation, revision, labels } = state, bar = $("projectBar");
       bar.hidden = false;
       $("saveToProject").disabled = !state.ready;
-      if (!project) return bar.replaceChildren(line("", state.notice || "Відкриваю розрахунок…"), ...(state.notice ? [el("div", { className: "actions" }, leave())] : []));
+      if (!project) return bar.replaceChildren(line("", state.notice || "Відкриваю розрахунок…"), ...(state.notice ? [el("div", { className: "actions" }, ...(state.confirmDraft ? [button("Інші вкладки закрито, продовжити", state.confirmDraft, true)] : []), leave())] : []));
       const place = [labels.object && `об’єкт ${labels.object}`, labels.system && `система ${labels.system}`].filter(Boolean).join(", ");
       const head = el("div", { className: "project-name" },
         el("p", { className: "small" }, "Проєкт ", projectLink(project, quoted(project.name))),
@@ -356,20 +360,28 @@ const VKWaterPressure = (() => {
     // Чернетки, що лишилися після закриття чи збою. Чернетку з іншої відкритої вкладки не чіпаємо.
     function draftNotes() {
       return state.drafts.map((x) => {
-        const text = `Є незбережена чернетка від ${when(x.savedAt)}: ${count(x.itemCount)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.` + (x.active === null ? " Можливо, її відкрито в іншій вкладці." : "");
+        const text = `Є незбережена чернетка від ${when(x.savedAt)}: ${count(x.itemCount)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.` + (x.active === null ? ` ${DRAFT_UNCHECKED} Спершу закрийте інші вкладки цього проєкту.` : "");
         return el("div", { className: "project-note draft" }, el("p", {}, text), el("div", { className: "actions" },
           button("Продовжити чернетку", () => continueDraft(x.draftId)), button("Відкинути", () => discardDraft(x.draftId))));
       });
     }
     async function loadDrafts() {
-      const store = await openStore(), active = await VKProjects.activeDrafts(), drafts = await store.listDrafts({ calculationId: state.calculation.id });
+      const store = await openStore(), active = await VKProjects.activeDrafts().catch(() => null), drafts = await store.listDrafts({ calculationId: state.calculation.id });
       state.drafts = drafts.filter((x) => x.draftId !== state.draftId && !active?.has(x.draftId)).map((x) => ({ ...x, active: active ? false : null }));
     }
+    // Стан перевіряється в мить натискання: перелік на екрані міг застаріти. Коли перевірити неможливо, вирішує людина, окремою згодою.
+    async function mayTakeDraft(draftId) {
+      const activity = await draftActivity(draftId);
+      if (activity === null) return confirm(`${DRAFT_UNCHECKED} Підтвердьте, що інші вкладки цього проєкту закрито. Інакше зміни в них можуть загубитися.`);
+      if (activity) { await loadDrafts(); notify(DRAFT_OPENED); }
+      return !activity;
+    }
     async function discardDraft(draftId) {
-      if (!confirm("Відкинути цю чернетку назавжди? Збережені редакції лишаться.")) return;
+      if (!await mayTakeDraft(draftId) || !confirm("Відкинути цю чернетку назавжди? Збережені редакції лишаться.")) return;
       try { await (await openStore()).discardDraft(draftId); await loadDrafts(); render(); } catch (error) { notify(explain(error)); }
     }
     async function continueDraft(draftId) {
+      if (!await mayTakeDraft(draftId)) return;
       if (unsaved() && !confirm("У цій вкладці вже є незбережені зміни. Замінити їх чернеткою?")) return;
       try {
         clearTimeout(draftTimer);
@@ -403,11 +415,12 @@ const VKWaterPressure = (() => {
 
     /* ----- Відкриття ----- */
 
-    async function openProjectPage() {
+    async function openProjectPage(othersClosed = false) {
       const [, kind, id] = /^#(calculation|draft)=(.*)$/.exec(location.hash);
+      Object.assign(state, { notice: "", confirmDraft: null });
       render();
       try {
-        const store = await openStore(), opened = kind === "calculation" ? await store.getCalculation(id) : await openDraft(store, id);
+        const store = await openStore(), opened = kind === "calculation" ? await store.getCalculation(id) : await openDraft(store, id, othersClosed);
         if (opened) await showCalculation(store, opened);
         else await takeLock();
         render();
@@ -430,10 +443,17 @@ const VKWaterPressure = (() => {
       showComparison(items);
     }
     // Чернетка без збереженої редакції, наприклад з аварійного файла. Після перезавантаження стара вкладка може ще тримати позначку.
-    async function openDraft(store, id) {
-      for (let i = 0; (await VKProjects.activeDrafts())?.has(id); i++) {
-        if (i === 5) throw new VKProjects.ProjectsError("opened", "Цю чернетку вже відкрито в іншій вкладці.");
+    async function openDraft(store, id, othersClosed = false) {
+      let activity;
+      for (let i = 0; (activity = await draftActivity(id)); i++) {
+        if (i === 5) throw new VKProjects.ProjectsError("opened", DRAFT_OPENED);
         await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      if (activity === null && !othersClosed) {
+        await store.getDraft(id);
+        state.notice = `${DRAFT_UNCHECKED} Закрийте інші вкладки цього проєкту, потім підтвердьте це кнопкою. Доти чернетку не буде змінено.`;
+        state.confirmDraft = () => openProjectPage(true);
+        return null;
       }
       const draft = await store.continueDraft(id), { project } = await store.getProject(draft.projectId);
       state.project = project;

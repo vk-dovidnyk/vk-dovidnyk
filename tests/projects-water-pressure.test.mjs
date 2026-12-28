@@ -428,6 +428,42 @@ test("чернетка: автозапис до секунди, продовже
   assert.deepEqual(await store(page, "async (s) => (await s.listDrafts()).length"), 0);
 });
 
+test("чернетка без Web Locks: без окремої згоди її не забирають і не відкидають", async () => {
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { value: undefined, configurable: true }));
+  const { page: first, id } = await twoSections();
+  await first.close();
+  const editor = await openCalculation(id);
+  await editor.locator("[data-edit]").nth(1).click();
+  await fill(editor, { flow: 9.5 });
+  await shown(editor, "Чернетку записано о");
+  const page = await openCalculation(id), drafts = () => store(page, "async (s) => Promise.all((await s.listDrafts()).map((x) => s.getDraft(x.draftId)))");
+  assert.match(await bar(page), /не дає перевірити, чи чернетку відкрито в іншій вкладці\. Спершу закрийте інші вкладки/);
+  const before = await drafts();
+  assert.equal(before.length, 1);
+  page.agree = false;
+  for (const name of ["Продовжити чернетку", "Відкинути"]) {
+    page.asked.length = 0;
+    await barButton(page, name).click();
+    await page.waitForTimeout(300);
+    assert.equal(page.asked.length, 1, name);
+    assert.match(page.asked[0], /Підтвердьте, що інші вкладки цього проєкту закрито/);
+    assert.deepEqual(await drafts(), before, name);
+  }
+  assert.deepEqual(await cells(page, 6), ["10", "8"]);
+  page.agree = true;
+  await editor.close();
+  await barButton(page, "Продовжити чернетку").click();
+  await page.waitForFunction(() => document.getElementById("flow").value === "9.5");
+  await page.reload();
+  await shown(page, "Є незбережена чернетка");
+  page.asked.length = 0;
+  await barButton(page, "Відкинути").click();
+  await page.waitForFunction(() => !document.getElementById("projectBar").textContent.includes("незбережена чернетка"));
+  // Згода про вкладки окрема від згоди відкинути чернетку.
+  assert.equal(page.asked.length, 2);
+  assert.deepEqual(await drafts(), []);
+});
+
 // Затримує запис чернеток: транзакція не завершується, доки window.hold не стане false або "abort".
 const holdDrafts = (page) => page.evaluate(() => {
   const put = IDBObjectStore.prototype.put;

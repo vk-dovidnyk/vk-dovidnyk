@@ -242,6 +242,7 @@ test("видалення назавжди: пропонує копію, без �
   const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця"), calc("Двір")] }]);
   await byKey(page, `trash:${ids["Двір"]}`).click();
   await byKey(page, `forever:${ids["Двір"]}`).click();
+  await page.waitForSelector("#dialog h2");
   assert.match(await text(page, "#dialog"), /Повернути їх буде неможливо/);
   const whole = await save(page, () => inDialog(page, "Зберегти всі проєкти у файл").click());
   assert.match(whole.name, /^VK-usi-proekty-\d{4}-\d\d-\d\d\.vk-workspace\.json$/);
@@ -407,16 +408,103 @@ test("шлях інженера: калькулятор, проєкт, «Від�
   assert.match(page.url(), /#project=[0-9a-f-]{36}$/);
 });
 
-test("чернетку, відкриту в іншій вкладці, сторінка не дає забрати чи відкинути", { skip: process.env.BROWSER === "webkit" && "перевірка залежить від Web Locks між вкладками" }, async () => {
-  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]);
-  const editor = await open(`${CALCULATOR}#calculation=${ids["Вулиця"]}`);
+// Браузер без Web Locks: сторінка не може знати, чи чернетку відкрито деінде.
+const withoutLocks = () => context.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { value: undefined, configurable: true }));
+const drafts = (page) => store(page, "async (s) => Promise.all((await s.listDrafts()).map((x) => s.getDraft(x.draftId)))");
+async function editElsewhere(id) {
+  const editor = await open(`${CALCULATOR}#calculation=${id}`);
   await editor.waitForSelector("#projectBar h2");
   await editor.fill("#flow", "11");
   await editor.waitForFunction(() => document.getElementById("projectBar").textContent.includes("Чернетку записано"));
+  return editor;
+}
+
+test("чернетку, відкриту в іншій вкладці, не можна забрати, відкинути чи видалити з розрахунком", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]), id = ids["Вулиця"];
+  const editor = await editElsewhere(id);
   await page.reload();
   await page.waitForSelector(".project-note.draft");
   assert.match(await text(page, ".project-note.draft"), /зараз відкрито в іншій вкладці/);
   assert.equal(await page.locator(".project-note.draft .btn").count(), 0);
+  const before = await drafts(page);
+  // Пряме посилання на чужу чернетку теж її не забирає.
+  const direct = await open(`${CALCULATOR}#draft=${before[0].draftId}`);
+  await direct.waitForFunction(() => document.getElementById("projectBar").textContent.includes("зараз відкрито в іншій вкладці"));
+  await direct.close();
+  await byKey(page, `trash:${id}`).click();
+  await byKey(page, `forever:${id}`).click();
+  await said(page, "Чернетку зараз відкрито в іншій вкладці, тому нічого не змінено");
+  assert.equal(await page.locator("#dialog[open]").count(), 0);
+  assert.deepEqual(await drafts(page), before);
+  // Вкладку закрито: звичайні дії знову доступні, без додаткової згоди.
+  await editor.close({ runBeforeUnload: false });
+  await page.waitForFunction(async () => !(await VKProjects.activeDrafts()).size);
+  await byKey(page, `restore:${id}`).click();
+  await page.locator('[data-key^="discard:"]').click();
+  assert.equal(await page.locator("#ask-agree").count(), 0);
+  await page.click("#dialog [type=submit]");
+  await closed(page);
+  assert.deepEqual(await drafts(page), []);
+});
+
+test("без Web Locks чернетку не відкинуто й не видалено, доки людина не підтвердить закриття інших вкладок", async () => {
+  await withoutLocks();
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]), id = ids["Вулиця"];
+  await editElsewhere(id);
+  await page.reload();
+  await page.waitForSelector(".project-note.draft");
+  assert.equal(await page.evaluate(() => VKProjects.activeDrafts()), null);
+  assert.match(await text(page, ".project-note.draft"), /не дає перевірити, чи чернетку відкрито в іншій вкладці\. Спершу закрийте інші вкладки/);
+  const before = await drafts(page), refuse = async () => {
+    await page.click("#dialog [type=submit]");
+    await page.waitForSelector(".dialog-error:not([hidden])");
+    assert.match(await text(page, ".dialog-error"), /Спершу підтвердьте: «Інші вкладки цього проєкту закрито»/);
+    assert.deepEqual(await drafts(page), before);
+    await inDialog(page, "Скасувати").click();
+    await closed(page);
+    assert.deepEqual(await drafts(page), before);
+  };
+  assert.equal(before.length, 1);
+  await page.locator('[data-key^="discard:"]').click();
+  await refuse();
+  await byKey(page, `trash:${id}`).click();
+  await byKey(page, `forever:${id}`).click();
+  await refuse();
+  await byKey(page, "trash-project").click();
+  await byKey(page, `forever:${ids["Селище"]}`).click();
+  await refuse();
+  await byKey(page, `restore:${ids["Селище"]}`).click();
+  await byKey(page, `restore:${id}`).click();
+  await page.locator('[data-key^="discard:"]').click();
+  await page.check("#ask-agree");
+  await page.click("#dialog [type=submit]");
+  await closed(page);
+  assert.deepEqual(await drafts(page), []);
+});
+
+test("без Web Locks «Продовжити» забирає чернетку лише після підтвердження в калькуляторі", async () => {
+  await withoutLocks();
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]);
+  const editor = await editElsewhere(ids["Вулиця"]);
+  await page.reload();
+  const before = await drafts(page), ask = async () => {
+    await page.getByRole("link", { name: "Продовжити" }).click();
+    await page.getByRole("button", { name: "Інші вкладки закрито, продовжити" }).waitFor();
+    assert.match(await text(page, "#projectBar"), /не дає перевірити[\s\S]*Доти чернетку не буде змінено/);
+    assert.deepEqual(await drafts(page), before);
+  };
+  await ask();
+  await page.goBack();
+  await page.waitForSelector(".project-note.draft");
+  assert.deepEqual(await drafts(page), before);
+  await editor.close({ runBeforeUnload: false });
+  await ask();
+  await page.getByRole("button", { name: "Інші вкладки закрито, продовжити" }).click();
+  await page.waitForSelector("#projectBar h2");
+  assert.equal(await page.inputValue("#flow"), "11");
+  const [after] = await drafts(page);
+  assert.notEqual(after.draftId, before[0].draftId);
+  assert.deepEqual([after.items, after.editing], [before[0].items, before[0].editing]);
 });
 
 test("дві вкладки: чужа зміна поля не затирається, застаріле видалення не виконується", async () => {

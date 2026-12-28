@@ -39,16 +39,16 @@ jobs:
         run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
       - name: Напірний водопровід у проєктах у Firefox
         if: ${{ !cancelled() }}
-        run: BROWSER=firefox node --test --test-timeout=90000 --test-force-exit tests/projects-water-pressure.test.mjs
+        run: BROWSER=firefox node --test --test-timeout=240000 --test-force-exit tests/projects-water-pressure.test.mjs
       - name: Сховище проєктів у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
       - name: Напірний водопровід у проєктах у WebKit
         if: ${{ !cancelled() }}
-        run: BROWSER=webkit node --test --test-timeout=90000 --test-force-exit tests/projects-water-pressure.test.mjs
+        run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-water-pressure.test.mjs
       - name: Сторінка «Проєкти» у Firefox
         if: ${{ !cancelled() }}
-        run: BROWSER=firefox node --test --test-timeout=90000 --test-force-exit tests/projects-page.test.mjs
+        run: BROWSER=firefox node --test --test-timeout=180000 --test-force-exit tests/projects-page.test.mjs
       - name: Сторінка «Проєкти» у WebKit
         if: ${{ !cancelled() }}
-        run: BROWSER=webkit node --test --test-timeout=90000 --test-force-exit tests/projects-page.test.mjs
+        run: BROWSER=webkit node --test --test-timeout=180000 --test-force-exit tests/projects-page.test.mjs

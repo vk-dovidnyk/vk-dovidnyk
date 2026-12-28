@@ -39,6 +39,7 @@ main p{margin:0}
 .calcs .draft td{padding-top:0}.calcs .has-draft td{border-bottom:0}
 .link{padding:0;border:0;background:none;color:var(--accent);font:400 14px/1.5 var(--sans);text-align:left;text-decoration:underline;cursor:pointer}.link:hover{color:var(--ink)}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}a.btn:hover{border-color:var(--ink)}a.btn.primary{color:#fff}
+.agree{display:flex;align-items:center;gap:10px;min-height:var(--btn-h);cursor:pointer}.agree input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
 .dialog h2,.dialog h3{overflow-wrap:anywhere}
 .dialog .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .dialog.wide{width:min(980px,calc(100vw - 24px))}
@@ -103,7 +104,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 <div class="actions"><button class="btn" id="saveAll" type="button" disabled>Зберегти всі проєкти у файл</button></div>
 <details><summary>Як не втратити дані</summary><ul>
 <li id="persistence">Браузер може стерти дані сайтів, коли на пристрої бракує місця.</li>
-<li>Проєкти зникнуть, якщо очистити дані сайту, видалити профіль браузера або працювати у приватному вікні. Safari стирає їх, якщо 7 днів користуватися браузером і не відкривати цей сайт.</li>
+<li>Проєкти зникнуть, якщо очистити дані сайту, видалити профіль браузера або працювати у приватному вікні. Скільки браузер зберігає дані, залежить від нього самого та його налаштувань.</li>
+<li>Важливі проєкти регулярно зберігайте у резервний файл.</li>
 <li>В іншому браузері чи на іншому комп’ютері цих проєктів не видно. Щоб перенести їх, збережіть файл і відкрийте його там.</li>
 <li>Дані не зашифровано: їх бачить кожен, хто користується цим самим профілем браузера.</li>
 </ul></details>
@@ -166,6 +168,32 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     try { await savingFields; await work(state.store); } catch (error) { await failed(error); } finally { working = false; }
   }
 
+  /* ---------- Чернетки й інші вкладки ----------
+     true — чернетку редагують в іншій вкладці, false — ні, null — браузер не вміє цього перевірити. */
+
+  const activeDrafts = () => VKProjects.activeDrafts().catch(() => null);
+  const DRAFT_OPENED = "Чернетку зараз відкрито в іншій вкладці, тому нічого не змінено. Збережіть там зміни або закрийте ту вкладку й повторіть.";
+  const DRAFT_UNCHECKED = "Цей браузер не дає перевірити, чи чернетку відкрито в іншій вкладці.";
+  async function activityOf(drafts) {
+    if (!drafts.length) return false;
+    const active = await activeDrafts();
+    return active && drafts.some((x) => active.has(x.draftId));
+  }
+  // Вікно для дії, яка видаляє чернетки. list повертає їх щоразу заново: перелік на екрані міг застаріти.
+  async function askWithDrafts(list, { text, work, ...options }) {
+    if (state.stopped) return;
+    let activity;
+    try { activity = await activityOf(await list()); } catch (error) { return failed(error); }
+    if (activity) { notify(DRAFT_OPENED, { bad: true }); return refresh(); }
+    ask({ ...options, text: activity === null ? [...text, `${DRAFT_UNCHECKED} Якщо її ще редагують, зміни можуть загубитися.`] : text, agree: activity === null ? "Інші вкладки цього проєкту закрито" : "",
+      async work(values) {
+        const last = await activityOf(await list());
+        // Згоди ще не питали, якщо чернетка з'явилася, поки вікно було відкрите.
+        if (last || (last === null && activity !== null)) throw new VKProjects.ProjectsError("opened", last ? DRAFT_OPENED : `${DRAFT_UNCHECKED} Закрийте це вікно й повторіть.`);
+        return work(values);
+      } });
+  }
+
   /* ---------- Читання й показ ---------- */
 
   const selectedId = () => /^#project=([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
@@ -183,7 +211,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     }
     // Адреса завжди називає відкритий проєкт: після оновлення сторінки він лишиться на місці.
     select(chosen?.id ?? null);
-    const [opened, drafts, active] = chosen ? await Promise.all([store.getProject(chosen.id), store.listDrafts({ projectId: chosen.id }), VKProjects.activeDrafts()]) : [null, [], null];
+    const [opened, drafts, active] = chosen ? await Promise.all([store.getProject(chosen.id), store.listDrafts({ projectId: chosen.id }), activeDrafts()]) : [null, [], null];
     const typing = unsavedFields().length > 0;
     const focused = document.activeElement?.dataset?.key;
     Object.assign(state, { workspace, projects });
@@ -288,9 +316,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
   function draftNote(x) {
     const about = `${x.calculationId ? "Незбережена чернетка" : `Незбережена чернетка ${quoted(x.calculationTitle || "без назви")}`} від ${when(x.savedAt)}: ${segments(x.itemCount)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.`;
-    const note = el("div", { className: "project-note draft" }, line("", about + (x.active ? " Її зараз відкрито в іншій вкладці." : x.active === null ? " Можливо, її відкрито в іншій вкладці." : "")));
+    const note = el("div", { className: "project-note draft" }, line("", about + (x.active ? " Її зараз відкрито в іншій вкладці." : x.active === null ? ` ${DRAFT_UNCHECKED} Спершу закрийте інші вкладки цього проєкту.` : "")));
     if (!x.active) note.append(el("div", { className: "actions" }, keyed(el("a", { className: "btn", href: calculatorUrl(x.calculatorId, "draft", x.draftId) }, "Продовжити"), `continue:${x.draftId}`),
-      button("Відкинути", () => ask({ title: "Відкинути чернетку?", text: ["Незбережені зміни зникнуть назавжди. Збережені редакції лишаться."], submit: "Відкинути", danger: true, async work() { await state.store.discardDraft(x.draftId); await refresh(); } }), { key: `discard:${x.draftId}` })));
+      button("Відкинути", () => askWithDrafts(async () => (await state.store.listDrafts({ projectId: x.projectId })).filter((d) => d.draftId === x.draftId), { title: "Відкинути чернетку?", text: ["Незбережені зміни зникнуть назавжди. Збережені редакції лишаться."], submit: "Відкинути", danger: true, async work() { await state.store.discardDraft(x.draftId); await refresh(); } }), { key: `discard:${x.draftId}` })));
     return note;
   }
 
@@ -362,7 +390,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const remember = () => { if (!dialog.open) dialog.from = document.activeElement?.dataset?.key ?? null; };
 
   // fields: [ключ, підпис, значення, підказки]. work отримує значення полів; вікно закривається лише після успіху.
-  function ask({ title, text = [], fields = [], submit, danger = false, extra = [], work }) {
+  function ask({ title, text = [], fields = [], submit, danger = false, extra = [], agree = "", work }) {
     if (state.stopped) return;
     remember();
     const error = el("div", { className: "dialog-error", hidden: true });
@@ -374,11 +402,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       if (hints) input.setAttribute("list", hints.id);
       return el("div", { className: "field" }, el("label", { htmlFor: input.id }, label), input, hints);
     });
+    const agreed = agree && el("input", { type: "checkbox", id: "ask-agree" });
     const go = el("button", { type: "submit", className: danger ? "btn danger" : "btn primary" }, submit), cancel = button("Скасувати", closeDialog);
     const lock = (value) => { busy = value; go.disabled = cancel.disabled = value; go.textContent = value ? "Зачекайте…" : submit; };
-    openDialog([el("h2", { id: "dialogTitle" }, title), ...text.map((x) => line("", x)), ...inputs, ...extra, error, el("div", { className: "actions" }, go, cancel)], {
+    openDialog([el("h2", { id: "dialogTitle" }, title), ...text.map((x) => line("", x)), ...inputs, ...extra, agreed && el("label", { className: "agree" }, agreed, agree), error, el("div", { className: "actions" }, go, cancel)], {
       async onsubmit() {
         if (busy) return;
+        if (agreed && !agreed.checked) { error.textContent = `Спершу підтвердьте: «${agree}».`; error.hidden = false; return agreed.focus(); }
         lock(true);
         error.hidden = true;
         const values = Object.fromEntries([...dialog.querySelectorAll("input[data-name]")].map((x) => [x.dataset.name, x.value]));
@@ -453,14 +483,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   function deleteProjectForever(x) {
     const said = line("small", "");
     said.setAttribute("role", "status");
-    ask({ title: "Видалити проєкт назавжди?", text: [`Проєкт ${quoted(x.name)}, усі його розрахунки, редакції та чернетки зникнуть. Повернути їх буде неможливо.`, "Спершу збережіть копію у файл. Чернетки й розрахунки, які видалено окремо, входять лише до файла з усіма проєктами."],
+    askWithDrafts(() => state.store.listDrafts({ projectId: x.id }), { title: "Видалити проєкт назавжди?", text: [`Проєкт ${quoted(x.name)}, усі його розрахунки, редакції та чернетки зникнуть. Повернути їх буде неможливо.`, "Спершу збережіть копію у файл. Чернетки й розрахунки, які видалено окремо, входять лише до файла з усіма проєктами."],
       extra: [el("div", { className: "actions" }, button("Зберегти проєкт у файл", () => exportInto(said, () => state.store.exportProject(x.id))), button("Зберегти всі проєкти у файл", () => exportInto(said, () => state.store.exportWorkspace()))), said],
       submit: "Видалити назавжди", danger: true, async work() { await state.store.deleteProjectForever(x.id); await refresh(); notify(`Проєкт ${quoted(x.name)} видалено назавжди.`); } });
   }
   function deleteCalculationForever(x) {
     const said = line("small", "");
     said.setAttribute("role", "status");
-    ask({ title: "Видалити розрахунок назавжди?", text: [`Розрахунок ${quoted(x.title)}, усі його редакції та чернетки зникнуть. Повернути їх буде неможливо.`, "Спершу збережіть копію. Розрахунок із кошика входить лише до файла з усіма проєктами."],
+    askWithDrafts(() => state.store.listDrafts({ calculationId: x.id }), { title: "Видалити розрахунок назавжди?", text: [`Розрахунок ${quoted(x.title)}, усі його редакції та чернетки зникнуть. Повернути їх буде неможливо.`, "Спершу збережіть копію. Розрахунок із кошика входить лише до файла з усіма проєктами."],
       extra: [el("div", { className: "actions" }, button("Зберегти всі проєкти у файл", () => exportInto(said, () => state.store.exportWorkspace()))), said],
       submit: "Видалити назавжди", danger: true, async work() { await state.store.deleteCalculationForever(x.id); await refresh(); notify(`Розрахунок ${quoted(x.title)} видалено назавжди.`); } });
   }
