@@ -808,21 +808,6 @@ new ResizeObserver(()=>requestAnimationFrame(()=>{const w=$("scheme").clientWidt
 
 </script>
 
-<dialog class="dialog" id="saveDialog" aria-labelledby="saveTitle"><form id="saveForm" novalidate>
-<h2 id="saveTitle">Зберегти в проєкт</h2>
-<p class="small" id="saveContent"></p>
-<div class="dialog-note" id="savePending" hidden><p id="savePendingText"></p><button class="btn" type="button" id="savePendingAdd"></button></div>
-<div class="dialog-fields" id="saveFields">
-<div class="field"><label for="saveProject">Проєкт</label><select id="saveProject"></select></div>
-<div class="field" id="saveProjectNameField"><label for="saveProjectName">Назва нового проєкту</label><input id="saveProjectName" autocomplete="off"></div>
-<div class="field"><label for="saveCalculationTitle">Назва розрахунку</label><input id="saveCalculationTitle" autocomplete="off"></div>
-<div class="field half"><label for="saveObject">Об’єкт, необов’язково</label><input id="saveObject" list="saveObjects" placeholder="Наприклад, Будинок 1" autocomplete="off"><datalist id="saveObjects"></datalist></div>
-<div class="field half"><label for="saveSystem">Система, необов’язково</label><input id="saveSystem" list="saveSystems" placeholder="Наприклад, В1" autocomplete="off"><datalist id="saveSystems"></datalist></div>
-</div>
-<div class="field"><label for="saveComment">Коментар до редакції, необов’язково</label><input id="saveComment" autocomplete="off"></div>
-<div class="dialog-error" id="saveError" role="alert" hidden></div>
-<div class="actions"><button class="btn primary" type="submit" id="saveSubmit">Зберегти</button><button class="btn" type="button" id="saveCancel">Скасувати</button></div>
-</form></dialog>
 <div id="printReportRoot" aria-hidden="true"></div>
 <script>
 // Формули методики: ті самі на сторінці та в пояснювальній записці. Номери (К.1), (К.2) з ДБН, решта власні.
@@ -962,8 +947,9 @@ window.addEventListener('afterprint',()=>{const root=document.getElementById('pr
 run();markFormClean();
 </script>
 <script src="../assets/site.js"></script>
-<script src="../assets/projects.js?v=67c95bb8"></script>
-<script src="../assets/projects-water-pressure.js?v=0ff58be7"></script>
+<script src="../assets/projects.js?v=9157cff3"></script>
+<script src="../assets/projects-calculator.js?v=c47bcdad"></script>
+<script src="../assets/projects-water-pressure.js?v=cd68ee4e"></script>
 <script>
 // Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно.
 const projectsLoaded=typeof VKProjects!=="undefined"&&typeof VKWaterPressure!=="undefined";

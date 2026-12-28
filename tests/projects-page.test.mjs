@@ -256,6 +256,71 @@ test("історія: перегляд старої редакції та нов
   assert.equal(await byKey(page, `history:${ids["Вулиця"]}`).textContent(), "3 редакції");
 });
 
+// Вкладку давно не оновлювали, а новіша версія сайту вже записала розрахунок іншого калькулятора.
+test("розрахунок новішої версії сайту: видно назву, результат і редакції, дії над ним вимкнено", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Колектор", two, { object: "Вулиця Нова", system: "К1", comment: "Перша", more: [{ snapshot: one, comment: "Друга" }] }), calc("Вулиця")] }]);
+  const plant = (broken) => page.evaluate(({ id, broken }) => new Promise((resolve) => {
+    const request = indexedDB.open("vk-projects");
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction(["calculations", "revisions", "snapshots"], "readwrite"), s = (name) => tx.objectStore(name);
+      s("calculations").get(id).onsuccess = (e) => s("calculations").put({ ...e.target.result, calculatorId: "future-calc" });
+      s("revisions").index("calculationId").getAll(id).onsuccess = (e) => {
+        for (const x of e.target.result) {
+          s("revisions").put({ ...x, adapterDataVersion: 1, summary: broken ? "інша будова" : x.summary });
+          s("snapshots").get(x.id).onsuccess = ({ target: { result: y } }) => s("snapshots").put({ ...y, snapshot: { ...y.snapshot, calculatorId: "future-calc", adapterDataVersion: 1, summary: broken ? "інша будова" : y.snapshot.summary, items: y.snapshot.items.map(({ display, adopted, ...item }) => ({ ...item, steps: [] })) } });
+        }
+      };
+      tx.oncomplete = () => { db.close(); resolve(); };
+    };
+  }), { id: ids["Колектор"], broken });
+  await plant(false);
+  await page.reload();
+  await ready(page);
+  const row = page.locator("tr", { has: byKey(page, `history:${ids["Колектор"]}`) });
+  const shown = await row.innerText();
+  for (const value of ["Невідомий калькулятор", "Система К1", "Колектор", "Цей розрахунок створено новішою версією сайту. Оновіть сторінку.", "Оновити сторінку", one.summary.values[0].text, "2 редакції"]) assert.ok(shown.includes(value), value);
+  assert.match(await text(page, "#project"), /Вулиця Нова/);
+  assert.deepEqual([await row.locator("input").count(), await row.getByRole("button").allTextContents()], [0, ["2 редакції", "Видалити"]]);
+  assert.equal(await byKey(page, `copy:${ids["Вулиця"]}`).count(), 1, "сусідній розрахунок працює як завжди");
+  // Історія й перегляд лише для читання.
+  await byKey(page, `history:${ids["Колектор"]}`).click();
+  const items = page.locator("#dialog .revisions li");
+  await items.first().waitFor();
+  assert.deepEqual([await items.count(), await page.locator("#dialog input").count(), await page.getByRole("button", { name: "Створити нову редакцію з цієї" }).count()], [2, 0, 0]);
+  assert.match(await items.nth(1).innerText(), /Коментар: Перша/);
+  await items.first().getByRole("button", { name: "Переглянути" }).click();
+  await page.waitForSelector("#dialog .sheet");
+  assert.deepEqual(await page.locator("#dialog .sheet td").allTextContents(), one.table.rows[0]);
+  const view = await page.textContent("#dialog");
+  for (const value of [...one.items[0].rows.flat(), ...one.items[0].checks.map((x) => x.title)]) assert.ok(view.includes(value), value);
+  await inDialog(page, "Закрити").click();
+  // Файла з пропущеним розрахунком не буде.
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await byKey(page, "export").click();
+  await inDialog(page, "Сформувати файл").click();
+  await page.waitForFunction(() => document.getElementById("dialog").textContent.includes("Файл не створено: у проєкті «Селище» є розрахунок, створений новішою версією сайту. Оновіть сторінку й повторіть."));
+  await inDialog(page, "Скасувати").click();
+  assert.equal(downloads, 0);
+  // Калькулятор такий розрахунок теж не відкриває.
+  const calculator = await open(`${CALCULATOR}#calculation=${ids["Колектор"]}`);
+  await calculator.waitForFunction(() => document.body.innerText.includes("Цей розрахунок створено новішою версією сайту. Оновіть сторінку."));
+  // Кошик і повернення.
+  await byKey(page, `trash:${ids["Колектор"]}`).click();
+  await said(page, "Розрахунок «Колектор» перенесено в кошик");
+  await page.keyboard.press("Enter");
+  await said(page, "Розрахунок «Колектор» відновлено");
+  // Спільна частина теж нечитабельна: сторінка працює, числа не вигадує.
+  await plant(true);
+  await page.reload();
+  await ready(page);
+  assert.equal((await row.locator(".main-result").innerText()).trim(), "—");
+  await byKey(page, `history:${ids["Колектор"]}`).click();
+  await items.first().getByRole("button", { name: "Переглянути" }).click();
+  await page.waitForFunction(() => document.querySelector("#dialog .dialog-error:not([hidden])")?.textContent.includes("Оновіть сторінку"));
+  assert.equal(await page.locator("#dialog .sheet").count(), 0);
+});
+
 test("кошик: розрахунок, видалений раніше, не повертається разом із проєктом", async () => {
   const { page, ids } = await prepare([{ name: "Інший" }, { name: "Селище", calculations: [calc("Вулиця", one, { more: [{ snapshot: two }] }), calc("Двір")] }]);
   await byKey(page, `trash:${ids["Двір"]}`).click();

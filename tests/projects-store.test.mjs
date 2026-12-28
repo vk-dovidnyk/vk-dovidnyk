@@ -550,6 +550,104 @@ test("оновлення чекає на вкладку, яка не звіль�
   await finish(s);
 });
 
+// Записи новішої версії сайту: інший калькулятор або новіша структура даних знайомого. Перетворює просто в базі, бо сховище таких не створює.
+const fromFuture = (page, calculationId, kind) => page.evaluate(({ calculationId, kind }) => new Promise((resolve, reject) => {
+  const request = indexedDB.open("vk-projects");
+  request.onsuccess = () => {
+    const db = request.result, tx = db.transaction([...db.objectStoreNames], "readwrite"), s = (name) => tx.objectStore(name);
+    const mark = (x) => (kind === "calculator" ? { ...x, calculatorId: "future-calc", adapterDataVersion: 1 } : { ...x, adapterDataVersion: 2 });
+    const each = (name, work) => { s(name).openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; const next = work(c.value); if (next) c.update(next); c.continue(); }; };
+    each("calculations", (x) => x.id === calculationId && kind === "calculator" && { ...x, calculatorId: "future-calc" });
+    each("drafts", (x) => x.calculationId === calculationId && mark({ ...x, items: [{ future: true }], editing: { itemId: null, values: {} } }));
+    s("revisions").index("calculationId").getAll(calculationId).onsuccess = (e) => {
+      for (const x of e.target.result) {
+        s("revisions").put({ ...x, adapterDataVersion: kind === "calculator" ? 1 : 2, methods: [{ id: "future", version: "1.0" }] });
+        s("snapshots").get(x.id).onsuccess = ({ target: { result: { revisionId, snapshot } } }) => s("snapshots").put({ revisionId, snapshot: mark({ ...snapshot, methods: [], items: snapshot.items.map(({ display, adopted, ...item }) => ({ ...item, parameters: [{ key: "n1", text: "0,014" }] })) }) });
+      }
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+  };
+}), { calculationId, kind });
+
+for (const [kind, name] of [["calculator", "калькулятор"], ["data", "структура даних"]]) test(`розрахунок новішої версії сайту (${name}): видно, але не змінюється й не потрапляє у файл частково`, async () => {
+  const a = await start(), { page } = a, ids = await seed(page);
+  await page.evaluate(async ({ ids, second }) => {
+    const { project, calculations } = await store.getProject(ids.projectId);
+    await store.saveDraft(draftOf(project, calculations[0], second));
+    await store.createCalculation({ projectId: ids.projectId, title: "Знайомий", snapshot: second });
+    store.close();
+  }, { ids, second });
+  await fromFuture(page, ids.calculationId, kind);
+  const r = await page.evaluate(async ({ ids, first }) => {
+    const before = await dump();
+    window.store = await VKProjects.open();
+    const { project, calculations } = await store.getProject(ids.projectId), { calculation, revision } = await store.getCalculation(ids.calculationId);
+    const [draft] = await store.listDrafts(), old = (await store.listRevisions(ids.calculationId)).at(-1), view = VKProjects.viewSnapshot(await store.getSnapshot(revision.id));
+    const base = { calculationId: ids.calculationId, baseRevisionId: revision.id };
+    const refused = {};
+    for (const [what, work] of Object.entries({
+      rename: () => store.updateCalculation(ids.calculationId, calculation.metaVersion, { title: "Інша" }), copy: () => store.copyCalculation(ids.calculationId),
+      save: () => store.saveRevision({ ...base, snapshot: first }), restore: () => store.restoreRevision({ ...base, revisionId: old.id }),
+      comment: () => store.setRevisionComment(revision.id, "Примітка"), draft: () => store.continueDraft(draft.draftId, VKProjects.newId()),
+      exportProject: () => store.exportProject(ids.projectId), exportWorkspace: () => store.exportWorkspace()
+    })) refused[what] = await work().then(() => "немає помилки", (e) => [e.code, /Оновіть сторінку/.test(e.message)].join());
+    const untouched = VKProjects.canonicalJson(await dump()) === VKProjects.canonicalJson(before);
+    // Опис проєкту, сусідній розрахунок і кошик працюють; вміст невідомого розрахунку той самий.
+    await store.updateProject(ids.projectId, project.metaVersion, { place: "Київ" });
+    await store.updateCalculation(calculations[1].id, calculations[1].metaVersion, { title: "Перейменований" });
+    const trashed = await store.setCalculationTrashed(ids.calculationId, calculation.metaVersion, true), inTrash = await store.listTrashedCalculations();
+    const withoutIt = await store.exportProject(ids.projectId).then((x) => x.files.length), wholeRefused = await code(store.exportWorkspace());
+    await store.setCalculationTrashed(ids.calculationId, trashed.metaVersion, false);
+    const after = await dump(), own = (all) => VKProjects.canonicalJson([all.revisions.filter((x) => x.calculationId === ids.calculationId), all.snapshots.filter((x) => all.revisions.some((y) => y.id === x.revisionId && y.calculationId === ids.calculationId)), all.drafts]);
+    return { supported: calculations.map((x) => [x.title, x.supported]), draft: [draft.supported, draft.itemCount], view, refused, untouched, inTrash: inTrash.map((x) => x.supported), withoutIt, wholeRefused, same: own(after) === own(before) };
+  }, { ids, first });
+  assert.deepEqual(r.supported.map((x) => x[1]), [false, true]);
+  assert.deepEqual(r.draft, [false, 1]);
+  assert.deepEqual(r.view.table, second.table);
+  assert.deepEqual(r.view.items.map((x) => x.rows), second.items.map((x) => x.rows));
+  assert.deepEqual(r.refused, Object.fromEntries(["rename", "copy", "save", "restore", "comment", "draft", "exportProject", "exportWorkspace"].map((x) => [x, "newer-version,true"])));
+  assert.equal(r.untouched, true, "відкриття, перегляд і відмови нічого не записали");
+  assert.deepEqual([r.inTrash, r.withoutIt, r.wholeRefused, r.same], [[false], 1, "newer-version", true]);
+  await finish(a);
+});
+
+test("обірваний запис: невідомий розрахунок впорядковується лише за ключами, його дані не змінюються", async () => {
+  const a = await start(), { page } = a, ids = await seed(page);
+  await page.evaluate(() => store.close());
+  await fromFuture(page, ids.calculationId, "calculator");
+  const r = await page.evaluate(async (ids) => {
+    const before = await dump();
+    // Чинною лишилася попередня редакція, поруч є знімок без редакції.
+    await new Promise((resolve) => {
+      const request = indexedDB.open("vk-projects");
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction(["calculations", "snapshots"], "readwrite");
+        tx.objectStore("calculations").put({ ...before.calculations[0], currentRevisionId: before.revisions.find((x) => x.number === 1).id });
+        tx.objectStore("snapshots").add({ revisionId: VKProjects.newId(), snapshot: {} });
+        tx.oncomplete = () => { db.close(); resolve(); };
+      };
+    });
+    (await VKProjects.open()).close();
+    const after = await dump(), text = VKProjects.canonicalJson;
+    return [after.calculations[0].currentRevisionId === before.calculations[0].currentRevisionId, after.calculations[0].calculatorId, text(after.revisions) === text(before.revisions), text(after.snapshots) === text(before.snapshots)];
+  }, ids);
+  assert.deepEqual(r, [true, "future-calc", true, true]);
+  await finish(a);
+});
+
+test("файл із новішою структурою даних калькулятора відхиляється без жодного запису", async () => {
+  const a = await start();
+  const r = await a.page.evaluate(async (sample) => {
+    const newer = structuredClone(sample);
+    for (const x of newer.payload.revisions) x.snapshot.adapterDataVersion = 2;
+    const before = await dump(), refused = await store.importFile(toFile(await sealed(newer))).catch((e) => [e.code, /Оновіть сторінку/.test(e.message)]);
+    return [refused, VKProjects.canonicalJson(await dump()) === VKProjects.canonicalJson(before)];
+  }, sample);
+  assert.deepEqual(r, [["newer-version", true], true]);
+  await finish(a);
+});
+
 test("файл проєкту: без кошика й чернеток, у новому профілі дані ті самі", async () => {
   const a = await start(), ids = await seed(a.page, "Мережа: 1/2");
   const out = await a.page.evaluate(async ({ ids, second }) => {

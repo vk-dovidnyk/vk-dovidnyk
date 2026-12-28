@@ -102,7 +102,7 @@ async function twoSections() {
 
 test("файли проєктів підключено з номером, що відповідає їхньому вмісту", () => {
   const html = read("calculators/water-pressure.html");
-  for (const name of ["projects.js", "projects-water-pressure.js"]) {
+  for (const name of ["projects.js", "projects-calculator.js", "projects-water-pressure.js"]) {
     const hash = createHash("sha256").update(readFileSync(new URL("assets/" + name, root))).digest("hex").slice(0, 8);
     assert.ok(html.includes(`../assets/${name}?v=${hash}"`), `Файл ${name} змінено. На сторінці калькулятора вкажіть ?v=${hash}, щоб браузери не брали старий файл із пам'яті.`);
   }
