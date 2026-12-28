@@ -386,7 +386,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const closeDialog = () => dialog.close();
   dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
   // Після закриття вікна список міг перемалюватися, тоді браузер губить місце клавіатури.
-  dialog.addEventListener("close", () => { dialog.replaceChildren(); if (document.activeElement === document.body && dialog.from) document.querySelector(`[data-key="${CSS.escape(dialog.from)}"]`)?.focus({ preventScroll: true }); });
+  // WebKit інколи ще мить вважає сторінку недоступною й пропускає focus(), тому пробуємо й на наступних кадрах.
+  function returnFocus(tries) {
+    if (dialog.open || !dialog.from || document.activeElement !== document.body) return;
+    document.querySelector(`[data-key="${CSS.escape(dialog.from)}"]`)?.focus({ preventScroll: true });
+    if (tries > 1) requestAnimationFrame(() => returnFocus(tries - 1));
+  }
+  dialog.addEventListener("close", () => { dialog.replaceChildren(); returnFocus(5); });
   const remember = () => { if (!dialog.open) dialog.from = document.activeElement?.dataset?.key ?? null; };
 
   // fields: [ключ, підпис, значення, підказки]. work отримує значення полів; вікно закривається лише після успіху.
