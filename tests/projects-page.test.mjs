@@ -127,6 +127,26 @@ test("перше відвідування: порожній список, ств
   assert.equal(await text(page, "#projectTitle"), "Селище, черга 1");
 });
 
+test("після запису одного поля виділення й курсор у наступному полі лишаються на місці", async () => {
+  const page = await open();
+  await page.evaluate(async () => { const store = await VKProjects.open(); await store.createProject({ name: "Селище", client: "Замовник", place: "Полтава" }); store.close(); });
+  await page.reload();
+  await ready(page);
+  // Чекаємо, доки сторінка після запису створить поля заново: саме тоді губилося виділення.
+  const saved = async (change) => {
+    await page.evaluate(() => { document.querySelector("#project-code").dataset.old = "1"; });
+    await change();
+    await page.waitForFunction(() => !document.querySelector("#project-code").dataset.old);
+  };
+  await page.fill("#project-code", "24-017");
+  await saved(() => page.focus("#project-client").then(() => page.evaluate(() => document.activeElement.select())));
+  await page.keyboard.insertText("Нова назва");
+  assert.equal(await page.inputValue("#project-client"), "Нова назва");
+  await saved(() => page.focus("#project-place").then(() => page.evaluate(() => document.activeElement.setSelectionRange(3, 3))));
+  await page.keyboard.insertText("-");
+  assert.equal(await page.inputValue("#project-place"), "Пол-тава");
+});
+
 test("розрахунки поділено смугами за об'єктами, без об'єкта — звичайним списком", async () => {
   const { page } = await prepare([{ name: "Селище", calculations: [
     calc("Вулиця", two, { object: "Мережі", system: "В1" }), calc("Будинок", one, { object: "Будинок 1", system: "В2" }), calc("Без об'єкта"), calc("Провулок", one, { object: "Мережі" })

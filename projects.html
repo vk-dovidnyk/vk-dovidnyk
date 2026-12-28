@@ -214,7 +214,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     select(chosen?.id ?? null);
     const [opened, drafts, active] = chosen ? await Promise.all([store.getProject(chosen.id), store.listDrafts({ projectId: chosen.id }), activeDrafts()]) : [null, [], null];
     const typing = unsavedFields().length > 0;
-    const focused = document.activeElement?.dataset?.key;
+    const before = document.activeElement, focused = before?.dataset?.key;
     Object.assign(state, { workspace, projects });
     renderStorage(workspace, projects.length + trashed.length);
     renderList(projects, chosen?.id);
@@ -225,7 +225,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
       state.drafts = drafts.map((x) => ({ ...x, active: active ? active.has(x.draftId) : null }));
       renderProject();
     }
-    if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    const after = focused && document.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+    if (after) {
+      after.focus({ preventScroll: true });
+      // Поле створено заново: повертаємо й виділення, інакше новий текст допишеться до старого, а не замінить його.
+      if (after !== before && after.matches("input") && after.value === before.value) after.setSelectionRange(before.selectionStart, before.selectionEnd, before.selectionDirection);
+    }
   }
 
   const exportState = (last, version, what) => !last ? `${what} ще не формували.` : `${what} сформовано ${when(last.at)}.` + (last.dataVersion === version ? " Змін після цього немає." : " Після цього були зміни.");
