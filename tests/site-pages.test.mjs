@@ -161,10 +161,21 @@ test("про довідник: посилання, пункт меню та ши
   }
 });
 
+test("пункт меню «Моя бібліотека» є на сторінках нового вигляду й веде на сторінку бібліотеки", async () => {
+  for (const from of ["projects.html", "library.html", "index.html", "about.html", "methodology.html", "calculators/water-pressure.html", "calculators/sewer-hydraulics.html", "calculators/water-consumption-dbn-64.html", "calculators/pe-pipe-bending.html", "calculators/surface-drainage.html", "reference/pipe-tables.html", "reference/normative.html"]) {
+    const { context, page, errors } = await open(from);
+    await page.click("#menu >> text=Моя бібліотека");
+    assert.match(page.url(), /\/library\.html$/, from);
+    assert.equal(await page.locator("#menu [aria-current=page]").textContent(), "Моя бібліотека");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("пункт меню «Проєкти» є на сторінках нового вигляду й веде на сторінку проєктів", async () => {
   for (const from of ["index.html", "about.html", "methodology.html", "calculators/water-pressure.html", "calculators/sewer-hydraulics.html", "calculators/water-consumption-dbn-64.html", "calculators/pe-pipe-bending.html", "calculators/surface-drainage.html", "reference/pipe-tables.html", "reference/normative.html"]) {
     const { context, page, errors } = await open(from);
-    await page.click("#menu > a");
+    await page.click("#menu >> text=Проєкти");
     assert.match(page.url(), /\/projects\.html$/, from);
     assert.equal(await page.locator("#menu [aria-current=page]").textContent(), "Проєкти");
     for (const link of await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href))) assert.ok(existsSync(fileURLToPath("file://" + new URL(link).pathname)), link);

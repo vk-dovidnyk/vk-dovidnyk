@@ -35,6 +35,8 @@ jobs:
         run: node --test tests/projects-water-pressure.test.mjs
       - name: Сторінка «Проєкти»
         run: node --test tests/projects-page.test.mjs
+      - name: Сторінка «Моя бібліотека»
+        run: node --test tests/library-page.test.mjs
       - name: Firefox і WebKit
         if: ${{ !cancelled() }}
         run: npx playwright install --with-deps firefox webkit
@@ -56,3 +58,9 @@ jobs:
       - name: Сторінка «Проєкти» у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=180000 --test-force-exit tests/projects-page.test.mjs
+      - name: Сторінка «Моя бібліотека» у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/library-page.test.mjs
+      - name: Сторінка «Моя бібліотека» у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/library-page.test.mjs
