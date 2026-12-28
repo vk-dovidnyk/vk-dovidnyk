@@ -150,7 +150,8 @@ test("об'єкт, система й назва змінюються без но
   await page.click("#dialog [type=submit]");
   await closed(page);
   assert.equal(await page.locator(".strip").count(), 1);
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.key), `labels:${ids["Двір"]}`, "фокус повертається на ту саму кнопку");
+  // Фокус повертається на ту саму кнопку. Подія закриття вікна приходить на мить пізніше, ніж воно зникає.
+  await page.waitForFunction((key) => document.activeElement.dataset.key === key, `labels:${ids["Двір"]}`);
   await page.fill(`[id="title-${ids["Двір"]}"]`, "Двір, уточнено");
   await page.keyboard.press("Tab");
   await page.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");

@@ -34,8 +34,10 @@ jobs:
       - name: Сторінка «Проєкти»
         run: node --test tests/projects-page.test.mjs
       - name: Firefox і WebKit
+        if: ${{ !cancelled() }}
         run: npx playwright install --with-deps firefox webkit
       - name: Сховище проєктів у Firefox
+        if: ${{ !cancelled() }}
         run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
       - name: Напірний водопровід у проєктах у Firefox
         if: ${{ !cancelled() }}
