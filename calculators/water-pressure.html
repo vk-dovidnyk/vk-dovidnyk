@@ -801,7 +801,8 @@ function drawScheme(){
  $("schemeNote").textContent=known?"":"Введіть тиск на початку, і схема покаже трубу та тиск у кінці ділянки.";
 }
 let schemeWidth=0;
-new ResizeObserver(()=>{const w=$("scheme").clientWidth;if(w!==schemeWidth){schemeWidth=w;if(lastResult)drawScheme();}}).observe($("scheme"));
+// Перемальовуємо в наступному кадрі: зміна висоти просто під час вимірювання дає у Safari помилку ResizeObserver loop.
+new ResizeObserver(()=>requestAnimationFrame(()=>{const w=$("scheme").clientWidth;if(w!==schemeWidth){schemeWidth=w;if(lastResult)drawScheme();}})).observe($("scheme"));
 
 </script>
 
