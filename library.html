@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c6a83">
+<title>Моя бібліотека — ВК / ЗВК Довідник</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+section{display:flex;flex-direction:column;gap:14px}
+main p{margin:0}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 24px}
+.storage{gap:8px;padding:18px 20px;border-left:4px solid var(--accent)}
+.storage details{font-size:15px;color:var(--muted)}.storage summary{padding:4px 0;color:var(--ink);cursor:pointer}
+.storage ul{margin:4px 0 0;padding-left:22px}.storage li+li{margin-top:4px}
+.notice{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--tint);overflow-wrap:anywhere}
+.notice.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+.notice p{flex:1 1 320px}
+.start{max-width:760px}.start h2{font-size:20px}.start form{display:flex;flex-direction:column;gap:10px}
+.start hr{width:100%;margin:4px 0;border:0;border-top:1px solid var(--line)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}a.btn:hover{border-color:var(--ink)}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) 230px 230px;gap:12px 14px;align-items:end}
+.filters .find input{height:54px;padding:0 18px;border-radius:10px;font-size:17px}
+.filters select{height:54px;border-radius:10px;padding-left:12px}
+.agree{display:flex;align-items:center;gap:10px;min-height:var(--btn-h);cursor:pointer;font-size:15px}.agree input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
+.docs{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.docs li+li{border-top:1px solid var(--line)}
+.docs a{display:grid;grid-template-columns:minmax(0,1fr) 210px 24px;align-items:center;gap:4px 20px;padding:14px 20px;color:var(--ink);text-decoration:none}
+.docs a:hover{background:var(--tint)}.docs a:focus-visible{outline-offset:-3px}
+.docs a>*{min-width:0;overflow-wrap:anywhere}
+.docs strong{display:block;font-weight:600}.docs span{display:block;font-size:14px;color:var(--muted)}
+.docs .state b{display:block;font-weight:500}.docs .ok b{color:var(--ok)}.docs .bad b{color:var(--bad)}
+.docs svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.docs mark{background:#ffe9a8;color:inherit;border-radius:3px}
+#more{align-self:center}
+@media(max-width:1000px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters .find{grid-column:1/-1}}
+@media(max-width:760px){.panel{padding:16px}.docs a{grid-template-columns:minmax(0,1fr) 24px;padding:14px 16px}.docs .state{grid-row:2}.docs .state:empty{display:none}.docs svg{grid-area:1/2/3/3}}
+</style>
+<script>document.documentElement.classList.add("js")</script>
+<meta name="description" content="Пошук у власній бібліотеці книг і норм на Google Диску. Каталог лишається у вашому браузері, без реєстрації та сервера.">
+<link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/library.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="ВК / ЗВК Довідник">
+<meta property="og:title" content="Моя бібліотека — ВК / ЗВК Довідник">
+<meta property="og:description" content="Пошук у власній бібліотеці книг і норм на Google Диску. Каталог лишається у вашому браузері, без реєстрації та сервера.">
+<meta property="og:url" content="https://vk-dovidnyk.github.io/vk-dovidnyk/library.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Моя бібліотека — ВК / ЗВК Довідник">
+<meta name="twitter:description" content="Пошук у власній бібліотеці книг і норм на Google Диску. Каталог лишається у вашому браузері, без реєстрації та сервера.">
+</head>
+<body>
+<a class="skip" href="#main">До змісту</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="index.html"><img src="assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<div><a href="projects.html">Проєкти</a><a href="library.html" aria-current="page">Моя бібліотека</a></div>
+<div><p>Калькулятори</p><a href="calculators/water-pressure.html">Напірний водопровід</a><a href="calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="reference/pipe-tables.html">Гідравлічні таблиці</a><a href="map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="reference/normative.html">Нормативна база</a><a href="methodology.html">Методика карти</a><a href="about.html">Про довідник</a></div>
+</nav></div></div>
+<div class="content">
+<main id="main">
+<h1>Моя бібліотека</h1>
+<noscript><p class="panel">Щоб працювати з бібліотекою, увімкніть JavaScript у браузері.</p></noscript>
+<div class="notice" id="notice" hidden><p id="noticeText" role="status"></p><button class="btn" id="noticeClose" type="button">Закрити</button></div>
+<input id="fileInput" type="file" accept=".json,application/json" aria-label="Файл каталогу" hidden>
+
+<section class="panel start" id="start" aria-labelledby="startTitle" hidden>
+<h2 id="startTitle">Відкрийте каталог своєї бібліотеки</h2>
+<p>Каталог — це один невеликий файл зі списком ваших книг і норм та посиланнями на них. Самі книги лишаються на вашому Google Диску.</p>
+<div class="actions"><button class="btn primary" data-open type="button">Відкрити каталог із файла</button></div>
+<p class="small"><a href="https://github.com/vk-dovidnyk/vk-dovidnyk/blob/main/docs/LIBRARY_CATALOG_FORMAT.md">Як влаштований файл каталогу</a></p>
+<hr>
+<form id="folderForm" novalidate>
+<p>Каталогу ще немає? Збережіть посилання на свою теку й відкривайте її звідси.</p>
+<div class="field"><label for="folder">Посилання на теку Google Диска</label><input id="folder" type="url" inputmode="url" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…" aria-describedby="folderError"><p class="field-error" id="folderError" hidden></p></div>
+<div class="actions"><button class="btn" type="submit">Зберегти посилання</button></div>
+</form>
+<div class="actions" id="folderSaved" hidden><a class="btn" data-folder target="_blank" rel="noopener noreferrer">Тека на Диску</a><button class="btn" id="folderRemove" type="button">Прибрати посилання</button></div>
+</section>
+
+<div class="head" id="catalogHead" hidden><p class="small" id="about"></p><div class="actions"><a class="btn" data-folder target="_blank" rel="noopener noreferrer">Тека на Диску</a><button class="btn" data-open type="button">Оновити каталог</button></div></div>
+<section id="catalog" aria-label="Документи" hidden>
+<div class="filters">
+<div class="field find"><label for="q">Частина назви, автор або шифр</label><input id="q" type="search" autocomplete="off"></div>
+<div class="field"><label for="section">Розділ</label><select id="section"></select></div>
+<div class="field"><label for="topic">Тема</label><select id="topic"></select></div>
+</div>
+<div class="head"><p class="small" id="found" role="status"></p><label class="agree"><input type="checkbox" id="old" checked>Показувати нечинні й архівні</label></div>
+<ul class="docs" id="docs"></ul>
+<button class="btn" id="more" type="button" hidden>Показати ще</button>
+</section>
+
+<section class="panel storage" aria-label="Де зберігається каталог">
+<p>Каталог зберігається лише у вашому браузері. Реєстрації немає, на сервер нічого не надсилається.</p>
+<details><summary>Як це працює</summary><ul>
+<li>Документ відкривається на Google Диску в новій вкладці. Увійдіть у той обліковий запис Google, де лежить ваша тека.</li>
+<li>Хто може читати книги, вирішує Google Диск. Щоб їх бачили тільки ви, лишайте теку з обмеженим доступом.</li>
+<li>На іншому пристрої чи в іншому браузері відкрийте той самий файл каталогу ще раз.</li>
+<li>Коли додасте книги, відкрийте оновлений файл каталогу: він замінить попередній.</li>
+<li>Браузер може стерти дані сайту, тому зберігайте файл каталогу. Дані не зашифровано: їх бачить кожен, хто користується цим профілем браузера.</li>
+</ul></details>
+<div class="actions" id="removeRow" hidden><button class="btn" id="remove" type="button">Прибрати каталог із браузера</button></div>
+</section>
+</main>
+<footer>ВК / ЗВК Довідник. Інструменти для інженерів водопостачання та каналізації.</footer>
+</div>
+</div>
+<dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"><form method="dialog"><h2 id="dialogTitle">Прибрати каталог?</h2><p>Каталог і посилання на теку зникнуть із цього браузера. Файл каталогу й книги на Диску лишаться.</p><div class="actions"><button class="btn primary" value="remove">Прибрати</button><button class="btn" value="">Скасувати</button></div></form></dialog>
+<script src="assets/site.js"></script>
+<script>
+// Каталог особистої бібліотеки: читаємо з файла користувача, тримаємо в IndexedDB цього браузера, шукаємо на сторінці.
+// Формат файла: docs/LIBRARY_CATALOG_FORMAT.md. Увесь текст виводиться через textContent, тому назви з файла не стають розміткою.
+(() => {
+  "use strict";
+  const MAX_BYTES = 5 * 1024 * 1024, MAX_ITEMS = 20000, MAX_TEXT = 1000, MAX_LIST = 50, PAGE = 100;
+  const ARCHIVE = "Архівні редакції", STATUSES = ["", "valid", "invalid", "replaced", "unknown"];
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
+  const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+  const day = (text) => new Date(text).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+  /* ---------- Файл каталогу ---------- */
+
+  class CatalogError extends Error {}
+  // Приймаємо лише адреси Google Диска, щоб чужий файл каталогу не міг повести на сторонній сайт.
+  function driveUrl(value) {
+    let url;
+    try { url = new URL(value); } catch { return ""; }
+    return url.protocol === "https:" && ["drive.google.com", "docs.google.com"].includes(url.host) && !url.username && !url.password ? url.href : "";
+  }
+  const isDate = (value) => typeof value === "string" && /^\d{4}-\d\d-\d\d(T.*)?$/.test(value) && !Number.isNaN(Date.parse(value));
+  function parse(text) {
+    let raw;
+    try { raw = JSON.parse(text); } catch { throw new CatalogError("Файл пошкоджений або це не каталог бібліотеки."); }
+    if (raw?.format !== "vk-library") throw new CatalogError("Це не файл каталогу бібліотеки.");
+    if (raw.version !== 1) throw new CatalogError("Каталог має іншу версію формату, ця сторінка її не читає.");
+    if (!isDate(raw.createdAt)) throw new CatalogError("У каталозі немає дати створення.");
+    if (!Array.isArray(raw.items) || !raw.items.length) throw new CatalogError("У каталозі немає жодного документа.");
+    if (raw.items.length > MAX_ITEMS) throw new CatalogError(`У каталозі понад ${MAX_ITEMS} документів.`);
+    let rejected = 0;
+    const link = (value) => { if (value === undefined || value === null || value === "") return ""; const url = driveUrl(value); if (!url) rejected++; return url; };
+    const ids = new Set();
+    const items = raw.items.map((x, i) => {
+      const fail = (why) => { throw new CatalogError(`Документ № ${i + 1} у каталозі: ${why}.`); };
+      if (!x || typeof x !== "object") fail("запис пошкоджено");
+      const string = (key, required) => {
+        const value = x[key] ?? "";
+        if (typeof value !== "string" || value.length > MAX_TEXT) fail(`неправильне поле ${key}`);
+        if (required && !value.trim()) fail(`порожнє поле ${key}`);
+        return value.trim();
+      };
+      const strings = (key) => {
+        const value = x[key] ?? [];
+        if (!Array.isArray(value) || value.length > MAX_LIST || value.some((t) => typeof t !== "string" || t.length > MAX_TEXT)) fail(`неправильне поле ${key}`);
+        return value.map((t) => t.trim()).filter(Boolean);
+      };
+      const id = string("id", true);
+      if (ids.has(id)) fail("повторюється id");
+      ids.add(id);
+      const status = string("status"), checked = x.statusCheckedAt ?? null;
+      if (!STATUSES.includes(status)) fail("невідомий status");
+      if (checked !== null && !isDate(checked)) fail("неправильна дата statusCheckedAt");
+      return { id, title: string("title", true), author: string("author"), code: string("code"), year: string("year"), section: string("section", true), topics: strings("topics"),
+        status, statusCheckedAt: checked, replacedBy: string("replacedBy"), fileName: string("fileName", true), driveUrl: link(x.driveUrl), keywords: strings("keywords") };
+    });
+    return { catalog: { createdAt: raw.createdAt, folderUrl: link(raw.folderUrl), items }, rejected };
+  }
+
+  /* ---------- Сховище браузера: один запис { catalog, folderUrl } ---------- */
+
+  const db = () => new Promise((resolve, reject) => {
+    const request = indexedDB.open("vk-dovidnyk-library", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("library");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  async function storage(mode, work) {
+    const base = await db();
+    try {
+      return await new Promise((resolve, reject) => {
+        const transaction = base.transaction("library", mode), request = work(transaction.objectStore("library"));
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onerror = transaction.onabort = () => reject(transaction.error);
+      });
+    } finally { base.close(); }
+  }
+  // Повертає false, коли браузер не дозволив записати: каталог тоді працює до закриття сторінки.
+  async function save() {
+    try { await storage("readwrite", (s) => s.put({ catalog: state.catalog, folderUrl: state.folderUrl }, "current")); return true; } catch { return false; }
+  }
+  const NOT_SAVED = " Браузер не дозволив це зберегти, тому після закриття сторінки доведеться повторити.";
+
+  /* ---------- Пошук ---------- */
+
+  // Зводить написання до спільного вигляду: регістр, апостроф, и/і/ї/ы, е/є/ё/ьо, схожі латинські літери, різні тире.
+  // at[i] вказує, з якого місця вихідного тексту взято i-й знак: це потрібно, щоб підсвітити знайдене.
+  const SAME = { "і": "и", "ї": "и", "ы": "и", "є": "е", "э": "е", "ё": "е", "ґ": "г", "–": "-", "—": "-", "‑": "-", a: "а", b: "в", c: "с", e: "е", h: "н", i: "и", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х", y: "у" };
+  function fold(source) {
+    let text = "";
+    const at = [];
+    for (let i = 0; i < source.length; i++) {
+      let c = source[i].toLowerCase()[0];
+      if (c === "ь" && source[i + 1]?.toLowerCase() === "о") { text += "е"; at.push(i++); continue; }
+      if ("ьъ'’ʼ`\u0301".includes(c)) continue;
+      text += SAME[c] ?? (/\s/.test(c) ? " " : c);
+      at.push(i);
+    }
+    at.push(source.length);
+    return { text, at };
+  }
+  function marked(source, words) {
+    const { text, at } = fold(source), spans = [];
+    for (const w of words) for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + w.length)) spans.push([at[i], at[i + w.length]]);
+    spans.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    let end = 0;
+    for (const [from, to] of spans) if (from >= end) { out.push(source.slice(end, from), el("mark", {}, source.slice(from, to))); end = to; }
+    return [...out, source.slice(end)];
+  }
+
+  /* ---------- Показ ---------- */
+
+  const state = { catalog: null, folderUrl: "", rows: [], shown: PAGE };
+  function notify(text, bad = false) {
+    $("notice").hidden = !text;
+    $("notice").className = "notice" + (bad ? " bad" : "");
+    $("noticeText").textContent = text;
+  }
+  const outdated = (x) => x.status === "invalid" || x.status === "replaced" || x.section === ARCHIVE;
+  // Без прямого посилання відкриваємо пошук Диска за назвою файла.
+  const address = (x) => x.driveUrl || "https://drive.google.com/drive/search?q=" + encodeURIComponent(`title:"${x.fileName.replace(/"/g, " ")}"`);
+
+  function options(select, all, values) {
+    const chosen = select.value;
+    select.replaceChildren(el("option", { value: "" }, all), ...[...new Set(values)].map((x) => el("option", { value: x }, x)));
+    select.value = chosen;
+    if (select.selectedIndex < 0) select.value = "";
+  }
+  function render() {
+    const { catalog, folderUrl } = state;
+    $("start").hidden = !!catalog;
+    $("catalogHead").hidden = $("catalog").hidden = $("removeRow").hidden = !catalog;
+    $("folderForm").hidden = !!folderUrl;
+    $("folderSaved").hidden = !folderUrl;
+    for (const a of document.querySelectorAll("[data-folder]")) { a.hidden = !folderUrl; if (folderUrl) a.href = folderUrl; else a.removeAttribute("href"); }
+    if (!catalog) return;
+    $("about").textContent = `Каталог від ${day(catalog.createdAt)} · ${plural(catalog.items.length, "документ", "документи", "документів")}`;
+    options($("section"), "Усі розділи", catalog.items.map((x) => x.section));
+    options($("topic"), "Усі теми", catalog.items.flatMap((x) => x.topics).sort((a, b) => a.localeCompare(b, "uk")));
+    state.rows = catalog.items.map((x) => ({ x, text: fold([x.title, x.author, x.code, x.year, ...x.keywords].join(" \n ")).text }));
+    search();
+  }
+  function status(x) {
+    const checked = x.statusCheckedAt ? `перевірено ${day(x.statusCheckedAt)}` : "";
+    const [kind, title, about] = { valid: ["ok", "Чинний", checked || "дату перевірки не вказано"], invalid: ["bad", "Нечинний", checked], replaced: ["bad", x.replacedBy ? `Замінено: ${x.replacedBy}` : "Замінено", checked], unknown: ["", "Чинність не перевірено", ""] }[x.status] ?? ["", "", ""];
+    return el("span", { className: `state ${kind}` }, ...(title ? [el("b", {}, title)] : []), about);
+  }
+  function row(x, words) {
+    const about = [x.code && !x.title.includes(x.code) && x.code, x.author, x.year, x.section].filter(Boolean).join(" · ");
+    const a = el("a", { href: address(x), target: "_blank", rel: "noopener noreferrer" },
+      el("div", {}, el("strong", {}, ...marked(x.title, words)), el("span", {}, ...marked(about, words)), ...(x.driveUrl ? [] : [el("span", {}, "Відкриється пошук Диска за назвою файла")])), status(x));
+    a.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>');
+    return el("li", {}, a);
+  }
+  function search({ more = false } = {}) {
+    const before = more ? state.shown : 0;
+    state.shown = before + PAGE;
+    const words = fold($("q").value).text.split(" ").filter(Boolean), section = $("section").value, topic = $("topic").value, old = $("old").checked;
+    const list = state.rows.filter(({ x, text }) => words.every((w) => text.includes(w)) && (!section || x.section === section) && (!topic || x.topics.includes(topic)) && (old || !outdated(x))).map(({ x }) => x);
+    $("found").textContent = list.length ? `Знайдено: ${list.length}` : "Нічого не знайдено. Спробуйте коротше слово або приберіть фільтр.";
+    $("docs").hidden = !list.length;
+    if (!more) $("docs").replaceChildren();
+    $("docs").append(...list.slice(before, state.shown).map((x) => row(x, words)));
+    $("more").hidden = list.length <= state.shown;
+    if (more) $("docs").children[before]?.querySelector("a").focus();
+  }
+
+  /* ---------- Дії ---------- */
+
+  async function openFile(file) {
+    try {
+      if (file.size > MAX_BYTES) throw new CatalogError("Файл більший за 5 МБ.");
+      const { catalog, rejected } = parse(await file.text());
+      const replaced = !!state.catalog;
+      state.catalog = catalog;
+      state.folderUrl = catalog.folderUrl || state.folderUrl;
+      render();
+      const saved = await save();
+      notify(`${replaced ? "Каталог оновлено" : "Каталог відкрито"}: ${plural(catalog.items.length, "документ", "документи", "документів")}.` + (rejected ? ` Відхилено посилань, що ведуть не на Google Диск: ${rejected}.` : "") + (saved ? "" : NOT_SAVED), !saved);
+    } catch (error) {
+      notify((error instanceof CatalogError ? error.message : "Не вдалося прочитати файл.") + (state.catalog ? " Попередній каталог лишився без змін." : ""), true);
+    }
+  }
+  for (const button of document.querySelectorAll("[data-open]")) button.addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", async () => { const [file] = $("fileInput").files; if (file) await openFile(file); $("fileInput").value = ""; });
+  $("noticeClose").addEventListener("click", () => notify(""));
+  for (const id of ["q", "section", "topic", "old"]) $(id).addEventListener("input", () => search());
+  $("more").addEventListener("click", () => search({ more: true }));
+
+  function folderError(text) {
+    $("folderError").hidden = !text;
+    $("folderError").textContent = text;
+    if (text) { $("folder").setAttribute("aria-invalid", "true"); $("folder").focus(); } else $("folder").removeAttribute("aria-invalid");
+  }
+  $("folder").addEventListener("input", () => folderError(""));
+  $("folderForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const url = driveUrl($("folder").value.trim());
+    if (!url) return folderError("Вставте посилання, яке починається з https://drive.google.com/");
+    state.folderUrl = url;
+    $("folder").value = "";
+    render();
+    const saved = await save();
+    notify("Посилання на теку збережено." + (saved ? "" : NOT_SAVED), !saved);
+  });
+  async function clear(change, text) {
+    Object.assign(state, change);
+    render();
+    const saved = await save();
+    notify(saved ? text : "Браузер не дозволив змінити збережені дані. Очистьте дані цього сайту в налаштуваннях браузера.", !saved);
+  }
+  $("folderRemove").addEventListener("click", () => clear({ folderUrl: "" }, "Посилання на теку прибрано."));
+  $("remove").addEventListener("click", () => $("dialog").showModal());
+  $("dialog").addEventListener("close", () => {
+    if ($("dialog").returnValue !== "remove") return;
+    $("q").value = $("section").value = $("topic").value = "";
+    $("old").checked = true;
+    clear({ catalog: null, folderUrl: "", rows: [] }, "Каталог прибрано з цього браузера. Ваш файл і книги на Диску лишилися.");
+  });
+
+  storage("readonly", (s) => s.get("current")).then((saved) => {
+    // Поки сховище відповідало, файл могли вже відкрити.
+    if (saved && !state.catalog) Object.assign(state, { catalog: saved.catalog, folderUrl: saved.folderUrl });
+  }, () => notify("Браузер не дає прочитати збережені дані. Каталог можна відкрити з файла, але лише до закриття сторінки.", true)).then(render);
+})();
+</script>
+</body>
+</html>
