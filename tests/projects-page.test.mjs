@@ -159,6 +159,24 @@ test("об'єкт, система й назва змінюються без но
   assert.deepEqual(saved, ["Двір, уточнено", "Мережі", "В1", 1]);
 });
 
+test("місце клавіатури повертається, навіть коли браузер пропустив першу спробу", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Двір")] }]);
+  const key = `labels:${ids["Двір"]}`;
+  await byKey(page, key).click();
+  // Так інколи поводиться WebKit одразу після закриття вікна.
+  await page.evaluate((key) => {
+    const focus = HTMLElement.prototype.focus;
+    window.skipped = 0;
+    HTMLElement.prototype.focus = function (...options) { if (this.dataset.key === key && !window.skipped) { window.skipped++; return; } focus.apply(this, options); };
+  }, key);
+  // Після збереження список перемальовано, тому сам браузер на кнопку вже не поверне.
+  await page.fill("#ask-object", "Мережі");
+  await page.click("#dialog [type=submit]");
+  await closed(page);
+  await page.waitForFunction((key) => document.activeElement.dataset.key === key, key);
+  assert.equal(await page.evaluate(() => window.skipped), 1);
+});
+
 test("задовгий текст не обрізається й лишається в полі з поясненням", async () => {
   const { page, ids } = await prepare([{ name: "Селище" }]);
   await page.fill("#project-code", "я".repeat(301));
