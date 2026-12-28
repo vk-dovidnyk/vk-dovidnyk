@@ -37,6 +37,8 @@ jobs:
         run: node --test tests/roof-runoff-page.test.mjs
       - name: Безпека сторінок і старі записи відомостей
         run: node --test tests/site-safety.test.mjs
+      - name: Карта кліматичних даних
+        run: node --test tests/map-page.test.mjs
       - name: Сховище проєктів і файли
         run: node --test tests/projects-store.test.mjs
       - name: Напірний водопровід у проєктах

@@ -114,6 +114,30 @@ test("напірний водопровід: звіт містить усі зб
   assert.doesNotMatch(text, /відповідає нормам|undefined|null|NaN|\[object/);
 });
 
+test("місце будівництва на титулі: пункт, окрема точка, рішення інженера, місце об'єкта; без місця рядків немає", async () => {
+  const site = { code: "UA46020110010055555", name: "Східниця" + PAYLOAD, category: "селище", region: "Львівська область", raion: "", hromada: "", lat: 49.2243, lon: 23.3548, point: { lat: 49.22, lon: 23.36 }, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [{ id: "arch-climate", value: "IIIА", text: "Район IIIА" }] };
+  const page = await project([calc("В1", one, { object: "Котельня" }), calc("В2", one, { object: "Їдальня" })], { place: "вул. Садова, 1" });
+  await report(page);
+  assert.doesNotMatch(await textOf(page), /Місце будівництва|Місце об’єкта/);
+  await done(page);
+  await page.evaluate(async (site) => {
+    const s = await VKProjects.open();
+    try {
+      const [{ id }] = await s.listProjects();
+      await s.setSite(id, 1, { site });
+      await s.setSite(id, 2, { object: "Котельня", site: { ...site, name: "Ужгород", point: null, decisions: [] } });
+      await s.setSite(id, 3, { object: "Об'єкт без розрахунків", site });
+    } finally { s.close(); }
+  }, site);
+  await page.reload();
+  await page.waitForSelector('[data-key="report"]');
+  await report(page);
+  const cover = await textOf(page, "#projectReport .vkr-page >> nth=0");
+  for (const x of ["Місце будівництва", site.name + ", селище, Львівська область; точка будівництва 49,2200; 23,3600; вибрано інженером: Район IIIА", "Місце об’єкта «Котельня»", "Ужгород, селище, Львівська область", "Адреса чи ділянка", "вул. Садова, 1"]) has(cover, x);
+  assert.doesNotMatch(cover, /Об'єкт без розрахунків|Місце об’єкта «Їдальня»/);
+  assert.equal(await page.evaluate(() => window.hacked), undefined);
+});
+
 test("самопливна каналізація: параметри з походженням, кроки, перевірки з межами, методика й джерела", async () => {
   const page = await project([calc("Побутова мережа", sewer)]);
   await report(page);

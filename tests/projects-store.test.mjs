@@ -18,6 +18,7 @@ const [first, second] = sample.payload.revisions.map((x) => x.snapshot);
 const inNode = new Function(source + "\nreturn VKProjects;")();
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
 const ADDRESS = "https://projects.test/";
+const SITE = { code: "UA46020110010055555", name: "Східниця", category: "селище", region: "Львівська область", raion: "Дрогобицький район", hromada: "Східницька громада", lat: 49.2243, lon: 23.3548, point: { lat: 49.22, lon: 23.36 }, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [{ id: "arch-climate", value: "IIIА", text: "Район IIIА" }] };
 let browser;
 
 before(async () => { browser = await engine.launch(); });
@@ -411,7 +412,7 @@ test("після раптового закриття браузера немає
 test("обірваний на будь-якому місці запис не псує проєкти й не губить роботи", async () => {
   const s = await start({ connect: false });
   const files = { project: data("zrazok-v1.vk-project.json"), workspace: data("zrazok-v1.vk-workspace-part.json"), recovery: data("zrazok-v1.vk-recovery.json") };
-  const done = await s.page.evaluate(async ({ first, second, files }) => {
+  const done = await s.page.evaluate(async ({ first, second, files, site }) => {
     let left = Infinity, cuts = 0;
     for (const name of ["add", "put", "delete"]) {
       const real = IDBObjectStore.prototype[name];
@@ -422,6 +423,7 @@ test("обірваний на будь-якому місці запис не п�
     const actions = {
       createProject: (s) => s.createProject({ name: "Новий" }),
       updateProject: (s, x) => s.updateProject(x.project.id, 1, { name: "Інша назва" }),
+      setSite: (s, x) => s.setSite(x.project.id, 1, { site }),
       updateCalculation: (s, x) => s.updateCalculation(x.a.id, 1, { title: "Інша назва" }),
       "новий розрахунок із чернетки": (s, x) => s.createCalculation({ projectId: x.project.id, title: "Із чернетки", snapshot: second, draftId: x.free }),
       "новий розрахунок у новому проєкті": (s, x) => s.createCalculation({ newProject: { name: "Новий" }, title: "Із чернетки", snapshot: second, draftId: x.free }),
@@ -494,8 +496,8 @@ test("обірваний на будь-якому місці запис не п�
       if (!cut) { done[name] = k; break; }
     }
     return done;
-  }, { first, second, files });
-  assert.equal(Object.keys(done).length, 19);
+  }, { first, second, files, site: SITE });
+  assert.equal(Object.keys(done).length, 20);
   // Кожну дію справді обривали хоча б раз, а складні кілька разів.
   assert.ok(Object.values(done).every((k) => k >= 1) && done["нова редакція з чернетки"] >= 6, JSON.stringify(done));
   await finish(s);
@@ -674,6 +676,64 @@ test("файл проєкту: без кошика й чернеток, у но�
   assert.deepEqual(r.numbers, [[1, null], [2, r.first]]);
   assert.deepEqual(r.snapshots, out.snapshots);
   assert.deepEqual([r.again.code, r.again.projects, r.second, r.imports, r.projects], ["repeat", 1, true, [2], 2]);
+  await finish(a);
+  await finish(b);
+});
+
+test("місце будівництва: запис, місце об'єкта, конфлікт вкладок, помилкові дані", async () => {
+  const s = await start(), ids = await seed(s.page);
+  const r = await s.page.evaluate(async ({ ids, site, PAYLOAD }) => {
+    const get = async () => { const { project: { site, objectSites, metaVersion } } = await store.getProject(ids.projectId); return { site, objectSites, metaVersion }; };
+    const calculations = async () => VKProjects.canonicalJson((await store.getProject(ids.projectId)).calculations), was = await calculations(), empty = await get(), set = (version, x) => store.setSite(ids.projectId, version, x);
+    await set(1, { site });
+    const whole = await get(), stale = await code(set(1, { site: null }));
+    await set(2, { object: "Майданчик", site: { ...site, name: "Ужгород", point: null, decisions: [] } });
+    const own = await get(), untouched = await calculations() === was;
+    // Єдиний розрахунок об'єкта перейменовано: місце переходить разом із назвою.
+    await store.updateCalculation(ids.calculationId, 1, { object: "Котельня" });
+    const renamed = await get();
+    const bad = [];
+    for (const x of [{ ...site, code: "UA1" }, { ...site, lat: 90 }, { ...site, lon: "23" }, { ...site, point: { lat: 49 } }, { ...site, extra: 1 }, { ...site, name: "" }, { ...site, decisions: [site.decisions[0], site.decisions[0]] }]) bad.push(await code(set(3, { site: x })));
+    const kept = await get();
+    await set(kept.metaVersion, { object: "Котельня", site: null });
+    await set(kept.metaVersion + 1, { site: { ...site, name: PAYLOAD } });
+    const text = (await get()).site.name;
+    await set(kept.metaVersion + 2, { site: null });
+    return { empty, whole, stale, own, untouched, renamed, bad, same: VKProjects.canonicalJson(kept) === VKProjects.canonicalJson(renamed), text, last: await get() };
+  }, { ids, site: SITE, PAYLOAD });
+  assert.deepEqual([r.empty.site, r.empty.objectSites, r.whole.site, r.stale], [undefined, undefined, SITE, "conflict"]);
+  assert.deepEqual([r.own.site, r.own.objectSites.map((x) => [x.object, x.site.name])], [SITE, [["Майданчик", "Ужгород"]]]);
+  assert.equal(r.untouched, true, "збережених розрахунків місце не змінює");
+  assert.deepEqual(r.renamed.objectSites.map((x) => x.object), ["Котельня"]);
+  assert.ok(r.bad.every((x) => x !== "немає помилки" && !x.startsWith("не ProjectsError")), JSON.stringify(r.bad));
+  assert.equal(r.same, true, "відхилене нічого не змінило");
+  assert.deepEqual([r.text, r.last.site, r.last.objectSites], [PAYLOAD, undefined, undefined]);
+  await finish(s);
+});
+
+test("місце будівництва у файлі: переноситься повністю, а файл без місця лишається без нього", async () => {
+  const a = await start(), ids = await seed(a.page);
+  const files = await a.page.evaluate(async ({ ids, site }) => {
+    const text = async () => { const { files: [file] } = await store.exportProject(ids.projectId); return file.blob.text(); };
+    const without = await text();
+    await store.setSite(ids.projectId, 1, { site });
+    await store.setSite(ids.projectId, 2, { object: "Майданчик", site: { ...site, point: null } });
+    return { without, withSite: await text(), copy: await (await store.exportWorkspace()).files[0].blob.text() };
+  }, { ids, site: SITE });
+  const [without, withSite] = [files.without, files.withSite].map((x) => JSON.parse(x));
+  assert.ok(!("site" in without.payload.projects[0]) && !("objectSites" in without.payload.projects[0]), "склад файла без місця той самий, що й раніше");
+  assert.deepEqual([Object.keys(withSite), withSite.formatVersion], [Object.keys(without), 1], "версію формату не змінено");
+  const b = await start();
+  const read = await b.page.evaluate(async ({ files, sample }) => {
+    const out = [];
+    for (const text of [files.without, files.withSite, files.copy, sample]) { const { projects: [project] } = await store.importFile(toFile(text), { repeat: true }), saved = (await store.getProject(project.id)).project; out.push([saved.site ?? null, saved.objectSites ?? null]); }
+    const spoiled = JSON.parse(files.withSite);
+    spoiled.payload.projects[0].site.point.lat = 1000;
+    return { out, spoiled: await code(store.importFile(toFile(await sealed(spoiled)))) };
+  }, { files, sample: data("zrazok-v1.vk-project.json") });
+  const both = [SITE, [{ object: "Майданчик", site: { ...SITE, point: null } }]];
+  assert.deepEqual(read.out, [[null, null], both, both, [null, null]]);
+  assert.notEqual(read.spoiled, "немає помилки");
   await finish(a);
   await finish(b);
 });

@@ -185,8 +185,8 @@ test("витрата біля граничної: вміщується, не в�
 test("посилання на ДБН ведуть на чинні картки реєстру", async () => {
   const { readFileSync, readdirSync } = await import("node:fs");
   const root = new URL("../", import.meta.url), files = ["calculators", "reference", "data/library", "data/library/normative"].flatMap((dir) => readdirSync(new URL(dir + "/", root)).filter((x) => /\.(html|md|txt|csv)$/.test(x)).map((x) => `${dir}/${x}`));
-  // Картки В.2.5-75, В.2.5-64 і В.2.5-74 зі статусом «Діючий» на 28.12.2026.
-  const active = new Set(["3871703014750291581", "3874234926928758701", "3873908776213940176"]);
+  // Картки В.2.5-75, В.2.5-64, В.2.5-74 і Б.2.2-12 зі статусом «Діючий» на 28.12.2026.
+  const active = new Set(["3871703014750291581", "3874234926928758701", "3873908776213940176", "3874277768581612585"]);
   let count = 0;
   for (const file of files) for (const [, id] of readFileSync(new URL(file, root), "utf8").matchAll(/laws_detail\/(\d+)/g)) { count++; assert.ok(active.has(id), `${file}: ${id}`); }
   assert.ok(count >= 20);

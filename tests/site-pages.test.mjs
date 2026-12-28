@@ -213,7 +213,6 @@ test("головна: меню на телефоні відкривається 
   await context.close();
 });
 
-// Карта дощів поки має власний вигляд, тому її тут немає.
 const pages = {
   "calculators/sewer-hydraulics.html": "Самопливна каналізація",
   "calculators/water-consumption-dbn-64.html": "Водоспоживання",
@@ -222,6 +221,7 @@ const pages = {
   "calculators/surface-drainage.html": "Рельєф і поверхневий стік",
   "reference/pipe-tables.html": "Гідравлічні таблиці",
   "reference/normative.html": "Нормативна база",
+  "map.html": "Карта кліматичних даних",
   "methodology.html": "Методика карти",
 };
 for (const [path, name] of Object.entries(pages)) test(`${path}: меню, посилання та ширина екрана`, async () => {

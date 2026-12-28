@@ -17,7 +17,7 @@ let browser, server, site;
 
 // Карта читає таблиці з бібліотеки, тому їй потрібна адреса http, а не файл.
 before(async () => {
-  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".csv": "text/csv" };
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".csv": "text/csv", ".geojson": "application/geo+json" };
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1);
     try { const body = readFileSync(new URL(path, root)); res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" }).end(body); } catch { res.writeHead(404).end(); }
@@ -59,34 +59,44 @@ test("карта працює з нашою копією Leaflet 1.9.4", async (
   assert.match(read("assets/vendor/leaflet-1.9.4/LICENSE"), /BSD 2-Clause/);
   const { context, page, errors, hosts } = await open("map.html", site);
   assert.equal(await page.evaluate(() => L.version), "1.9.4");
-  await page.waitForSelector(".leaflet-marker-icon");
-  assert.equal(await page.locator(".leaflet-marker-icon").count(), Number(await page.textContent("#nmap")));
+  await page.selectOption("#points", "rain-a1");
+  await page.waitForSelector("#map path.dot");
+  // Кожен запис таблиці або стоїть на карті, або названий у переліку записів без точки.
+  const all = await page.evaluate(async () => { const list = await VKPlaces.rainRecords(), on = list.filter((x) => x.onMap && x.lat !== null); return { on: on.length, off: list.length - on.length, a1: new Set(on.filter((x) => x.inA1).map((x) => `${x.lat},${x.lon}`)).size }; });
+  assert.deepEqual([all.on, all.off], [207, 3]);
+  assert.equal(await page.locator("#map path.dot").count(), all.a1);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".leaflet-pane")).position), "absolute", "стилі Leaflet мають діяти");
   assert.deepEqual([...hosts], ["server.arcgisonline.com"], "зовні лише зображення карти");
   assert.deepEqual(errors, []);
   await context.close();
 });
 
-test("карта: найближчі точки шукає у власному довіднику пунктів, назву нікуди не надсилає", async () => {
+test("карта: пункт і найближчі записи таблиць шукає у власному довіднику, назву нікуди не надсилає", async () => {
   const { context, page, errors, hosts } = await open("map.html", site);
-  await page.waitForSelector(".leaflet-marker-icon");
-  assert.deepEqual([await page.textContent("#nmap"), await page.textContent("#nmiss")], ["203", "3"]);
-  const status = async (pattern) => { await page.waitForFunction((p) => new RegExp(p).test(document.getElementById("nearestStatus").textContent), pattern); return page.textContent("#nearestStatus"); };
-  const near = () => page.locator(".nearest-item").evaluateAll((all) => all.map((x) => x.innerText.replace(/\s+/g, " ")));
-  await page.fill("#search", "Східниця"); await page.click("#nearestSearch");
-  assert.match(await status("Знайдено"), /Східниця, селище, .*Львівська область\. У таблиці А\.1 цього пункту немає\. .*підказка, а не заміна/);
-  assert.equal((await near()).length, 2);
+  const status = async (pattern) => { await page.waitForFunction((p) => new RegExp(p).test(document.getElementById("status").textContent), pattern); return page.textContent("#status"); };
+  const rain = page.locator('[data-trait="rain-a1"]');
+  const place = async (query, name) => { await page.fill("#search", query); await page.press("#search", "Enter"); await page.waitForFunction((x) => document.querySelector("#place:not([hidden]) h2")?.textContent === x, name); };
+  await place("Східниця, Львівська", "Східниця");
+  assert.match(await page.textContent("#place"), /селище, .*Львівська область/);
+  // Пункту в таблиці А.1 немає: пропонуються лише найближчі, жодного не взято наперед.
+  await rain.locator("summary").click();
+  assert.equal(await rain.locator("input").count(), 3);
+  assert.equal(await rain.locator("input:checked").count(), 0);
+  assert.equal(await rain.locator(".nums").count(), 0, "без вибору чисел немає");
   // Однойменні пункти: вибирає користувач.
   await page.fill("#search", "Миколаїв, Львівська"); await page.press("#search", "Enter");
-  assert.match(await status("Виберіть потрібний"), /кілька/);
-  await page.locator(".choice", { hasText: "місто" }).click();
-  assert.match(await status("Знайдено:"), /Миколаїв, місто, .*Львівська область\. У таблиці А\.1 цього пункту немає/);
+  await status("Знайдено: \\d+\\. Виберіть потрібне");
+  await page.locator("#results button", { hasText: "місто" }).click();
+  await page.waitForFunction(() => document.querySelector("#place h2").textContent === "Миколаїв");
+  assert.match(await page.textContent("#place"), /місто, .*Львівська область/);
+  assert.equal(await rain.locator(".nums").count(), 0);
   // Перейменоване місто і непевний зв'язок.
-  await page.fill("#search", "Звягель"); await page.press("#search", "Enter");
-  assert.match(await status("Знайдено"), /є запис «Новоград-Волинський \(Звягель\)»\./);
-  assert.match((await near())[0], /Новоград-Волинський .* 0,0 км/);
-  await page.fill("#search", "Дрогобич"); await page.press("#search", "Enter");
-  assert.match(await status("Знайдено"), /«Дорогобич \(.*потребує перевірки: імовірно, описка|«Дорогобич» \(зв’язок із цим пунктом потребує перевірки: імовірно, описка/);
+  await place("Звягель", "Звягель");
+  assert.match(await rain.textContent(), /Новоград-Волинський/);
+  assert.equal(await rain.locator(".nums").count(), 1);
+  await place("Дрогобич", "Дрогобич");
+  assert.match(await rain.textContent(), /Дорогобич.*(імовірно, описка).*|непевний/);
+  assert.equal(await rain.locator(".nums").count(), 0, "непевний запис чекає на підтвердження");
   await page.fill("#search", "Атлантида"); await page.press("#search", "Enter");
   await status("немає");
   assert.deepEqual([...hosts], ["server.arcgisonline.com"]);

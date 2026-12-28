@@ -215,6 +215,8 @@ const VKProjectReport = (() => {
     return [bad.length > 0 && el("p", "bad", `Потребують зміни рішення або обґрунтування: ${bad.join(", ")}.`), manual.length > 0 && p(`Частину вимог треба перевірити вручну: ${manual.join(", ")}.`)];
   }
 
+  // Лише те, що записано в проєкті: пункт, точка будівництва й рішення інженера там, де норма не дає одного значення.
+  const siteLine = (x) => [VKProjects.siteText(x), x.point && `точка будівництва ${VKProjects.coordinates(x.point)}`, ...x.decisions.map((d) => `вибрано інженером: ${d.text}`)].filter(Boolean).join("; ");
   function cover(project, entries, mode, createdAt) {
     const lacking = mode === "table" ? [] : incomplete(entries);
     const rows = entries.map(({ calculation, revision, snapshot }, i) => [
@@ -222,7 +224,9 @@ const VKProjectReport = (() => {
       [snapshot.items.length > 1 && el("div", "", segments(snapshot.items.length)), ...snapshot.summary.values.map((x) => el("div", "", `${x.label} = ${withUnit(x.text, x.unit)}`))], countText(snapshot)
     ]);
     return page("note-page cover", `Звіт проєкту: ${project.name}`, [`Сформовано: ${when(createdAt)}`, MODES[mode]],
-      pairs([["Шифр", project.code], ["Замовник", project.client], ["Місце", project.place], ["Виконавець", project.author], ["Примітка", project.note]]),
+      pairs([["Шифр", project.code], ["Замовник", project.client], ["Місце будівництва", project.site && siteLine(project.site)],
+        ...(project.objectSites ?? []).filter((x) => entries.some((y) => y.calculation.object === x.object)).map((x) => [`Місце об’єкта «${x.object}»`, siteLine(x.site)]),
+        ["Адреса чи ділянка", project.place], ["Виконавець", project.author], ["Примітка", project.note]]),
       section("Склад звіту", table("contents", ["№", "Розрахунок", "Об’єкт", "Назва", "Редакція", "Головний результат", "Зауваження"], rows)),
       section("Як читати звіт", p("Звіт складено зі збережених редакцій розрахунків. Під час формування числа не перераховувалися: вони такі, якими були на дату редакції."),
         ...lacking.map((x) => el("p", "warn", `Звіт неповний. «${x.title}», ділянки ${x.items.join(", ")}: збережено без частини даних.`)), p(CAUTION)));
