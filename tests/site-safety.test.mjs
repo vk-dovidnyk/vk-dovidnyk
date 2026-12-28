@@ -4,25 +4,37 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { extname } from "node:path";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const pages = ["", "calculators/", "reference/"].flatMap((dir) => readdirSync(new URL(dir || ".", root)).filter((x) => x.endsWith(".html")).map((x) => dir + x));
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script><svg onload="window.hacked=1">`;
-let browser;
+let browser, server, site;
 
-before(async () => { browser = await chromium.launch(); });
-after(async () => { await browser?.close(); });
+// Карта читає таблиці з бібліотеки, тому їй потрібна адреса http, а не файл.
+before(async () => {
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".csv": "text/csv" };
+  server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1);
+    try { const body = readFileSync(new URL(path, root)); res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" }).end(body); } catch { res.writeHead(404).end(); }
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  site = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); server?.close(); });
 
-async function open(path) {
+async function open(path, base = root) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   const errors = [], hosts = new Set();
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route(/^https?:/, (route) => { hosts.add(new URL(route.request().url()).hostname); return route.abort(); });
-  await page.goto(new URL(path, root).href);
+  await page.route(/^https?:/, (route) => { if (route.request().url().startsWith(site)) return route.continue(); hosts.add(new URL(route.request().url()).hostname); return route.abort(); });
+  await page.goto(new URL(path, base).href);
   return { context, page, errors, hosts };
 }
 
@@ -45,11 +57,39 @@ test("карта працює з нашою копією Leaflet 1.9.4", async (
   assert.equal(sha("leaflet.js"), "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a");
   assert.equal(sha("leaflet.css"), "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6");
   assert.match(read("assets/vendor/leaflet-1.9.4/LICENSE"), /BSD 2-Clause/);
-  const { context, page, errors, hosts } = await open("map.html");
+  const { context, page, errors, hosts } = await open("map.html", site);
   assert.equal(await page.evaluate(() => L.version), "1.9.4");
+  await page.waitForSelector(".leaflet-marker-icon");
   assert.equal(await page.locator(".leaflet-marker-icon").count(), Number(await page.textContent("#nmap")));
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".leaflet-pane")).position), "absolute", "стилі Leaflet мають діяти");
   assert.deepEqual([...hosts], ["server.arcgisonline.com"], "зовні лише зображення карти");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("карта: найближчі точки шукає у власному довіднику пунктів, назву нікуди не надсилає", async () => {
+  const { context, page, errors, hosts } = await open("map.html", site);
+  await page.waitForSelector(".leaflet-marker-icon");
+  assert.deepEqual([await page.textContent("#nmap"), await page.textContent("#nmiss")], ["203", "3"]);
+  const status = async (pattern) => { await page.waitForFunction((p) => new RegExp(p).test(document.getElementById("nearestStatus").textContent), pattern); return page.textContent("#nearestStatus"); };
+  const near = () => page.locator(".nearest-item").evaluateAll((all) => all.map((x) => x.innerText.replace(/\s+/g, " ")));
+  await page.fill("#search", "Східниця"); await page.click("#nearestSearch");
+  assert.match(await status("Знайдено"), /Східниця, селище, .*Львівська область\. У таблиці А\.1 цього пункту немає\. .*підказка, а не заміна/);
+  assert.equal((await near()).length, 2);
+  // Однойменні пункти: вибирає користувач.
+  await page.fill("#search", "Миколаїв, Львівська"); await page.press("#search", "Enter");
+  assert.match(await status("Виберіть потрібний"), /кілька/);
+  await page.locator(".choice", { hasText: "місто" }).click();
+  assert.match(await status("Знайдено:"), /Миколаїв, місто, .*Львівська область\. У таблиці А\.1 цього пункту немає/);
+  // Перейменоване місто і непевний зв'язок.
+  await page.fill("#search", "Звягель"); await page.press("#search", "Enter");
+  assert.match(await status("Знайдено"), /є запис «Новоград-Волинський \(Звягель\)»\./);
+  assert.match((await near())[0], /Новоград-Волинський .* 0,0 км/);
+  await page.fill("#search", "Дрогобич"); await page.press("#search", "Enter");
+  assert.match(await status("Знайдено"), /«Дорогобич \(.*потребує перевірки: імовірно, описка|«Дорогобич» \(зв’язок із цим пунктом потребує перевірки: імовірно, описка/);
+  await page.fill("#search", "Атлантида"); await page.press("#search", "Enter");
+  await status("немає");
+  assert.deepEqual([...hosts], ["server.arcgisonline.com"]);
   assert.deepEqual(errors, []);
   await context.close();
 });

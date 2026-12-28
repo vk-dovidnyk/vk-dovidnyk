@@ -15,6 +15,8 @@ jobs:
           node-version: 22
       - name: Бібліотека інженерних даних
         run: node --test tests/library.test.mjs
+      - name: Населені пункти й нормативний профіль
+        run: node --test tests/places.test.mjs
       - name: Розрахункове ядро
         run: node --test tests/water-pressure-core.test.mjs
       - name: Дощовий стік з покрівлі, розрахункове ядро
