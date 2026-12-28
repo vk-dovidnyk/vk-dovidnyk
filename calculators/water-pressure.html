@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<title>Гідравлічний розрахунок напірного водопроводу v0.5.1 — ВК / ЗВК Довідник</title>
+<html lang="uk"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<title>Гідравлічний розрахунок напірного водопроводу v0.6.0 — ВК / ЗВК Довідник</title>
 <link rel="stylesheet" href="../assets/site.css">
 <style>
 .input-panel,.checks-panel{display:flex;flex-direction:column;gap:12px}
@@ -79,6 +79,7 @@
 .history-table tbody tr:last-child td{border-bottom:0}
 .mini{min-height:32px;padding:0 10px;border:1px solid var(--field-line);border-radius:6px;background:none;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
 .add-state:empty{display:none}.add-state{margin:10px 0 0;font-size:14px}.add-state.ok{color:var(--ok)}.add-state.bad,.history-state{padding:10px 12px;border-radius:6px;background:var(--bad-bg);color:var(--bad);font-weight:500}
+.history-table .mini{margin:0 4px 4px 0}.history-table tr.editing{background:var(--tint)}.row-note{display:block;color:var(--muted);font-size:13px}.edit-note{margin:0;padding:8px 12px;border-radius:8px;background:var(--tint);font-size:14px;font-weight:500}
 .history-state{margin:0 0 12px}.unsaved{display:block;color:var(--bad);font-size:13px;font-weight:600}
 .warn-value{color:var(--warn);font-weight:600}.bad-value{color:var(--bad);font-weight:600}
 
@@ -186,6 +187,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <a class="brand" href="../index.html"><img src="../assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
 <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
 <nav class="menu" id="menu" aria-label="Розділи сайту">
+<a href="../projects.html">Проєкти</a>
 <div><p>Калькулятори</p><a href="../calculators/water-pressure.html" aria-current="page">Напірний водопровід</a><a href="../calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="../calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="../calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="../calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
 <div><p>Довідники</p><a href="../reference/pipe-tables.html">Гідравлічні таблиці</a><a href="../map.html">Карта дощових характеристик</a></div>
 <div><p>Норми й методики</p><a href="../reference/normative.html">Нормативна база</a><a href="../methodology.html">Методика карти</a><a href="../about.html">Про довідник</a></div>
@@ -198,9 +200,12 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <p><strong>Звірено 26.12.2026</strong> з офіційним текстом ДБН В.2.5-74:2013 зі Зміною №1: формули (К.1) і (К.2), коефіцієнти таблиці К.1, межі швидкості таблиці 36 для насосних станцій.</p>
 <p><strong>Ще не звірено:</strong> розміри труб PE і сталі зі стандартами, рядок за рядком. Перевіряйте діаметр і товщину стінки за документацією на трубу.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel project-bar" id="projectBar" aria-label="Проєкт" hidden></section>
+<section class="panel" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <div class="work">
 <section class="panel input-panel">
 <div class="panel-head"><h2>Вихідні дані</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="reset" type="button">Скинути</button></div></div>
+<p class="edit-note" id="editNote" role="status" hidden></p>
 <div class="fields">
 <div class="field wide" id="segmentField"><label for="segment">Назва ділянки</label><input id="segment" placeholder="Наприклад, В1–В2"></div>
 <div class="field wide" id="segmentUseField"><label for="segmentUse">Призначення ділянки <span class="info-tip" id="segmentUseTip" tabindex="0" role="button" aria-label="Пояснення щодо перевірки швидкості" data-tip="Для звичайної зовнішньої напірної мережі ДБН не встановлює універсального інтервалу швидкості: діаметр обирають техніко-економічно. Швидкість поза рекомендованими межами 0,6–3 м/с калькулятор підсвічує червоним; це рекомендація довідника, а не порушення ДБН.">i</span></label><select id="segmentUse">
@@ -234,7 +239,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <div id="scheme"></div>
 <p class="sheet-note" id="schemeNote"></p>
 <details class="notes warn-notes" id="warningDetails" open hidden><summary id="warningSummary">Застереження</summary><div id="warnings"></div></details>
-<div class="actions"><button class="btn primary" id="addRecord" type="button" disabled>Додати до відомості</button><button class="btn" id="currentReport" type="button" onclick="printReport('current')" disabled>Звіт ділянки</button></div>
+<div class="actions"><button class="btn primary" id="addRecord" type="button" disabled>Додати до відомості</button><button class="btn" id="cancelEdit" type="button" hidden>Скасувати редагування</button><button class="btn" id="currentReport" type="button" onclick="printReport('current')" disabled>Звіт ділянки</button></div>
 <p class="add-state" id="addState" role="status"></p>
 </section>
 <section class="panel checks-panel"><h2>Проміжні числа й перевірки</h2>
@@ -244,7 +249,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 </section>
 </div>
 <section class="panel steps-panel"><h2>Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
-<section class="panel history-panel"><div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p><span id="historyStored">Відомість зберігається в цьому браузері. </span>Звіти складаються з доданих сюди ділянок.</p></div><div class="actions no-print"><button class="btn" type="button" id="clearHistory">Очистити</button><button class="btn" type="button" onclick="printReport('table')">Друк таблиці</button><button class="btn" type="button" onclick="printReport('note')">Пояснювальна записка</button><button class="btn" type="button" onclick="printReport('full')">Повний звіт</button></div></div><p class="history-state no-print" id="historyState" role="status" hidden></p><div class="table-wrap"><table class="history-table"><thead><tr><th data-tip="Порядковий номер розрахованої ділянки у відомості." title="Порядковий номер розрахованої ділянки у відомості." tabindex="0">№</th><th tabindex="0" data-tip="Назва або позначення розрахункової ділянки мережі." title="Назва або позначення розрахункової ділянки мережі.">Ділянка</th><th tabindex="0" data-tip="Матеріал труби, серія або SDR та стандарт, за яким прийнято типорозмір." title="Матеріал труби, серія або SDR та стандарт, за яким прийнято типорозмір.">Труба / стандарт</th><th tabindex="0" data-tip="DN — умовний прохід; OD — зовнішній діаметр; e — товщина стінки; ID — внутрішній діаметр, використаний у гідравлічному розрахунку." title="DN — умовний прохід; OD — зовнішній діаметр; e — товщина стінки; ID — внутрішній діаметр, використаний у гідравлічному розрахунку.">OD × e / ID, мм</th><th tabindex="0" data-tip="Довжина розрахункової ділянки." title="Довжина розрахункової ділянки.">L, м</th><th tabindex="0" data-tip="Розрахункова об'ємна витрата води через ділянку, у літрах за секунду." title="Розрахункова об'ємна витрата води через ділянку, у літрах за секунду.">Q, л/с</th><th tabindex="0" data-tip="Середня швидкість руху води, визначена за витратою та фактичним внутрішнім діаметром труби." title="Середня швидкість руху води, визначена за витратою та фактичним внутрішнім діаметром труби.">v, м/с</th><th tabindex="0" data-tip="Гідравлічний ухил — втрати напору на тертя на одному кілометрі трубопроводу." title="Гідравлічний ухил — втрати напору на тертя на одному кілометрі трубопроводу.">i, м/км</th><th tabindex="0" data-tip="Втрати напору на тертя по довжині розрахункової ділянки." title="Втрати напору на тертя по довжині розрахункової ділянки.">Hтер, м</th><th tabindex="0" data-tip="Втрати напору в місцевих опорах: арматурі, фасонних частинах та інших елементах; залежать від вибраного методу врахування." title="Втрати напору в місцевих опорах: арматурі, фасонних частинах та інших елементах; залежать від вибраного методу врахування.">Hмісц, м</th><th tabindex="0" data-tip="Сумарні втрати напору на ділянці: втрати на тертя плюс місцеві втрати." title="Сумарні втрати напору на ділянці: втрати на тертя плюс місцеві втрати.">HΣ, м</th><th tabindex="0" data-tip="Розрахунковий надлишковий тиск у кінці ділянки. Прочерк — початковий тиск не задано." title="Розрахунковий надлишковий тиск у кінці ділянки. Прочерк — початковий тиск не задано.">Hкін, м</th><th tabindex="0" data-tip="Короткі обов'язкові застереження, результати нормативних перевірок або важливі розрахункові припущення." title="Короткі обов'язкові застереження, результати нормативних перевірок або важливі розрахункові припущення.">Примітки та перевірки</th><th tabindex="0" class="no-print" data-tip="Видалення відповідного запису з локальної історії розрахунків." title="Видалення відповідного запису з локальної історії розрахунків.">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="14">Історія порожня.</td></tr></tbody></table></div></section>
+<section class="panel history-panel"><div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p><span id="historyStored">Відомість зберігається в цьому браузері. </span>Звіти складаються з доданих сюди ділянок.</p></div><div class="actions no-print"><button class="btn primary" type="button" id="saveToProject" hidden>Зберегти в проєкт</button><button class="btn" type="button" id="clearHistory">Очистити</button><button class="btn" type="button" onclick="printReport('table')">Друк таблиці</button><button class="btn" type="button" onclick="printReport('note')">Пояснювальна записка</button><button class="btn" type="button" onclick="printReport('full')">Повний звіт</button></div></div><p class="history-state no-print" id="historyState" role="status" hidden></p><div class="project-saved no-print" id="projectSaved" role="status" hidden></div><div class="table-wrap"><table class="history-table"><thead><tr><th data-tip="Порядковий номер розрахованої ділянки у відомості." title="Порядковий номер розрахованої ділянки у відомості." tabindex="0">№</th><th tabindex="0" data-tip="Назва або позначення розрахункової ділянки мережі." title="Назва або позначення розрахункової ділянки мережі.">Ділянка</th><th tabindex="0" data-tip="Матеріал труби, серія або SDR та стандарт, за яким прийнято типорозмір." title="Матеріал труби, серія або SDR та стандарт, за яким прийнято типорозмір.">Труба / стандарт</th><th tabindex="0" data-tip="DN — умовний прохід; OD — зовнішній діаметр; e — товщина стінки; ID — внутрішній діаметр, використаний у гідравлічному розрахунку." title="DN — умовний прохід; OD — зовнішній діаметр; e — товщина стінки; ID — внутрішній діаметр, використаний у гідравлічному розрахунку.">OD × e / ID, мм</th><th tabindex="0" data-tip="Довжина розрахункової ділянки." title="Довжина розрахункової ділянки.">L, м</th><th tabindex="0" data-tip="Розрахункова об'ємна витрата води через ділянку, у літрах за секунду." title="Розрахункова об'ємна витрата води через ділянку, у літрах за секунду.">Q, л/с</th><th tabindex="0" data-tip="Середня швидкість руху води, визначена за витратою та фактичним внутрішнім діаметром труби." title="Середня швидкість руху води, визначена за витратою та фактичним внутрішнім діаметром труби.">v, м/с</th><th tabindex="0" data-tip="Гідравлічний ухил — втрати напору на тертя на одному кілометрі трубопроводу." title="Гідравлічний ухил — втрати напору на тертя на одному кілометрі трубопроводу.">i, м/км</th><th tabindex="0" data-tip="Втрати напору на тертя по довжині розрахункової ділянки." title="Втрати напору на тертя по довжині розрахункової ділянки.">Hтер, м</th><th tabindex="0" data-tip="Втрати напору в місцевих опорах: арматурі, фасонних частинах та інших елементах; залежать від вибраного методу врахування." title="Втрати напору в місцевих опорах: арматурі, фасонних частинах та інших елементах; залежать від вибраного методу врахування.">Hмісц, м</th><th tabindex="0" data-tip="Сумарні втрати напору на ділянці: втрати на тертя плюс місцеві втрати." title="Сумарні втрати напору на ділянці: втрати на тертя плюс місцеві втрати.">HΣ, м</th><th tabindex="0" data-tip="Розрахунковий надлишковий тиск у кінці ділянки. Прочерк — початковий тиск не задано." title="Розрахунковий надлишковий тиск у кінці ділянки. Прочерк — початковий тиск не задано.">Hкін, м</th><th tabindex="0" data-tip="Короткі обов'язкові застереження, результати нормативних перевірок або важливі розрахункові припущення." title="Короткі обов'язкові застереження, результати нормативних перевірок або важливі розрахункові припущення.">Примітки та перевірки</th><th tabindex="0" class="no-print" data-tip="Видалення відповідного запису з локальної історії розрахунків." title="Видалення відповідного запису з локальної історії розрахунків.">Дія</th></tr></thead><tbody id="historyBody"><tr><td colspan="14">Історія порожня.</td></tr></tbody></table></div></section>
 
 <section class="panel docs"><h2>Подробиці й методика</h2>
 <details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap">Поки немає розрахунку.</div></details>
@@ -279,7 +284,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 </section>
 </main>
 <a class="quick" id="quick" href="#result" hidden></a>
-<footer>Допоміжний розрахунковий інструмент. Перевіряйте фактичні характеристики труб, умови води, арматуру та нормативні обмеження конкретного проєкту. Версія <span id="calcVersion">0.5.1</span>.</footer>
+<footer>Допоміжний розрахунковий інструмент. Перевіряйте фактичні характеристики труб, умови води, арматуру та нормативні обмеження конкретного проєкту. Версія <span id="calcVersion">0.6.0</span>.</footer>
 </div></div>
 <script>
 // ЯДРО: початок. Дані й формули без звернень до сторінки; їх перевіряє tests/water-pressure-core.test.mjs.
@@ -355,6 +360,28 @@ const $=id=>document.getElementById(id);
 const STORAGE="vk-water-pressure-history-v1";
 const CALC_VERSION=$("calcVersion").textContent,METHOD_VERSION="1.2";
 let lastResult=null;
+// Режим сторінки визначає адреса, і до закриття він не змінюється. compare — прихована копія для порівняння чисел:
+// лише вкладена сторінка, у якої в адресі є і ?compare, і #compare.
+// У режимі проєкту відомість живе в пам'яті сторінки: ключ звичайної відомості не читається й не змінюється.
+const COMPARE_MODE=parent!==window&&location.hash==="#compare"&&new URLSearchParams(location.search).has("compare"),PROJECT_MODE=!COMPARE_MODE&&/^#(calculation|draft)=/.test(location.hash);
+const projectSheet=COMPARE_MODE||PROJECT_MODE?{records:[],save(list){this.records=list;}}:null;
+// Поля, за якими форма відкривається такою самою. Порядок важливий: від матеріалу залежать розміри, від розміру — товщина стінки.
+const INPUT_IDS=["material","steelSeries","peGrade","peSdr","pipeSize","steelWall","steelWallManual","segment","segmentUse","flow","flowUnit","length","idMode","manualId","waterTemp","nu","steelState","conditionFactor","localMode","localPercent","zeta","initialPressure","elevationDirection","elevationDifference"];
+const captureInputs=()=>Object.fromEntries(INPUT_IDS.map(id=>[id,$(id).value]));
+// Заповнює форму й рахує один раз. Повертає видимі поля, які не прийняли збереженого значення.
+function restoreInputs(values){
+ const rejected=[];
+ for(const id of INPUT_IDS){
+  const field=$(id);field.value=values[id];
+  if(field.value!==values[id]&&!field.closest("[hidden]"))rejected.push(id);
+  for(const type of ["input","change"])field.dispatchEvent(new Event(type));
+ }
+ run();return rejected;
+}
+// Ділянка у формі «не додана», якщо поля змінено після відкриття, скидання, додавання чи оновлення.
+let cleanInputs="",editing=null,onSheetChange=()=>{};
+const formChanged=()=>JSON.stringify(captureInputs())!==cleanInputs;
+const markFormClean=()=>{cleanInputs=JSON.stringify(captureInputs());};
 const reportNumber=v=>parseFloat(String(v??'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace('−','-'));
 const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString("uk-UA",{minimumFractionDigits:0,maximumFractionDigits:d}).replace("-","−"):"—";
 const n=id=>Number($(id).value);
@@ -469,7 +496,7 @@ function clearFieldErrors(){
  document.querySelectorAll(".input-panel [aria-invalid]").forEach(x=>{x.removeAttribute("aria-invalid");x.removeAttribute("aria-describedby");});
 }
 // Результат завжди відповідає полям: кожна зміна одразу запускає розрахунок, а хибні дані прибирають старі числа.
-function recalculate(e){if(e.target.id!=="segment")run();else updateSchemeName();}
+function recalculate(e){if(e.target.id!=="segment")run();else{updateSchemeName();$("addRecord").disabled=!lastResult;}onSheetChange();}
 // Згорнуті блоки показують свої значення в заголовку, щоб вони не впливали на результат непомітно.
 function showFoldedValues(){
  const shown=id=>$(id).value.trim()||"не введено",picked=id=>$(id).selectedOptions[0].textContent,dz=n("elevationDifference"),nu=n("nu"),mode=$("localMode").value;
@@ -547,7 +574,7 @@ function run(){
  $("intermediate").innerHTML=`<table>${rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table>`;
  const sources=[`Гідравлічні параметри: ДБН В.2.5-74:2013 зі Зміною №1, додаток К, формули (К.1) і (К.2), таблиця К.1, рядок «${row.label}».`,$("localMode").value==="none"?"Місцеві опори не враховано: сумарні втрати дорівнюють втратам на тертя.":"Місцеві опори: "+localText+".",...($("segmentUse").value==="external"?[]:[velocityResult.unchecked?"Швидкість за п. 11.8, таблиця 36 не перевірено: немає підтвердженої відповідності OD–DN.":"Швидкість перевірено за п. 11.8, таблиця 36."]),...(flowUnit==="m3h"?["Введену витрату переведено з м³/год у л/с та м³/с."]:[])];
  $("normative").innerHTML=sources.map(x=>`<p>${esc(x)}</p>`).join("");
- lastResult={id:Date.now(),calcVersion:CALC_VERSION,methodVersion:METHOD_VERSION,initialPressure:initialPressureText===""?null:fmt(n("initialPressure"),3),elevationDifference:fmt(elevationSigned,3),endPressure:outputRemain===null?null:fmt(outputRemain,3),segment:$("segment").value.trim(),segmentUse:$("segmentUse").value,velocityBad,velocityNote:velocityResult.title+"; "+velocityResult.detail+"; "+velocityResult.source,pipe:mmName,source:p.source||"Таблиця DN–OD",steelStandard:$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)",DN:dn.dn,dnSource:$("material").value==="pe"?peDnText(dn):null,L:fmt(L,2),OD:fmt(OD,1),e:fmt(e,2),ID:fmt(IDmm,2),Q:fmt(Ql,3),flowInput:fmt(rawFlow,3),flowUnit:flowUnit,v:fmt(v,3),i:fmt(outputI*1000,3),Hf:fmt(outputHf,3),Hl:fmt(hl,3),H:fmt(outputHsum,3),notes:[...(["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.note]:[]),...((velocityResult.cls==="warn"||velocityResult.cls==="bad")&&!["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.title]:[]),...(regimeNote?["Re = "+fmt(r.Re,0)+": застосовність К.1–К.2 не підтверджена, втрати орієнтовні."]:[]),...($("material").value==="pe"?["PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися."]:[]),...($("localMode").value==="percent"?["Місцеві втрати оцінено за К.4."]:$("localMode").value==="none"?["Місцеві втрати не враховано."]:[]),...(pressureFail?["Недостатній напір: кінцевий тиск від’ємний."]:[]),...(warnings.some(x=>x.includes("коефіцієнт збільшення опору"))?["Враховано поправку опору сталі за К.3."]:[])].join(" · ")||"—",reportData:{calc:{Q,d,A,v,nu,m:row.m,A0:row.A0,A1:r.A1,C:r.C,lambda:r.lambda,i:outputI,L,Hf:outputHf,Hl:hl,H:outputHsum,localMode:$("localMode").value,zeta:n("zeta"),percent:n("localPercent"),initial:initialPressureText===""?null:n("initialPressure"),dz:elevationSigned,end:outputRemain},velocity:{cls:velocityResult.cls,title:velocityResult.title,detail:velocityResult.detail,source:velocityResult.source,checks:velocityResult.checks},intermediateRows:rows,sources,status:$("resultIntro").innerText,warnings:allWarnings.map(x=>({cls:critical.includes(x)?"bad":"warn",text:x})),infos:infoNotes},method:methodName};
+ lastResult={id:Date.now(),calcVersion:CALC_VERSION,methodVersion:METHOD_VERSION,initialPressure:initialPressureText===""?null:fmt(n("initialPressure"),3),elevationDifference:fmt(elevationSigned,3),endPressure:outputRemain===null?null:fmt(outputRemain,3),segment:$("segment").value.trim(),segmentUse:$("segmentUse").value,velocityBad,velocityNote:velocityResult.title+"; "+velocityResult.detail+"; "+velocityResult.source,pipe:mmName,source:p.source||"Таблиця DN–OD",steelStandard:$("material").value==="steel"?selectedSteelSource().label:"ДСТУ EN 12201-2:2018 (розміри звірити)",DN:dn.dn,dnSource:$("material").value==="pe"?peDnText(dn):null,L:fmt(L,2),OD:fmt(OD,1),e:fmt(e,2),ID:fmt(IDmm,2),Q:fmt(Ql,3),flowInput:fmt(rawFlow,3),flowUnit:flowUnit,v:fmt(v,3),i:fmt(outputI*1000,3),Hf:fmt(outputHf,3),Hl:fmt(hl,3),H:fmt(outputHsum,3),notes:[...(["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.note]:[]),...((velocityResult.cls==="warn"||velocityResult.cls==="bad")&&!["pumpSuction","pumpDischarge"].includes($("segmentUse").value)?[velocityResult.title]:[]),...(regimeNote?["Re = "+fmt(r.Re,0)+": застосовність К.1–К.2 не підтверджена, втрати орієнтовні."]:[]),...($("material").value==="pe"?["PE: PN довідковий; температурне зниження тиску та гідроудар не перевірялися."]:[]),...($("localMode").value==="percent"?["Місцеві втрати оцінено за К.4."]:$("localMode").value==="none"?["Місцеві втрати не враховано."]:[]),...(pressureFail?["Недостатній напір: кінцевий тиск від’ємний."]:[]),...(warnings.some(x=>x.includes("коефіцієнт збільшення опору"))?["Враховано поправку опору сталі за К.3."]:[])].join(" · ")||"—",reportData:{calc:{Q,d,A,v,nu,Re:r.Re,m:row.m,A0:row.A0,A1:r.A1,C:r.C,lambda:r.lambda,i:outputI,L,Hf:outputHf,Hl:hl,H:outputHsum,localMode:$("localMode").value,zeta:n("zeta"),percent:n("localPercent"),initial:initialPressureText===""?null:n("initialPressure"),dz:elevationSigned,end:outputRemain},velocity:{cls:velocityResult.cls,title:velocityResult.title,detail:velocityResult.detail,source:velocityResult.source,checks:velocityResult.checks},intermediateRows:rows,sources,status:$("resultIntro").innerText,warnings:allWarnings.map(x=>({cls:critical.includes(x)?"bad":"warn",text:x})),infos:infoNotes},method:methodName};
  $("addRecord").disabled=false;showSheet();
 }
 function metric(k,v,u,cls){return `<div class="metric${cls==="bad"||cls==="warn"?" "+cls:""}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u||""}</div></div>`}
@@ -567,9 +594,10 @@ function readStored(){
  try{const v=JSON.parse(raw);if(Array.isArray(v)&&v.every(x=>x&&typeof x==="object"))return v}catch(e){}
  damagedHistory=raw;damagedFound=true;return [];
 }
-function getHistory(){return [...readStored(),...unsaved]}
+function getHistory(){return projectSheet?[...projectSheet.records]:[...readStored(),...unsaved]}
 // Повертає true, лише якщо запис справді потрапив у сховище браузера.
 function saveHistory(v){
+ if(projectSheet){projectSheet.save(v);renderHistory();onSheetChange();return true;}
  // Якщо список v складено без збережених ділянок, бо їх не вдалося прочитати, запис стер би їх. Тоді нічого не пишемо.
  const incomplete=readFailed,stored=readStored(),list=JSON.parse(JSON.stringify(v));let saved=false;
  try{
@@ -577,7 +605,7 @@ function saveHistory(v){
   // Пошкоджені дані спершу копіюємо, щоб новий запис їх не затер.
   if(damagedHistory!==null){localStorage.setItem(STORAGE+"-damaged-"+Date.now(),damagedHistory);damagedHistory=null;}
   localStorage.setItem(STORAGE,JSON.stringify(list));unsaved=[];saveFailed=false;saved=true;
- }catch(e){unsaved=list.filter(x=>!stored.some(y=>y.id===x.id));saveFailed=stored.some(y=>!list.some(x=>x.id===y.id));}
+ }catch(e){unsaved=list.filter(x=>!stored.some(y=>y.id===x.id));saveFailed=stored.some(y=>{const x=list.find(x=>x.id===y.id);return !x||JSON.stringify(x)!==JSON.stringify(y);});}
  renderHistory();return saved;
 }
 function showHistoryState(){
@@ -586,7 +614,7 @@ function showHistoryState(){
  if(damagedFound)text.push("Збережену раніше відомість не вдалося прочитати: її дані пошкоджено. Їх не видалено, вони лишилися в пам’яті цього браузера.");
  if(unsaved.length)text.push("Не вдалося зберегти відомість у браузері. Ділянки з позначкою «не збережено» доступні лише до закриття сторінки. Щоб не втратити їх, збережіть повний звіт у PDF.");
  else if(saveFailed)text.push("Не вдалося записати зміну відомості в браузері. Показано те, що збережено насправді.");
- $("historyState").textContent=text.join(" ");$("historyState").hidden=!text.length;$("historyStored").hidden=unsaved.length>0||saveFailed||readFailed;
+ $("historyState").textContent=text.join(" ");$("historyState").hidden=!text.length;$("historyStored").hidden=!!projectSheet||unsaved.length>0||saveFailed||readFailed;
 }
 // До 0.4.0 для DN 250 перевіряли лише один із двох рядків таблиці 36, а у 0.4.0 для PE брали зовнішній діаметр замість умовного.
 // До методики 1.2 для PE 900 рядок таблиці теж визначали за зовнішнім діаметром, хоча DN невідомий.
@@ -604,8 +632,12 @@ function storedNotes(x){if(x.notes&&x.notes!=="—"&&!x.notes.includes("Пока
 function historyLength(x){if(x.L)return x.L;const row=x.reportData?.intermediateRows?.find(r=>r[0]==="Довжина L");return row?String(row[1]).replace(/\s*м$/,""):"—";}
 function historyVelocityBad(x){return x.velocityBad??(outsideUsualVelocity(reportNumber(x.v))&&!String(x.velocityNote||"").startsWith("Швидкість у межах таблиці 36"));}
 function minus(v){return String(v).replace(/^-/,"−");}
-function renderHistory(){const a=getHistory();$("historyBody").innerHTML=a.length?a.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.segment||"—")}${unsaved.includes(x)?'<span class="unsaved no-print">не збережено</span>':""}</td><td>${esc(x.pipe)}</td><td>${x.DN?`DN ${esc(x.DN)} · `:x.dnSource?"DN не визначено · ":""}${esc(x.OD)}×${esc(x.e)} / ${esc(x.ID)}</td><td>${esc(historyLength(x))}</td><td>${esc(x.Q)}</td><td class="${historyVelocityClass(x)}">${esc(x.v)}</td><td>${esc(x.i)}</td><td>${esc(x.Hf)}</td><td>${esc(x.Hl)}</td><td>${esc(x.H)}</td><td>${x.endPressure==null?"—":esc(minus(x.endPressure))}</td><td>${esc(compactHistoryNotes(x))}</td><td class="no-print"><button class="mini" data-del="${esc(x.id)}">Видалити</button></td></tr>`).join(""):'<tr><td colspan="14">'+(readFailed?'Збережену відомість не прочитано.':'Історія порожня.')+'</td></tr>';
- $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>saveHistory(getHistory().filter(x=>x.id!==Number(b.dataset.del)))));
+const hasInputs=x=>!!x.inputs&&INPUT_IDS.every(id=>typeof x.inputs[id]==="string");
+const rowOf=key=>getHistory().findIndex(x=>String(x.id)===key);
+function renderHistory(){const a=getHistory();$("historyBody").innerHTML=a.length?a.map((x,i)=>`<tr${editing?.key===String(x.id)?' class="editing"':""}><td>${i+1}</td><td>${esc(x.segment||"—")}${unsaved.includes(x)?'<span class="unsaved no-print">не збережено</span>':""}</td><td>${esc(x.pipe)}</td><td>${x.DN?`DN ${esc(x.DN)} · `:x.dnSource?"DN не визначено · ":""}${esc(x.OD)}×${esc(x.e)} / ${esc(x.ID)}</td><td>${esc(historyLength(x))}</td><td>${esc(x.Q)}</td><td class="${historyVelocityClass(x)}">${esc(x.v)}</td><td>${esc(x.i)}</td><td>${esc(x.Hf)}</td><td>${esc(x.Hl)}</td><td>${esc(x.H)}</td><td>${x.endPressure==null?"—":esc(minus(x.endPressure))}</td><td>${esc(compactHistoryNotes(x))}</td><td class="no-print">${hasInputs(x)?`<button class="mini" type="button" data-edit="${esc(x.id)}">Змінити</button>`:""}<button class="mini" type="button" data-del="${esc(x.id)}">Видалити</button>${hasInputs(x)?"":'<span class="row-note">Лише перегляд: недостатньо вихідних даних</span>'}</td></tr>`).join(""):'<tr><td colspan="14">'+(readFailed?'Збережену відомість не прочитано.':'Історія порожня.')+'</td></tr>';
+ $("historyBody").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{if(editing?.key===b.dataset.del)stopEditing();saveHistory(getHistory().filter(x=>String(x.id)!==b.dataset.del));}));
+ $("historyBody").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>startEditing(b.dataset.edit)));
+ if(editing)showEditing();
  showHistoryState();
 }
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -623,21 +655,55 @@ $("idMode").addEventListener("change",()=>{$("manualIdField").hidden=$("idMode")
 $("manualId").addEventListener("input",updatePipe);
 $("localMode").addEventListener("change",()=>{$("localPercentField").hidden=$("localMode").value!=="percent";$("zetaField").hidden=$("localMode").value!=="zeta";});
 $("waterTemp").addEventListener("change",()=>{$("manualNuField").hidden=$("waterTemp").value!=="manual";});
-$("addRecord").addEventListener("click",()=>{if(!lastResult)return;lastResult.segment=$("segment").value.trim();const saved=saveHistory([...getHistory(),lastResult]);$("addRecord").disabled=true;
- $("addState").className="add-state "+(saved?"ok":"bad");$("addState").textContent=saved?"Ділянку додано, відомість збережено в браузері.":"Ділянку додано, але зберегти її в браузері не вдалося: вона зникне після закриття сторінки. Збережіть повний звіт у PDF.";});
-$("clearHistory").addEventListener("click",()=>{if(confirm("Очистити відомість у цьому браузері?")){getHistory();if(!readFailed)try{localStorage.removeItem(STORAGE)}catch(e){}damagedHistory=null;damagedFound=false;$("addState").textContent="";saveHistory([])}});
+// «Змінити»: поля ділянки повертаються у форму. Рядок оновлюється лише після «Оновити ділянку».
+// quiet: ділянку відкриває сама сторінка, тому без прокручування.
+function startEditing(key,quiet=false){
+ const row=getHistory()[rowOf(key)];if(!row||!hasInputs(row))return;
+ if(formChanged()&&!confirm("Змінені у формі дані ще не внесено до відомості. Відкрити вибрану ділянку замість них?"))return;
+ const before=editing?editing.before:captureInputs(),current=captureInputs(),rejected=restoreInputs(row.inputs);
+ if(rejected.length){restoreInputs(current);alert("Цю ділянку можна лише переглядати: поточна версія калькулятора не приймає збережених значень полів "+rejected.map(fieldLabel).join(", ")+".");return;}
+ editing={key,before};markFormClean();renderHistory();onSheetChange();
+ if(quiet)return;
+ document.querySelector(".input-panel").scrollIntoView({block:"start"});$("segment").focus({preventScroll:true});
+}
+const fieldLabel=id=>"«"+(document.querySelector(`label[for="${id}"]`)?.textContent.replace(/\s*i\s*$/,"").trim()||id)+"»";
+function showEditing(){
+ const i=editing?rowOf(editing.key):-1,row=getHistory()[i];
+ $("editNote").hidden=$("cancelEdit").hidden=!editing;
+ $("editNote").textContent=editing?"Редагується ділянка "+(row?(i+1)+(row.segment?" «"+row.segment+"»":""):"")+". Відомість зміниться після «Оновити ділянку».":"";
+ $("addRecord").textContent=editing?"Оновити ділянку":"Додати до відомості";
+}
+function stopEditing(){editing=null;showEditing();}
+$("cancelEdit").addEventListener("click",()=>{const {before}=editing;stopEditing();restoreInputs(before);markFormClean();renderHistory();onSheetChange();});
+// Додає ділянку з форми або оновлює ту, що редагується. Повертає true, якщо ділянка є у відомості.
+function addToSheet(){
+ if(!lastResult)return false;
+ const list=getHistory(),at=editing?rowOf(editing.key):-1,record={...lastResult,segment:$("segment").value.trim(),itemId:list[at]?.itemId??crypto.randomUUID?.(),inputs:captureInputs()};
+ if(at>=0){record.id=list[at].id;list[at]=record;}else{if(projectSheet)record.id=record.itemId;else while(list.some(x=>x.id===record.id))record.id++;list.push(record);}
+ const saved=saveHistory(list),row=getHistory().find(x=>x.id===record.id),kept=!!row&&JSON.stringify(row.inputs)===JSON.stringify(record.inputs),done=at>=0?"Ділянку оновлено":"Ділянку додано";
+ if(kept){stopEditing();markFormClean();$("addRecord").disabled=true;renderHistory();onSheetChange();}
+ $("addState").className="add-state "+(saved?"ok":"bad");
+ $("addState").textContent=!kept?"Браузер не дав записати зміну. У відомості лишилися попередні числа, а введені дані є у формі.":projectSheet?done+". Щоб зберегти редакцію в проєкті, натисніть «Зберегти зміни».":saved?done+", відомість збережено в браузері.":done+", але зберегти її в браузері не вдалося: вона зникне після закриття сторінки. Збережіть повний звіт у PDF.";
+ return kept;
+}
+$("addRecord").addEventListener("click",addToSheet);
+$("clearHistory").addEventListener("click",()=>{
+ if(projectSheet){if(confirm("Прибрати всі ділянки з відомості розрахунку? Збережені редакції лишаться.")){stopEditing();$("addState").textContent="";saveHistory([]);}return;}
+ if(confirm("Очистити відомість у цьому браузері?")){getHistory();if(!readFailed)try{localStorage.removeItem(STORAGE)}catch(e){}damagedHistory=null;damagedFound=false;stopEditing();$("addState").textContent="";saveHistory([])}});
 
 const EXAMPLE_VALUES={segment:"В1–В2",flow:"12",length:"350",pipeSize:"125",initialPressure:"45",elevationDifference:"6",localMode:"percent"};
 $("example").addEventListener("click",()=>{
  $("reset").click();
  for(const [id,v] of Object.entries(EXAMPLE_VALUES)){$(id).value=v;$(id).dispatchEvent(new Event("change",{bubbles:true}));}
+ markFormClean();onSheetChange();
 });
 const RESET_VALUES={segment:"",segmentUse:"external",flow:"10",flowUnit:"ls",length:"100",material:"pe",steelSeries:"electric",peGrade:"PE100",peSdr:"11",waterTemp:"10",nu:"0.0000013",steelWallManual:"",idMode:"calc",manualId:"",steelState:"new_steel",conditionFactor:"1",localMode:"none",localPercent:"15",zeta:"0",initialPressure:"",elevationDirection:"rise",elevationDifference:"0"};
 $("reset").addEventListener("click",()=>{
+ const wasEditing=!!editing;stopEditing();
  Object.entries(RESET_VALUES).forEach(([id,v])=>{$(id).value=v;});
  ["manualIdField","manualNuField","localPercentField","zetaField"].forEach(id=>{$(id).hidden=true;});
  document.body.classList.remove("manual-id");sizesFor="";
- setNetworkFields();populateSizes();updateSegmentUseTip();run();
+ setNetworkFields();populateSizes();updateSegmentUseTip();run();markFormClean();if(wasEditing)renderHistory();onSheetChange();
 });
 // Піктограма «i» стоїть усередині label: без цього дотик переводить фокус на поле й підказка не з'являється.
 document.querySelectorAll(".info-tip").forEach(t=>t.addEventListener("click",e=>{e.preventDefault();t.focus();}));
@@ -737,10 +803,26 @@ function drawScheme(){
  $("schemeNote").textContent=known?"":"Введіть тиск на початку, і схема покаже трубу та тиск у кінці ділянки.";
 }
 let schemeWidth=0;
-new ResizeObserver(()=>{const w=$("scheme").clientWidth;if(w!==schemeWidth){schemeWidth=w;if(lastResult)drawScheme();}}).observe($("scheme"));
+// Перемальовуємо в наступному кадрі: зміна висоти просто під час вимірювання дає у Safari помилку ResizeObserver loop.
+new ResizeObserver(()=>requestAnimationFrame(()=>{const w=$("scheme").clientWidth;if(w!==schemeWidth){schemeWidth=w;if(lastResult)drawScheme();}})).observe($("scheme"));
 
 </script>
 
+<dialog class="dialog" id="saveDialog" aria-labelledby="saveTitle"><form id="saveForm" novalidate>
+<h2 id="saveTitle">Зберегти в проєкт</h2>
+<p class="small" id="saveContent"></p>
+<div class="dialog-note" id="savePending" hidden><p id="savePendingText"></p><button class="btn" type="button" id="savePendingAdd"></button></div>
+<div class="dialog-fields" id="saveFields">
+<div class="field"><label for="saveProject">Проєкт</label><select id="saveProject"></select></div>
+<div class="field" id="saveProjectNameField"><label for="saveProjectName">Назва нового проєкту</label><input id="saveProjectName" autocomplete="off"></div>
+<div class="field"><label for="saveCalculationTitle">Назва розрахунку</label><input id="saveCalculationTitle" autocomplete="off"></div>
+<div class="field half"><label for="saveObject">Об’єкт, необов’язково</label><input id="saveObject" list="saveObjects" placeholder="Наприклад, Будинок 1" autocomplete="off"><datalist id="saveObjects"></datalist></div>
+<div class="field half"><label for="saveSystem">Система, необов’язково</label><input id="saveSystem" list="saveSystems" placeholder="Наприклад, В1" autocomplete="off"><datalist id="saveSystems"></datalist></div>
+</div>
+<div class="field"><label for="saveComment">Коментар до редакції, необов’язково</label><input id="saveComment" autocomplete="off"></div>
+<div class="dialog-error" id="saveError" role="alert" hidden></div>
+<div class="actions"><button class="btn primary" type="submit" id="saveSubmit">Зберегти</button><button class="btn" type="button" id="saveCancel">Скасувати</button></div>
+</form></dialog>
 <div id="printReportRoot" aria-hidden="true"></div>
 <script>
 // Формули методики: ті самі на сторінці та в пояснювальній записці. Номери (К.1), (К.2) з ДБН, решта власні.
@@ -774,7 +856,7 @@ function reportFormulas(c){
  return '<div class="report-book"><div class="report-eqs">'+used.map(f=>formulaEq(f,f.eq||f[c.localMode])).join('')+'</div>'+formulaWhere(used.flatMap(f=>f.where).filter(x=>!x[2]||x[2]===c.localMode))+'</div>';
 }
 // Шрифт формул завантажуємо заздалегідь, щоб він був готовий до друку.
-document.fonts.load('16px "STIX Two Math"','iλ');
+if(!COMPARE_MODE)document.fonts.load('16px "STIX Two Math"','iλ');
 function reportBrand(title){return '<div class="report-brand"><div class="report-brand-main"><img src="../assets/brand-mark.svg" alt="" class="report-logo"><div><strong>ВК / ЗВК Довідник</strong><div class="report-sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div></div><div class="report-sub report-meta">Калькулятор: версія '+CALC_VERSION+'<br>Методика: версія '+METHOD_VERSION+'<br>Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</div></div><h1>'+title+'</h1>'}
 const reportSig=v=>Number.isFinite(v)?Number(v.toPrecision(5)).toLocaleString('uk-UA',{maximumFractionDigits:10}).replace('-','−'):'—';
 const reportSafe=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -877,7 +959,20 @@ window.addEventListener('beforeprint',()=>{
  if(problem)root.innerHTML='<section class="report-page">'+reportBrand('Звіт ще не сформовано')+'<p>'+problem+'</p></section>';else fillReport('full');
 });
 window.addEventListener('afterprint',()=>{const root=document.getElementById('printReportRoot');if(root){root.innerHTML='';root.setAttribute('aria-hidden','true')}delete document.body.dataset.printMode});
-run();
+run();markFormClean();
 </script>
 <script src="../assets/site.js"></script>
+<script src="../assets/projects.js?v=8f326e0f"></script>
+<script src="../assets/projects-water-pressure.js?v=0ff58be7"></script>
+<script>
+// Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно.
+const projectsLoaded=typeof VKProjects!=="undefined"&&typeof VKWaterPressure!=="undefined";
+const projectAdapter=projectsLoaded&&VKWaterPressure.connect({
+ COMPARE_MODE,PROJECT_MODE,CALC_VERSION,METHOD_VERSION,projectSheet,
+ result:()=>lastResult,statusText:()=>$("resultIntro").textContent,captureInputs,restoreInputs,formChanged,markFormClean,fieldLabel,
+ editingKey:()=>editing?.key??null,startEditing,stopEditing,addToSheet,getHistory,renderHistory,hasInputs,watch:f=>{onSheetChange=f;},
+ storedNotes,historyLength,historyVelocityBad,reportWarnings,reportInfos,reportSources,formatNumber:reportSig
+});
+if(!projectsLoaded&&PROJECT_MODE){$("projectBar").textContent="Не вдалося завантажити модуль проєктів. Оновіть сторінку. Збережені розрахунки не змінено.";$("projectBar").hidden=false;}
+</script>
 </body></html>

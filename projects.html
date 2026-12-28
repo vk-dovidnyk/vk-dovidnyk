@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c6a83">
+<title>Проєкти — ВК / ЗВК Довідник</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+section{display:flex;flex-direction:column;gap:14px}
+main p{margin:0}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px 24px}
+.head h2{min-width:0;overflow-wrap:anywhere}
+.storage{gap:8px;padding:18px 20px;border-left:4px solid var(--accent)}
+.storage details{font-size:15px;color:var(--muted)}.storage summary{padding:4px 0;color:var(--ink);cursor:pointer}
+.storage ul{margin:4px 0 0;padding-left:22px}.storage li+li{margin-top:4px}
+.notice{position:sticky;top:12px;z-index:5;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--tint);box-shadow:0 6px 20px rgb(22 38 47/.14);overflow-wrap:anywhere}
+.notice.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+.notice p{flex:1 1 320px;white-space:pre-line}
+.list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.list li+li{border-top:1px solid var(--line)}
+.list a,.list .row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 20px;padding:14px 20px;color:var(--ink);text-decoration:none}
+.list a:hover{background:var(--bg)}.list a[aria-current]{background:var(--tint)}.list a:focus-visible{outline-offset:-3px}
+.list strong{font-weight:600;overflow-wrap:anywhere}.list span{display:block;font-size:14px;color:var(--muted)}
+.list div{min-width:0}
+.project{gap:18px;scroll-margin-top:12px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+.saved-state{min-height:1.5em;font-size:14px;color:var(--muted)}.saved-state.bad{color:var(--bad)}
+.calcs{width:100%;border-collapse:collapse;font-size:15px}
+.calcs th,.calcs td{padding:12px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.calcs thead th{padding:6px 8px;font-size:14px;font-weight:500;color:var(--muted)}
+.calcs .strip th{padding:9px 8px;background:var(--tint);font-weight:600;overflow-wrap:anywhere}
+.calcs .name{width:28%}.calcs .do{width:1%;white-space:nowrap}
+.calcs .do .btn{padding:0 10px}.calcs .do .btn+.btn{margin-left:6px}
+.sub{display:block;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.main-result{font-weight:600;overflow-wrap:anywhere}.main-result .sub{font-weight:400}.main-result .warn{color:var(--warn)}
+.calcs .draft td{padding-top:0}.calcs .has-draft td{border-bottom:0}
+.link{padding:0;border:0;background:none;color:var(--accent);font:400 14px/1.5 var(--sans);text-align:left;text-decoration:underline;cursor:pointer}.link:hover{color:var(--ink)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}a.btn:hover{border-color:var(--ink)}a.btn.primary{color:#fff}
+.agree{display:flex;align-items:center;gap:10px;min-height:var(--btn-h);cursor:pointer}.agree input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
+.dialog h2,.dialog h3{overflow-wrap:anywhere}
+.dialog .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.dialog.wide{width:min(980px,calc(100vw - 24px))}
+.dialog.wide form{gap:16px}
+.revisions{margin:0;padding:0;list-style:none}
+.revisions li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;padding:14px 0;border-top:1px solid var(--line)}
+.revisions .field{grid-column:1/-1}.revisions .actions{align-self:start}
+.revisions .saved-state:empty{display:none}
+.revisions strong{font-weight:600}
+.view{display:flex;flex-direction:column;gap:14px}
+.view h3{margin:0;font-size:17px;font-weight:600}
+.scroll{overflow-x:auto}
+.data{width:100%;border-collapse:collapse;font-size:14px}
+.data th,.data td{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.data th{font-weight:500;color:var(--muted)}.data.sheet{min-width:720px}.data.sheet td{white-space:nowrap}.data.sheet td:first-child{white-space:normal;min-width:120px}
+.data.rows td:first-child{width:45%;color:var(--muted)}
+.view details{border-top:1px solid var(--line);font-size:15px}.view summary{padding:10px 0;font-weight:600;cursor:pointer;overflow-wrap:anywhere}
+.item{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}.item ul{margin:0;padding-left:20px}.item li+li{margin-top:4px}
+.item .warn{color:var(--warn)}.item .bad{color:var(--bad)}.item .ok{color:var(--ok)}
+@media(max-width:1180px){
+ .calcs,.calcs tbody,.calcs tr,.calcs td,.calcs .strip th{display:block}
+ .calcs thead,.calcs .no{display:none}
+ .calcs tr{padding:14px 0;border-bottom:1px solid var(--line)}
+ .calcs td{width:auto!important;padding:3px 0;border:0;white-space:normal!important}
+ .calcs .strip{padding:0;border:0}.calcs .strip th{border:0;border-radius:6px;padding:9px 12px;margin-top:10px}
+ .calcs .has-draft{border:0;padding-bottom:4px}.calcs .do{padding-top:8px}
+}
+@media(max-width:760px){.fields{grid-template-columns:minmax(0,1fr)}.panel{padding:16px}.storage{padding:16px}.revisions li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>document.documentElement.classList.add("js")</script>
+<meta name="description" content="Проєкти у «ВК / ЗВК Довіднику»: збережені розрахунки разом з історією редакцій. Дані лишаються у вашому браузері, без реєстрації та сервера.">
+<link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/projects.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="ВК / ЗВК Довідник">
+<meta property="og:title" content="Проєкти — ВК / ЗВК Довідник">
+<meta property="og:description" content="Проєкти у «ВК / ЗВК Довіднику»: збережені розрахунки разом з історією редакцій. Дані лишаються у вашому браузері, без реєстрації та сервера.">
+<meta property="og:url" content="https://vk-dovidnyk.github.io/vk-dovidnyk/projects.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Проєкти — ВК / ЗВК Довідник">
+<meta name="twitter:description" content="Проєкти у «ВК / ЗВК Довіднику»: збережені розрахунки разом з історією редакцій. Дані лишаються у вашому браузері, без реєстрації та сервера.">
+</head>
+<body>
+<a class="skip" href="#main">До змісту</a>
+<div class="shell">
+<div class="side"><div class="side-in">
+<a class="brand" href="index.html"><img src="assets/brand-mark.svg" alt=""><span>ВК / ЗВК Довідник</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
+<nav class="menu" id="menu" aria-label="Розділи сайту">
+<a href="projects.html" aria-current="page">Проєкти</a>
+<div><p>Калькулятори</p><a href="calculators/water-pressure.html">Напірний водопровід</a><a href="calculators/sewer-hydraulics.html">Самопливна каналізація</a><a href="calculators/water-consumption-dbn-64.html">Водоспоживання</a><a href="calculators/pe-pipe-bending.html">Радіус вигину ПЕ-труб</a><a href="calculators/surface-drainage.html">Рельєф і поверхневий стік</a></div>
+<div><p>Довідники</p><a href="reference/pipe-tables.html">Гідравлічні таблиці</a><a href="map.html">Карта дощових характеристик</a></div>
+<div><p>Норми й методики</p><a href="reference/normative.html">Нормативна база</a><a href="methodology.html">Методика карти</a><a href="about.html">Про довідник</a></div>
+</nav></div></div>
+<div class="content">
+<main id="main">
+<h1>Проєкти</h1>
+<noscript><p class="panel">Щоб працювати з проєктами, увімкніть JavaScript у браузері.</p></noscript>
+<section class="panel storage" aria-label="Де зберігаються проєкти">
+<p>Проєкти зберігаються лише у вашому браузері. Реєстрації немає, на сервер нічого не надсилається.</p>
+<p class="small" id="workspaceState"></p>
+<div class="actions"><button class="btn" id="saveAll" type="button" disabled>Зберегти всі проєкти у файл</button></div>
+<details><summary>Як не втратити дані</summary><ul>
+<li id="persistence">Браузер може стерти дані сайтів, коли на пристрої бракує місця.</li>
+<li>Проєкти зникнуть, якщо очистити дані сайту, видалити профіль браузера або працювати у приватному вікні. Скільки браузер зберігає дані, залежить від нього самого та його налаштувань.</li>
+<li>Важливі проєкти регулярно зберігайте у резервний файл.</li>
+<li>В іншому браузері чи на іншому комп’ютері цих проєктів не видно. Щоб перенести їх, збережіть файл і відкрийте його там.</li>
+<li>Дані не зашифровано: їх бачить кожен, хто користується цим самим профілем браузера.</li>
+</ul></details>
+</section>
+<div class="notice" id="notice" hidden><p id="noticeText" role="status"></p><div class="actions" id="noticeActions"></div></div>
+<section aria-labelledby="listTitle">
+<div class="head"><h2 id="listTitle">Ваші проєкти</h2><div class="actions"><button class="btn primary" id="newProject" type="button" disabled>Новий проєкт</button><button class="btn" id="openFile" type="button" disabled>Відкрити з файла</button><input id="fileInput" type="file" accept=".json,application/json" aria-label="Файл проєктів" hidden></div></div>
+<div id="projectList"><p class="small">Відкриваю проєкти…</p></div>
+</section>
+<section class="panel project" id="project" aria-labelledby="projectTitle" hidden></section>
+<section aria-labelledby="trashTitle"><h2 id="trashTitle">Кошик</h2><div id="trash"><p class="small">Порожній</p></div></section>
+</main>
+<footer>ВК / ЗВК Довідник. Інструменти для інженерів водопостачання та каналізації.</footer>
+</div>
+</div>
+<dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
+<script src="assets/site.js"></script>
+<script src="assets/projects.js?v=8f326e0f"></script>
+<script>
+// Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
+// Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
+(() => {
+  "use strict";
+  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" } };
+  const FIELDS = [["name", "Назва проєкту"], ["code", "Шифр"], ["client", "Замовник"], ["place", "Місце"], ["author", "Виконавець"], ["note", "Примітка"]];
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => x !== null && x !== "" && x !== false)); return node; };
+  // data-key повертає фокус клавіатури на ту саму кнопку після оновлення списку.
+  const keyed = (node, key) => { node.dataset.key = key; return node; };
+  const button = (text, onclick, { className = "btn", key, label } = {}) => { const node = el("button", { type: "button", className, onclick }, text); if (label) node.setAttribute("aria-label", label); return key ? keyed(node, key) : node; };
+  const line = (className, ...children) => el("p", { className }, ...children);
+  const day = (date) => new Date(date).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const when = (date) => new Date(date).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+  const segments = (n) => plural(n, "ділянка", "ділянки", "ділянок"), revisions = (n) => plural(n, "редакція", "редакції", "редакцій");
+  const calculations = (n) => plural(n, "розрахунок", "розрахунки", "розрахунків"), projectsOf = (n) => plural(n, "проєкт", "проєкти", "проєктів");
+  const quoted = (text) => `«${text}»`;
+  const explain = (error) => error instanceof VKProjects.ProjectsError ? error.message : `Несподівана помилка: ${error?.message ?? error}`;
+  const replacedNote = (replaced) => replaced?.length ? ` Пошкоджені символи замінено в полях: ${[...new Set(replaced)].join(", ")}.` : "";
+  const calculatorUrl = (calculatorId, kind, id) => `${CALCULATORS[calculatorId].page}#${kind}=${id}`;
+
+  const state = { store: null, stopped: false, project: null, calculations: [], drafts: [], fieldState: "" };
+
+  /* ---------- Повідомлення ---------- */
+
+  function notify(text, { bad = false, actions = [] } = {}) {
+    $("notice").hidden = !text;
+    $("notice").className = "notice" + (bad ? " bad" : "");
+    $("noticeText").textContent = text;
+    $("noticeActions").replaceChildren(...actions, ...(state.stopped ? [] : [button("Закрити", () => notify(""), { key: "notice" })]));
+  }
+  const noticeButton = (text, onclick) => button(text, onclick, { key: "notice-action" });
+  // Після відмови сховища показуємо причину й актуальні дані: їх могла змінити інша вкладка.
+  async function failed(error) { notify(explain(error), { bad: true }); await refresh(); }
+  // Дія з повідомленням про результат. Поки вона триває, друге натискання нічого не робить.
+  let working = false;
+  async function run(work) {
+    if (working || state.stopped) return;
+    working = true;
+    try { await savingFields; await work(state.store); } catch (error) { await failed(error); } finally { working = false; }
+  }
+
+  /* ---------- Чернетки й інші вкладки ----------
+     true — чернетку редагують в іншій вкладці, false — ні, null — браузер не вміє цього перевірити. */
+
+  const activeDrafts = () => VKProjects.activeDrafts().catch(() => null);
+  const DRAFT_OPENED = "Чернетку зараз відкрито в іншій вкладці, тому нічого не змінено. Збережіть там зміни або закрийте ту вкладку й повторіть.";
+  const DRAFT_UNCHECKED = "Цей браузер не дає перевірити, чи чернетку відкрито в іншій вкладці.";
+  async function activityOf(drafts) {
+    if (!drafts.length) return false;
+    const active = await activeDrafts();
+    return active && drafts.some((x) => active.has(x.draftId));
+  }
+  // Вікно для дії, яка видаляє чернетки. list повертає їх щоразу заново: перелік на екрані міг застаріти.
+  async function askWithDrafts(list, { text, work, ...options }) {
+    if (state.stopped) return;
+    let activity;
+    try { activity = await activityOf(await list()); } catch (error) { return failed(error); }
+    if (activity) { notify(DRAFT_OPENED, { bad: true }); return refresh(); }
+    ask({ ...options, text: activity === null ? [...text, `${DRAFT_UNCHECKED} Якщо її ще редагують, зміни можуть загубитися.`] : text, agree: activity === null ? "Інші вкладки цього проєкту закрито" : "",
+      async work(values) {
+        const last = await activityOf(await list());
+        // Згоди ще не питали, якщо чернетка з'явилася, поки вікно було відкрите.
+        if (last || (last === null && activity !== null)) throw new VKProjects.ProjectsError("opened", last ? DRAFT_OPENED : `${DRAFT_UNCHECKED} Закрийте це вікно й повторіть.`);
+        return work(values);
+      } });
+  }
+
+  /* ---------- Читання й показ ---------- */
+
+  const selectedId = () => /^#project=([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
+  const select = (id) => history.replaceState(null, "", id ? `#project=${id}` : location.pathname);
+
+  let refreshing = Promise.resolve();
+  const refresh = () => refreshing = refreshing.then(load).catch((error) => notify(explain(error), { bad: true }));
+  async function load() {
+    const { store } = state;
+    if (!store || state.stopped) return;
+    const [workspace, projects, trashed, trashedCalculations] = await Promise.all([store.workspace(), store.listProjects(), store.listProjects({ trashed: true }), store.listTrashedCalculations()]);
+    const wanted = selectedId(), chosen = projects.find((x) => x.id === wanted) ?? projects[0] ?? null;
+    if (wanted && chosen?.id !== wanted) {
+      notify(trashed.some((x) => x.id === wanted) ? "Цей проєкт у кошику. Відновіть його, щоб відкрити." : "Проєкт за цим посиланням не знайдено в цьому браузері.", { bad: true });
+    }
+    // Адреса завжди називає відкритий проєкт: після оновлення сторінки він лишиться на місці.
+    select(chosen?.id ?? null);
+    const [opened, drafts, active] = chosen ? await Promise.all([store.getProject(chosen.id), store.listDrafts({ projectId: chosen.id }), activeDrafts()]) : [null, [], null];
+    const typing = unsavedFields().length > 0;
+    const focused = document.activeElement?.dataset?.key;
+    Object.assign(state, { workspace, projects });
+    renderStorage(workspace, projects.length + trashed.length);
+    renderList(projects, chosen?.id);
+    renderTrash(trashed, trashedCalculations);
+    // Незбережений текст у полях того самого проєкту не затираємо.
+    if (!typing || state.project?.id !== chosen?.id) {
+      Object.assign(state, { project: opened?.project ?? null, calculations: opened?.calculations.filter((x) => x.trashedAt === null) ?? [], inTrash: opened?.calculations.filter((x) => x.trashedAt !== null).length ?? 0 });
+      state.drafts = drafts.map((x) => ({ ...x, active: active ? active.has(x.draftId) : null }));
+      renderProject();
+    }
+    if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  const exportState = (last, version, what) => !last ? `${what} ще не формували.` : `${what} сформовано ${when(last.at)}.` + (last.dataVersion === version ? " Змін після цього немає." : " Після цього були зміни.");
+  function renderStorage(workspace, total) {
+    $("workspaceState").textContent = total ? exportState(workspace.lastExport, workspace.workspaceDataVersion, "Файл з усіма проєктами") : "";
+    $("saveAll").disabled = !total;
+  }
+  async function renderPersistence() {
+    try { if (await navigator.storage.persisted()) $("persistence").textContent = "Браузер погодився не стирати проєкти сам, коли на пристрої бракує місця."; } catch { /* лишається загальне застереження */ }
+  }
+
+  function renderList(projects, chosen) {
+    if (!projects.length) return $("projectList").replaceChildren(el("div", { className: "panel" }, line("", "Проєктів ще немає. Створіть перший або збережіть розрахунок із калькулятора ", el("a", { href: CALCULATORS["water-pressure"].page }, "«Напірний водопровід»"), " кнопкою «Зберегти в проєкт».")));
+    $("projectList").replaceChildren(el("ul", { className: "list" }, projects.map((x) => {
+      const link = keyed(el("a", { href: `#project=${x.id}` }, el("div", {}, el("strong", {}, x.name), el("span", {}, `${calculations(x.calculationCount)} · змінено ${day(x.updatedAt)}`)), x.id === chosen && el("span", {}, "Відкрито")), `project:${x.id}`);
+      if (x.id === chosen) link.setAttribute("aria-current", "true");
+      return el("li", {}, link);
+    })));
+  }
+
+  function resultOf({ itemCount, warningCount, values }) {
+    // Одиниця не відривається від числа й не ділиться на два рядки.
+    const unit = (x) => "\u00a0" + x.unit.replace("/", "/\u2060"), out = [], text = (x) => `${x.label} = ${x.text}${unit(x)}`, [a, b] = values;
+    if (itemCount === 1) out.push(...values.map((x) => el("span", {}, text(x))));
+    else {
+      out.push(el("span", {}, segments(itemCount)));
+      out.push(...(a?.key === "vMin" && b?.key === "vMax" ? [a.text === b.text ? `v = ${a.text}${unit(a)}` : `v від ${a.text} до ${b.text}${unit(a)}`] : values.map(text)).map((x) => el("span", { className: "sub" }, x)));
+    }
+    if (warningCount) out.push(el("span", { className: "sub warn" }, itemCount === 1 ? "Є застереження" : `Із застереженнями: ${warningCount}`));
+    return out;
+  }
+
+  function renderProject() {
+    const { project, drafts } = state, panel = $("project");
+    panel.hidden = !project;
+    if (!project) return panel.replaceChildren();
+    const fields = el("div", { className: "fields" }, FIELDS.map(([key, label]) => {
+      const id = `project-${key}`, input = keyed(el("input", { id, value: project[key], autocomplete: "off" }), id), error = el("p", { className: "field-error", id: id + "-error", hidden: true });
+      input.dataset.field = key;
+      input.dataset.saved = project[key];
+      input.addEventListener("change", saveFields);
+      return el("div", { className: "field" }, el("label", { htmlFor: id }, label), input, error);
+    }));
+    const saved = line("saved-state", state.fieldState);
+    saved.id = "fieldState";
+    saved.setAttribute("role", "status");
+    state.fieldState = "";
+    const loose = drafts.filter((x) => x.calculationId === null);
+    panel.replaceChildren(
+      el("div", { className: "head" }, el("h2", { id: "projectTitle" }, project.name), el("div", { className: "actions" }, button("Зберегти у файл", askExportProject, { key: "export" }), button("Видалити проєкт", trashProject, { key: "trash-project" }))),
+      line("small", exportState(project.lastExport, project.projectDataVersion, "Файл цього проєкту")),
+      el("div", {}, fields, saved),
+      ...loose.map(draftNote), renderCalculations());
+  }
+
+  function renderCalculations() {
+    if (!state.calculations.length) return line("", "У проєкті ще немає розрахунків. Відкрийте калькулятор ", el("a", { href: CALCULATORS["water-pressure"].page }, "«Напірний водопровід»"), ", додайте ділянки до відомості й натисніть «Зберегти в проєкт».");
+    // Спершу розрахунки без об'єкта звичайним списком, далі смуги за об'єктами в порядку їх появи.
+    const groups = new Map([["", []]]);
+    for (const x of state.calculations) groups.set(x.object, [...groups.get(x.object) ?? [], x]);
+    let number = 0;
+    const rows = [...groups].flatMap(([object, list]) => [
+      ...(object ? [el("tr", { className: "strip" }, el("th", { colSpan: 6, scope: "colgroup" }, object))] : []),
+      ...list.flatMap((x) => calculationRows(x, ++number))
+    ]);
+    return el("div", {},
+      el("table", { className: "calcs" }, el("thead", {}, el("tr", {}, ["№", "Розрахунок", "Назва", "Головний результат", "Збережено"].map((x) => el("th", { scope: "col" }, x)), el("td", {}))), el("tbody", {}, rows)),
+      el("p", { className: "small", style: "margin-top:14px" }, "«Відкрити» показує розрахунок із вашими даними. Після змін натисніть «Зберегти зміни»: попередня редакція теж лишиться."));
+  }
+  function calculationRows(x, number) {
+    const drafts = state.drafts.filter((d) => d.calculationId === x.id), id = `title-${x.id}`;
+    const title = keyed(el("input", { id, value: x.title, autocomplete: "off" }), id), error = el("p", { className: "field-error", id: id + "-error", hidden: true });
+    title.setAttribute("aria-label", `Назва розрахунку ${number}`);
+    title.dataset.calculation = x.id;
+    title.dataset.field = "title";
+    title.dataset.saved = x.title;
+    title.addEventListener("change", saveFields);
+    const open = keyed(el("a", { className: "btn", href: calculatorUrl(x.calculatorId, "calculation", x.id) }, "Відкрити"), `open:${x.id}`);
+    open.setAttribute("aria-label", `Відкрити ${quoted(x.title)}`);
+    const row = el("tr", { className: drafts.length ? "has-draft" : "" },
+      el("td", { className: "no" }, String(number)),
+      el("td", {}, CALCULATORS[x.calculatorId].name, x.system && el("span", { className: "sub" }, `Система ${x.system}`),
+        button("Об’єкт і система", () => editLabels(x), { className: "link", key: `labels:${x.id}`, label: `Об’єкт і система для ${quoted(x.title)}` })),
+      el("td", { className: "name" }, title, error),
+      el("td", { className: "main-result" }, resultOf(x.summary)),
+      el("td", {}, day(x.savedAt), el("br"), button(revisions(x.revisionCount), () => showHistory(x), { className: "link", key: `history:${x.id}`, label: `Історія ${quoted(x.title)}: ${revisions(x.revisionCount)}` })),
+      el("td", { className: "do" }, open, button("Копія", () => copy(x), { key: `copy:${x.id}`, label: `Копія ${quoted(x.title)}` }), button("Видалити", () => trashCalculation(x), { key: `trash:${x.id}`, label: `Видалити ${quoted(x.title)}` })));
+    return [row, ...drafts.map((d, i) => el("tr", { className: "draft" + (i < drafts.length - 1 ? " has-draft" : "") }, el("td", { colSpan: 6 }, draftNote(d))))];
+  }
+  function draftNote(x) {
+    const about = `${x.calculationId ? "Незбережена чернетка" : `Незбережена чернетка ${quoted(x.calculationTitle || "без назви")}`} від ${when(x.savedAt)}: ${segments(x.itemCount)}${x.unfinishedItem ? " і незавершена ділянка у формі" : ""}.`;
+    const note = el("div", { className: "project-note draft" }, line("", about + (x.active ? " Її зараз відкрито в іншій вкладці." : x.active === null ? ` ${DRAFT_UNCHECKED} Спершу закрийте інші вкладки цього проєкту.` : "")));
+    if (!x.active) note.append(el("div", { className: "actions" }, keyed(el("a", { className: "btn", href: calculatorUrl(x.calculatorId, "draft", x.draftId) }, "Продовжити"), `continue:${x.draftId}`),
+      button("Відкинути", () => askWithDrafts(async () => (await state.store.listDrafts({ projectId: x.projectId })).filter((d) => d.draftId === x.draftId), { title: "Відкинути чернетку?", text: ["Незбережені зміни зникнуть назавжди. Збережені редакції лишаться."], submit: "Відкинути", danger: true, async work() { await state.store.discardDraft(x.draftId); await refresh(); } }), { key: `discard:${x.draftId}` })));
+    return note;
+  }
+
+  function renderTrash(projects, calculationList) {
+    if (!projects.length && !calculationList.length) return $("trash").replaceChildren(line("small", "Порожній"));
+    const row = (title, about, key, restore, remove) => el("li", {}, el("div", { className: "row" }, el("div", {}, el("strong", {}, title), about.map((x) => el("span", {}, x))),
+      el("div", { className: "actions" }, restore && button("Відновити", restore, { key: `restore:${key}`, label: `Відновити ${quoted(title)}` }), button("Видалити назавжди", remove, { key: `forever:${key}`, label: `Видалити назавжди ${quoted(title)}` }))));
+    $("trash").replaceChildren(el("ul", { className: "list" },
+      projects.map((x) => row(x.name, [`Проєкт, ${calculations(x.calculationCount)} · видалено ${day(x.trashedAt)}`], x.id, () => restoreProject(x), () => deleteProjectForever(x))),
+      calculationList.map((x) => row(x.title, [`Розрахунок із проєкту ${quoted(x.projectName)}, ${revisions(x.revisionCount)} · видалено ${day(x.trashedAt)}`, x.projectTrashed && "Проєкт теж у кошику. Спершу відновіть його."].filter(Boolean), x.id, !x.projectTrashed && (() => restoreCalculation(x)), () => deleteCalculationForever(x)))));
+  }
+
+  /* ---------- Поля проєкту й назви розрахунків ----------
+     Поле записується, щойно з нього вийшли. Текст, який не вдалося записати, лишається в полі. */
+
+  const unsavedFields = () => [...document.querySelectorAll("#project input[data-field]")].filter((x) => x.value !== x.dataset.saved);
+  let savingFields = Promise.resolve();
+  function saveFields() { return savingFields = savingFields.then(writeFields); }
+  async function writeFields() {
+    const inputs = unsavedFields(), show = (text, bad = false, ...more) => { const node = $("fieldState"); if (node) { node.replaceChildren(text, ...more); node.classList.toggle("bad", bad); } };
+    if (!inputs.length || state.stopped) return;
+    show("Зберігаю…");
+    let last = null;
+    for (const input of inputs) {
+      const { field, calculation: id } = input.dataset, value = input.value, own = id ? state.calculations.find((x) => x.id === id) : state.project;
+      fieldError(input, "");
+      try {
+        const saved = id ? await state.store.updateCalculation(id, own.metaVersion, { [field]: value }) : await state.store.updateProject(own.id, own.metaVersion, { [field]: value });
+        own.metaVersion++;
+        // За час запису людина могла друкувати далі, тому порівнюємо із записаним текстом.
+        const stored = (saved.calculation ?? saved.project)[field];
+        if (input.value === value) input.value = stored;
+        input.dataset.saved = stored;
+        if (saved.replaced.length) notify(replacedNote(saved.replaced).trim());
+      } catch (error) {
+        last = error;
+        fieldError(input, error.code === "conflict" ? `${error.message} Зараз збережено: ${quoted(error.details.current[field])}.` : explain(error));
+        // Повторна спроба запише текст поверх уже показаного актуального значення.
+        if (error.code === "conflict") own.metaVersion = error.details.current.metaVersion;
+      }
+    }
+    if (last) return show("Не все збережено, перевірте позначене поле. ", true, button("Повторити запис", saveFields, { className: "link" }));
+    state.fieldState = "Зміни збережено.";
+    show(state.fieldState);
+    await refresh();
+  }
+  function fieldError(input, text) {
+    const node = $(input.id + "-error");
+    node.textContent = text;
+    node.hidden = !text;
+    if (text) { input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", node.id); }
+    else { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); }
+  }
+
+  /* ---------- Вікно ---------- */
+
+  const dialog = $("dialog");
+  let busy = false;
+  function openDialog(children, { wide = false, onsubmit = null } = {}) {
+    dialog.classList.toggle("wide", wide);
+    dialog.replaceChildren(el("form", { method: "dialog", noValidate: true, onsubmit: (event) => { event.preventDefault(); onsubmit?.(); } }, children));
+    dialog.scrollTop = 0;
+    if (!dialog.open) dialog.showModal();
+  }
+  const closeDialog = () => dialog.close();
+  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+  // Після закриття вікна список міг перемалюватися, тоді браузер губить місце клавіатури.
+  dialog.addEventListener("close", () => { dialog.replaceChildren(); if (document.activeElement === document.body && dialog.from) document.querySelector(`[data-key="${CSS.escape(dialog.from)}"]`)?.focus({ preventScroll: true }); });
+  const remember = () => { if (!dialog.open) dialog.from = document.activeElement?.dataset?.key ?? null; };
+
+  // fields: [ключ, підпис, значення, підказки]. work отримує значення полів; вікно закривається лише після успіху.
+  function ask({ title, text = [], fields = [], submit, danger = false, extra = [], agree = "", work }) {
+    if (state.stopped) return;
+    remember();
+    const error = el("div", { className: "dialog-error", hidden: true });
+    error.setAttribute("role", "alert");
+    const inputs = fields.map(([key, label, value, known]) => {
+      const input = el("input", { id: `ask-${key}`, value, autocomplete: "off" });
+      input.dataset.name = key;
+      const hints = known?.length ? el("datalist", { id: `ask-${key}-known` }, known.map((x) => el("option", { value: x }))) : null;
+      if (hints) input.setAttribute("list", hints.id);
+      return el("div", { className: "field" }, el("label", { htmlFor: input.id }, label), input, hints);
+    });
+    const agreed = agree && el("input", { type: "checkbox", id: "ask-agree" });
+    const go = el("button", { type: "submit", className: danger ? "btn danger" : "btn primary" }, submit), cancel = button("Скасувати", closeDialog);
+    const lock = (value) => { busy = value; go.disabled = cancel.disabled = value; go.textContent = value ? "Зачекайте…" : submit; };
+    openDialog([el("h2", { id: "dialogTitle" }, title), ...text.map((x) => line("", x)), ...inputs, ...extra, agreed && el("label", { className: "agree" }, agreed, agree), error, el("div", { className: "actions" }, go, cancel)], {
+      async onsubmit() {
+        if (busy) return;
+        if (agreed && !agreed.checked) { error.textContent = `Спершу підтвердьте: «${agree}».`; error.hidden = false; return agreed.focus(); }
+        lock(true);
+        error.hidden = true;
+        const values = Object.fromEntries([...dialog.querySelectorAll("input[data-name]")].map((x) => [x.dataset.name, x.value]));
+        try { const next = await work(values); lock(false); if (next !== "stay") closeDialog(); }
+        catch (problem) {
+          lock(false);
+          error.textContent = explain(problem);
+          error.hidden = false;
+          const input = dialog.querySelector(`#ask-${CSS.escape(problem.details?.path?.split(".").pop() ?? "-")}`);
+          if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
+        }
+      }
+    });
+  }
+
+  /* ---------- Дії з проєктом і розрахунками ---------- */
+
+  function newProject() {
+    ask({ title: "Новий проєкт", fields: [["name", "Назва проєкту", ""]], submit: "Створити", async work(values) {
+      const { project, replaced } = await state.store.createProject(values);
+      select(project.id);
+      VKProjects.requestPersistence().then(renderPersistence);
+      await refresh();
+      notify(`Проєкт ${quoted(project.name)} створено.${replacedNote(replaced)}`);
+    } });
+  }
+  function editLabels(x) {
+    const known = (key) => [...new Set(state.calculations.map((c) => c[key]).filter(Boolean))];
+    ask({ title: `Об’єкт і система: ${x.title}`, text: ["Розрахунки одного об’єкта показано разом. Нова редакція від цього не з’являється."], fields: [["object", "Об’єкт, наприклад «Будинок 1»", x.object, known("object")], ["system", "Система, наприклад «В1»", x.system, known("system")]], submit: "Зберегти",
+      async work({ object, system }) {
+        await savingFields;
+        const { metaVersion } = state.calculations.find((c) => c.id === x.id) ?? x;
+        const { replaced } = await state.store.updateCalculation(x.id, metaVersion, { object: object.trim(), system: system.trim() });
+        if (replaced.length) notify(replacedNote(replaced).trim());
+        await refresh();
+      } });
+  }
+  const copy = (x) => run(async (store) => {
+    const title = `${x.title}, копія`;
+    const { calculation, replaced } = await store.copyCalculation(x.id, title.length <= VKProjects.LIMITS.name ? { title } : {});
+    await refresh();
+    notify(`Створено окремий розрахунок ${quoted(calculation.title)}, редакція 1. Історія лишилася в попередньому.${replacedNote(replaced)}`);
+  });
+  const fresh = (x) => (state.project?.id === x.id ? state.project : state.calculations.find((c) => c.id === x.id)) ?? x;
+  const undo = (work) => ({ actions: [noticeButton("Повернути", work)] });
+  const focusNotice = () => $("noticeActions").querySelector("button")?.focus({ preventScroll: true });
+  const trashCalculation = (x) => run(async (store) => {
+    const trashed = await store.setCalculationTrashed(x.id, fresh(x).metaVersion, true);
+    await refresh();
+    notify(`Розрахунок ${quoted(trashed.title)} перенесено в кошик разом з історією.`, undo(() => restoreCalculation(trashed)));
+    focusNotice();
+  });
+  const trashProject = () => run(async (store) => {
+    const trashed = await store.setProjectTrashed(state.project.id, state.project.metaVersion, true);
+    select(null);
+    await refresh();
+    notify(`Проєкт ${quoted(trashed.name)} перенесено в кошик разом із розрахунками.`, undo(() => restoreProject(trashed)));
+    focusNotice();
+  });
+  const restoreCalculation = (x) => run(async (store) => {
+    await store.setCalculationTrashed(x.id, x.metaVersion, false);
+    select(x.projectId);
+    await refresh();
+    notify(`Розрахунок ${quoted(x.title)} відновлено.`);
+  });
+  const restoreProject = (x) => run(async (store) => {
+    await store.setProjectTrashed(x.id, x.metaVersion, false);
+    select(x.id);
+    await refresh();
+    notify(`Проєкт ${quoted(x.name)} відновлено.`);
+  });
+  function deleteProjectForever(x) {
+    const said = line("small", "");
+    said.setAttribute("role", "status");
+    askWithDrafts(() => state.store.listDrafts({ projectId: x.id }), { title: "Видалити проєкт назавжди?", text: [`Проєкт ${quoted(x.name)}, усі його розрахунки, редакції та чернетки зникнуть. Повернути їх буде неможливо.`, "Спершу збережіть копію у файл. Чернетки й розрахунки, які видалено окремо, входять лише до файла з усіма проєктами."],
+      extra: [el("div", { className: "actions" }, button("Зберегти проєкт у файл", () => exportInto(said, () => state.store.exportProject(x.id))), button("Зберегти всі проєкти у файл", () => exportInto(said, () => state.store.exportWorkspace()))), said],
+      submit: "Видалити назавжди", danger: true, async work() { await state.store.deleteProjectForever(x.id); await refresh(); notify(`Проєкт ${quoted(x.name)} видалено назавжди.`); } });
+  }
+  function deleteCalculationForever(x) {
+    const said = line("small", "");
+    said.setAttribute("role", "status");
+    askWithDrafts(() => state.store.listDrafts({ calculationId: x.id }), { title: "Видалити розрахунок назавжди?", text: [`Розрахунок ${quoted(x.title)}, усі його редакції та чернетки зникнуть. Повернути їх буде неможливо.`, "Спершу збережіть копію. Розрахунок із кошика входить лише до файла з усіма проєктами."],
+      extra: [el("div", { className: "actions" }, button("Зберегти всі проєкти у файл", () => exportInto(said, () => state.store.exportWorkspace()))), said],
+      submit: "Видалити назавжди", danger: true, async work() { await state.store.deleteCalculationForever(x.id); await refresh(); notify(`Розрахунок ${quoted(x.title)} видалено назавжди.`); } });
+  }
+
+  /* ---------- Файли ---------- */
+
+  const PRIVATE = "Файл не зашифровано. У ньому дані проєкту, замовника й уся історія редакцій. Хто має файл, той може їх прочитати.";
+  function askExportProject() {
+    const notes = [`Проєкт ${quoted(state.project.name)}.`, PRIVATE];
+    if (state.inTrash) notes.push(`Розрахунки в кошику не ввійдуть до файла проєкту: ${state.inTrash}.`);
+    if (state.drafts.length) notes.push("Незбережені чернетки до файла проєкту не входять. Вони є лише у файлі з усіма проєктами.");
+    ask({ title: "Зберегти проєкт у файл", text: notes, submit: "Сформувати файл", work: async () => { await savingFields; return finishExport(await state.store.exportProject(state.project.id)); } });
+  }
+  function askExportAll() {
+    ask({ title: "Зберегти всі проєкти у файл", text: [PRIVATE, "До файла ввійдуть також кошик і незбережені чернетки.", "Якщо даних багато, файлів буде кілька. У кожному є перелік назв усіх проєктів, тому не передавайте частини тим, хто не має їх бачити."],
+      submit: "Сформувати файл", work: async () => { await savingFields; return finishExport(await state.store.exportWorkspace()); } });
+  }
+  function download(file) {
+    const url = URL.createObjectURL(file.blob), link = el("a", { href: url, download: file.name, hidden: true });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  const CHECK = "Перевірте, чи з’явився він у ваших завантаженнях.";
+  // Кілька файлів людина завантажує сама: браузер може заблокувати автоматичне завантаження підряд.
+  function partList(files) {
+    return el("ul", { className: "revisions" }, files.map((file) => el("li", {}, line("", file.name), button("Завантажити", (event) => { download(file); event.currentTarget.textContent = "Завантажити ще раз"; }))));
+  }
+  async function finishExport({ files, noted }) {
+    const warning = noted ? "" : " Дату формування записати не вдалося.";
+    await refresh();
+    if (files.length === 1) { download(files[0]); return notify(`Сформовано файл ${quoted(files[0].name)}, браузер почав завантаження. ${CHECK}${warning}`); }
+    openDialog([el("h2", { id: "dialogTitle" }, `Сформовано файлів: ${files.length}`), line("", `Проєкти не вміщуються в один файл. Завантажте всі частини: кожну потім можна відкрити окремо.${warning}`), partList(files), el("div", { className: "actions" }, button("Готово", closeDialog, { className: "btn primary" }))]);
+    return "stay";
+  }
+  async function exportInto(said, work) {
+    if (busy) return;
+    said.textContent = "Формую файл…";
+    try {
+      const { files } = await work();
+      if (files.length === 1) { download(files[0]); said.textContent = `Сформовано файл ${quoted(files[0].name)}. ${CHECK}`; }
+      else said.replaceChildren(`Сформовано файлів: ${files.length}. Завантажте всі.`, ...files.map((x) => el("span", {}, " ", button(x.name, () => download(x), { className: "link" }))));
+      refresh();
+    } catch (error) { said.textContent = explain(error); }
+  }
+
+  const openFile = (file, repeat = false) => run(async (store) => {
+    notify("Перевіряю файл…");
+    let opened;
+    try { opened = await store.importFile(file, { repeat }); }
+    catch (error) {
+      if (error.code !== "repeat") throw new VKProjects.ProjectsError(error.code ?? "file", `${explain(error).replace(" Дані на екрані лишилися: збережіть аварійну копію у файл.", "")} З файла нічого не додано.`);
+      return notify(explain(error), { actions: [noticeButton("Відкрити ще раз як копію", () => openFile(file, true))] });
+    }
+    const { kind, projects, missingParts } = opened, alive = projects.filter((x) => x.trashedAt === null), names = alive.length === 1 ? ` ${quoted(alive[0].name)}` : "";
+    if (alive.length) select(alive[0].id);
+    const parts = missingParts.map((x) => `\nЩе не відкрито частину ${x.partIndex} з ${x.partCount}: ${x.projects.map(quoted).join(", ")}.`).join("");
+    await refresh();
+    notify((kind === "recovery" ? `Чернетку відновлено в новому проєкті${names}. Натисніть «Продовжити», щоб відкрити її та зберегти.` : `З файла додано ${projectsOf(projects.length)}${projects.length === 1 ? names : ""}${projects.length > alive.length ? `, у кошику з них: ${projects.length - alive.length}` : ""}. Наявні проєкти не змінено.`) + parts);
+    VKProjects.requestPersistence().then(renderPersistence);
+  });
+
+  /* ---------- Історія редакцій ---------- */
+
+  async function showHistory(x) {
+    if (state.stopped) return;
+    remember();
+    let list, calculation;
+    try {
+      await savingFields;
+      ({ calculation } = await state.store.getCalculation(x.id));
+      list = await state.store.listRevisions(x.id);
+    } catch (error) { if (dialog.open) closeDialog(); return failed(error); }
+    const said = el("div", { className: "dialog-error", hidden: true }), number = new Map(list.map((r) => [r.id, r.number]));
+    said.setAttribute("role", "alert");
+    const say = (error) => { said.textContent = explain(error); said.hidden = false; };
+    openDialog([
+      el("h2", { id: "dialogTitle" }, `Історія: ${calculation.title}`),
+      line("small", "Збережені редакції не змінюються й не видаляються. Нова редакція зі старої не прибирає наступних."),
+      said,
+      el("ol", { className: "revisions" }, list.map((r) => {
+        const current = r.id === calculation.currentRevisionId, id = `comment-${r.id}`, comment = el("input", { id, value: r.comment, autocomplete: "off" }), state_ = line("saved-state", "");
+        state_.setAttribute("role", "status");
+        const save = async () => {
+          if (comment.value === r.comment) return;
+          try { ({ revision: r } = await state.store.setRevisionComment(r.id, comment.value)); comment.removeAttribute("aria-invalid"); state_.className = "saved-state"; state_.textContent = "Коментар збережено."; refresh(); }
+          catch (error) { comment.setAttribute("aria-invalid", "true"); state_.className = "saved-state bad"; state_.textContent = explain(error); }
+        };
+        comment.addEventListener("change", save);
+        return el("li", {},
+          el("div", {}, el("strong", {}, `Редакція ${r.number}${current ? ", чинна" : ""}`), line("small", `${when(r.createdAt)} · калькулятор ${r.calcVersion}${r.restoredFromRevisionId ? ` · створено з редакції ${number.get(r.restoredFromRevisionId)}` : ""}`), el("div", { className: "main-result" }, resultOf(r.summary))),
+          el("div", { className: "actions" }, button("Переглянути", () => showRevision(x, r)), !current && button("Створити нову редакцію з цієї", () => restoreRevision(x, calculation, r, say))),
+          el("div", { className: "field" }, el("label", { htmlFor: id }, "Коментар"), comment, state_));
+      })),
+      el("div", { className: "actions" }, button("Закрити", closeDialog, { className: "btn primary" }))
+    ], { wide: true });
+  }
+  async function restoreRevision(x, calculation, r, say) {
+    if (busy) return;
+    busy = true;
+    try {
+      const { saved, revision, replaced } = await state.store.restoreRevision({ calculationId: x.id, baseRevisionId: calculation.currentRevisionId, revisionId: r.id });
+      busy = false;
+      closeDialog();
+      await refresh();
+      notify(saved ? `Створено редакцію ${revision.number} з редакції ${r.number}. Попередні лишилися.${replacedNote(replaced)}` : `Дані редакції ${r.number} збігаються з чинною, тому нову не створено.`);
+    } catch (error) {
+      busy = false;
+      if (error.code !== "conflict") return say(error);
+      await showHistory(x);
+      notify("Розрахунок щойно змінили в іншій вкладці. Історію оновлено, повторіть дію.", { bad: true });
+    }
+  }
+  // Перегляд складається лише зі збереженого знімка: калькулятор не запускається, числа не перераховуються.
+  async function showRevision(x, r) {
+    let snapshot;
+    try { snapshot = await state.store.getSnapshot(r.id); } catch (error) { closeDialog(); return failed(error); }
+    const cells = (tag, list) => el("tr", {}, list.map((c) => el(tag, {}, c)));
+    const { table, items, datasets } = snapshot;
+    openDialog([el("div", { className: "view" },
+      el("div", { className: "actions" }, button("Назад до історії", () => showHistory(x)), button("Закрити", closeDialog)),
+      el("h2", { id: "dialogTitle" }, `Редакція ${r.number}: ${x.title}`),
+      line("small", `${when(r.createdAt)} · калькулятор ${snapshot.calcVersion}, методика ${snapshot.methodVersion}. Збережені числа, без перерахунку.`),
+      r.comment && line("", r.comment),
+      el("div", { className: "main-result" }, resultOf(snapshot.summary)),
+      el("div", { className: "scroll" }, el("table", { className: "data sheet" }, el("thead", {}, cells("th", table.columns.map((c) => c.unit ? `${c.title}, ${c.unit}` : c.title))), el("tbody", {}, table.rows.map((c) => cells("td", c))))),
+      el("div", {}, items.map((item, i) => el("details", { open: items.length === 1 }, el("summary", {}, `Ділянка ${i + 1}${item.title ? `: ${item.title}` : ""}`), itemView(item)))),
+      el("details", {}, el("summary", {}, "Набори даних"), el("div", { className: "item" }, el("ul", {}, datasets.map((d) => el("li", {}, `${d.id}: ${d.sourceVersion ?? "версія джерела невідома"}${d.embedded ? ", вбудовано в калькулятор" : ""}`))))))
+    ], { wide: true });
+  }
+  function itemView(item) {
+    const list = (title, values) => values.length ? [el("h3", {}, title), el("ul", {}, values)] : [];
+    const rows = item.rows.length ? item.rows : [["Труба", item.adopted.pipe], ["Q, л/с", item.display.Q], ["v, м/с", item.display.v], ["HΣ, м", item.display.H]].filter(([, value]) => value);
+    return el("div", { className: "item" },
+      !item.complete && line("warn", "Лише перегляд: у цьому записі недостатньо вихідних даних."),
+      item.status && line("", item.status),
+      el("table", { className: "data rows" }, el("tbody", {}, rows.map(([name, value]) => el("tr", {}, el("td", {}, name), el("td", {}, value))))),
+      list("Перевірки", item.checks.map((c) => el("li", { className: c.cls }, [c.label, c.title, c.detail, c.source].filter(Boolean).join(". ").replace(/\.\. /g, ". ")))),
+      list("Застереження", item.warnings.map((w) => el("li", { className: w.cls }, w.text))),
+      list("Примітки", [...item.infos, item.notes].filter(Boolean).map((t) => el("li", {}, t))),
+      list("Джерела", item.sources.map((t) => el("li", {}, t))));
+  }
+
+  /* ---------- Запуск ---------- */
+
+  function stop(message) {
+    state.stopped = true;
+    for (const id of ["newProject", "openFile", "saveAll"]) $(id).disabled = true;
+    if (dialog.open) closeDialog();
+    notify(message, { bad: true, actions: [noticeButton("Оновити сторінку", () => location.reload())] });
+  }
+  $("newProject").addEventListener("click", newProject);
+  $("saveAll").addEventListener("click", askExportAll);
+  $("openFile").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", (event) => { const [file] = event.target.files; event.target.value = ""; if (file) openFile(file); });
+  for (const id of ["newProject", "saveAll", "openFile"]) $(id).dataset.key = id;
+  addEventListener("hashchange", async () => { await savingFields; await refresh(); $("project").scrollIntoView({ block: "nearest" }); });
+  // Дані могла змінити інша вкладка або калькулятор.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (!dialog.open) refresh(); } else saveFields(); });
+  addEventListener("pageshow", (event) => { if (event.persisted) refresh(); });
+  addEventListener("beforeunload", (event) => { if (!unsavedFields().length || state.stopped) return; saveFields(); event.preventDefault(); });
+
+  (async () => {
+    try { state.store = await VKProjects.open({ onBlocked: (message) => notify(message, { bad: true }), onVersionChange: saveFields, onClosed: stop }); }
+    catch (error) { $("projectList").replaceChildren(); return notify(explain(error), { bad: true }); }
+    if ($("noticeText").textContent) notify("");
+    for (const id of ["newProject", "openFile"]) $(id).disabled = false;
+    await refresh();
+    renderPersistence();
+  })();
+})();
+</script>
+</body>
+</html>
