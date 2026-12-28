@@ -27,3 +27,12 @@ jobs:
         run: node --test tests/site-pages.test.mjs
       - name: Безпека сторінок і старі записи відомостей
         run: node --test tests/site-safety.test.mjs
+      - name: Сховище проєктів і файли
+        run: node --test tests/projects-store.test.mjs
+      - name: Firefox і WebKit
+        run: npx playwright install --with-deps firefox webkit
+      - name: Сховище проєктів у Firefox
+        run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
+      - name: Сховище проєктів у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/projects-store.test.mjs
