@@ -1,0 +1,758 @@
+// Спільне сховище «Проєктів»: записи в IndexedDB, чернетки, кошик, файли.
+// Формат даних: docs/projects/DATA_FORMAT_V1.md, версія 1. Інженерних формул тут немає.
+// Модуль працює лише з даними на цьому пристрої й не звертається до мережі.
+const VKProjects = (() => {
+  "use strict";
+
+  const DB_NAME = "vk-projects";
+  const FORMAT_ID = "vk-dovidnyk-projects";
+  const FORMAT_VERSION = 1, SNAPSHOT_VERSION = 1, DRAFT_VERSION = 1;
+  const LIMITS = Object.freeze({ fileBytes: 100 * 1024 * 1024, name: 300, note: 5000, text: 20000, items: 2000, records: 10000, depth: 20 });
+  const STORES = ["meta", "projects", "calculations", "revisions", "snapshots", "drafts", "imports"];
+  const EXTENSIONS = { project: ".vk-project.json", workspace: ".vk-workspace.json", "workspace-part": ".vk-workspace-part.json", recovery: ".vk-recovery.json" };
+
+  // Кожна помилка має код для сторінки й готовий текст для користувача.
+  class ProjectsError extends Error {
+    constructor(code, message, details = {}) {
+      super(message);
+      this.name = "ProjectsError";
+      this.code = code;
+      this.details = details;
+    }
+  }
+  const fail = (code, message, details) => { throw new ProjectsError(code, message, details); };
+  const newId = () => crypto.randomUUID();
+  const now = () => new Date().toISOString();
+
+  /* ---------- Канонічний JSON за RFC 8785 і контрольна сума ---------- */
+
+  const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+  const quote = (value) => {
+    if (LONE_SURROGATE.test(value)) fail("bad-text", "У даних є пошкоджений символ, тому контрольну суму порахувати не можна.");
+    return JSON.stringify(value);
+  };
+
+  function canonicalJson(value, depth = 1) {
+    if (value === null || typeof value === "boolean") return String(value);
+    if (typeof value === "string") return quote(value);
+    if (typeof value === "number") {
+      if (!Number.isFinite(value)) fail("bad-number", "У даних є число, яке неможливо записати у файл.");
+      return JSON.stringify(value);
+    }
+    if (typeof value !== "object") fail("structure", "У даних є значення, яке неможливо записати у файл.");
+    if (depth > LIMITS.depth) fail("structure", `Дані мають понад ${LIMITS.depth} рівнів вкладеності.`);
+    let out = "";
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) out += (i ? "," : "") + canonicalJson(value[i], depth + 1);
+      return "[" + out + "]";
+    }
+    // Стандартне сортування рядків у JavaScript порівнює коди UTF-16, як вимагає RFC 8785.
+    for (const key of Object.keys(value).sort()) out += (out ? "," : "") + quote(key) + ":" + canonicalJson(value[key], depth + 1);
+    return "{" + out + "}";
+  }
+
+  async function sha256(text) {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  const byteLength = (text) => new Blob([text]).size;
+
+  /* ---------- Схема записів ----------
+     Кожна перевірка повертає нову копію лише з описаних полів.
+     Зайве чи відсутнє поле, хибний тип або задовгий текст зупиняють запис: нічого не обрізається. */
+
+  const LABELS = { name: "Назва проєкту", code: "Шифр", client: "Замовник", place: "Місце", author: "Виконавець", note: "Примітка", title: "Назва", calculationTitle: "Назва розрахунку", object: "Об'єкт", system: "Система", comment: "Коментар", segment: "Назва ділянки" };
+  const labelOf = (path) => { const key = path.split(".").pop(); return LABELS[key] ?? path; };
+  const wrong = (path, expected) => fail("structure", `Неправильні дані: ${path} (${expected}).`, { path });
+
+  const text = (max, required = false) => (value, path, replaced) => {
+    if (typeof value !== "string") wrong(path, "має бути текст");
+    if (value.length > max) fail("too-long", `Поле «${labelOf(path)}» містить ${value.length} символів, дозволено не більше ${max}. Скоротіть текст.`, { path, length: value.length, limit: max });
+    if (required && !value.trim()) fail("empty-field", `Заповніть поле «${labelOf(path)}».`, { path });
+    if (!LONE_SURROGATE.test(value)) return value;
+    replaced.push(labelOf(path));
+    return value.replace(new RegExp(LONE_SURROGATE, "g"), "\ufffd");
+  };
+  const check = (test, expected) => (value, path) => test(value) ? value : wrong(path, expected);
+  const NAME = text(LIMITS.name), REQUIRED_NAME = text(LIMITS.name, true), NOTE = text(LIMITS.note), TEXT = text(LIMITS.text);
+  const BOOL = check((v) => typeof v === "boolean", "має бути так або ні");
+  const COUNT = check((v) => Number.isSafeInteger(v) && v >= 0, "має бути ціле число");
+  const ID = check((v) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v), "має бути ID");
+  const DATE = check((v) => typeof v === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) && !Number.isNaN(Date.parse(v)), "має бути дата");
+  const NUMBER = (value, path) => typeof value === "number" && Number.isFinite(value) ? value || 0 : wrong(path, "має бути число");
+  const oneOf = (...values) => check((v) => values.includes(v), "дозволено: " + values.join(", "));
+  const nullable = (type) => (value, path, replaced) => value === null ? null : type(value, path, replaced);
+  const list = (type, max = Infinity) => (value, path, replaced) => {
+    if (!Array.isArray(value)) wrong(path, "має бути перелік");
+    if (value.length > max) fail("too-many", `Забагато записів: ${path} містить ${value.length}, дозволено не більше ${max}.`, { path, length: value.length, limit: max });
+    return Array.from(value, (x, i) => type(x, `${path}[${i}]`, replaced));
+  };
+  const record = (fields) => (value, path, replaced) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) wrong(path, "має бути запис");
+    for (const key of Object.keys(value)) if (!Object.hasOwn(fields, key)) wrong(`${path}.${key}`, "невідоме поле");
+    const out = {};
+    for (const key of Object.keys(fields)) {
+      if (!Object.hasOwn(value, key)) wrong(`${path}.${key}`, "немає обов'язкового поля");
+      out[key] = fields[key](value[key], `${path}.${key}`, replaced);
+    }
+    return out;
+  };
+  const same = (keys, type) => Object.fromEntries(keys.split(" ").map((key) => [key, type]));
+  const pair = (value, path, replaced) => value?.length === 2 ? list(TEXT)(value, path, replaced) : wrong(path, "має бути назва і значення");
+  const unique = (ids, path) => { if (new Set(ids).size !== ids.length) wrong(path, "ID повторюється"); };
+
+  const LEVEL = oneOf("ok", "warn", "bad", "info");
+  const WATER_PRESSURE_INPUTS = record({ segment: NAME, ...same("segmentUse flow flowUnit length material steelSeries peGrade peSdr pipeSize steelWall steelWallManual idMode manualId waterTemp nu steelState conditionFactor localMode localPercent zeta initialPressure elevationDirection elevationDifference", TEXT) });
+  const WATER_PRESSURE_ITEM = record({
+    itemId: ID, title: NAME, calcVersion: nullable(TEXT), methodVersion: nullable(TEXT),
+    complete: BOOL, missing: list(TEXT), inputs: nullable(WATER_PRESSURE_INPUTS),
+    adopted: record({ ...same("pipe pipeSource standard method flowUnit use", TEXT), ...same("dnNote localMode", nullable(TEXT)), ...same("dn zeta percent", nullable(NUMBER)) }),
+    results: nullable(record(same("Q d A v nu Re m A0 A1 C lambda i L Hf Hl H initial dz end", nullable(NUMBER)))),
+    display: record(same("Q v i Hf Hl H L OD e ID flowInput initialPressure elevationDifference endPressure", nullable(TEXT))),
+    velocity: record({ bad: BOOL, note: TEXT, cls: nullable(LEVEL), ...same("title detail source", nullable(TEXT)) }),
+    checks: list(record({ label: TEXT, cls: LEVEL, title: TEXT, detail: TEXT, source: TEXT })),
+    status: TEXT, notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })),
+    infos: list(TEXT), sources: list(TEXT), rows: list(pair)
+  });
+  // Схеми ділянок підключених калькуляторів.
+  const CALCULATORS = { "water-pressure": { item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS } };
+  const CALCULATOR_ID = oneOf(...Object.keys(CALCULATORS));
+
+  const itemList = (calculatorId) => (value, path, replaced) => {
+    const items = list(CALCULATORS[calculatorId].item, LIMITS.items)(value, path, replaced);
+    unique(items.map((x) => x.itemId), path);
+    items.forEach((x, i) => { if (x.complete !== (x.inputs !== null) || x.complete !== !x.missing.length) wrong(`${path}[${i}].complete`, "не відповідає введеним полям"); });
+    return items;
+  };
+  const byCalculator = (build) => (value, path, replaced) => {
+    CALCULATOR_ID(value?.calculatorId, path + ".calculatorId");
+    return build(value.calculatorId)(value, path, replaced);
+  };
+  const SNAPSHOT = byCalculator((id) => (value, path, replaced) => {
+    const snapshot = record({
+      snapshotVersion: oneOf(SNAPSHOT_VERSION), calculatorId: CALCULATOR_ID, calcVersion: TEXT, methodVersion: TEXT,
+      datasets: list(record({ id: TEXT, sourceVersion: nullable(TEXT), embedded: BOOL })),
+      summary: record({ itemCount: COUNT, warningCount: COUNT, values: list(record(same("key label text unit", TEXT))) }),
+      table: record({ columns: list(record(same("title unit", TEXT))), rows: list(list(TEXT)) }),
+      items: itemList(id)
+    })(value, path, replaced);
+    if (snapshot.summary.itemCount !== snapshot.items.length) wrong(path + ".summary.itemCount", "не відповідає кількості ділянок");
+    return snapshot;
+  });
+  const DRAFT = byCalculator((id) => record({
+    draftId: ID, draftVersion: oneOf(DRAFT_VERSION), createdAt: DATE, savedAt: DATE,
+    calculationId: nullable(ID), projectId: nullable(ID), calculatorId: CALCULATOR_ID,
+    calculationTitle: NAME, object: NAME, system: NAME, baseRevisionId: nullable(ID), items: itemList(id),
+    editing: record({ itemId: nullable(ID), inputs: CALCULATORS[id].inputs, changed: BOOL })
+  }));
+  const PROJECT_FIELDS = { name: REQUIRED_NAME, ...same("code client place author", NAME), note: NOTE };
+  const LABEL_FIELDS = { title: REQUIRED_NAME, object: NAME, system: NAME };
+  const PROJECT = record({ id: ID, ...PROJECT_FIELDS, createdAt: DATE, updatedAt: DATE, trashedAt: nullable(DATE), originWorkspaceId: nullable(ID), originProjectId: nullable(ID) });
+  const CALCULATION = record({ id: ID, projectId: ID, calculatorId: CALCULATOR_ID, ...LABEL_FIELDS, order: COUNT, currentRevisionId: ID, createdAt: DATE, updatedAt: DATE, trashedAt: nullable(DATE) });
+  const REVISION = record({ id: ID, calculationId: ID, number: COUNT, previousRevisionId: nullable(ID), restoredFromRevisionId: nullable(ID), createdAt: DATE, comment: NOTE, snapshot: SNAPSHOT });
+  const CONTENT = { workspaceId: ID, projects: list(PROJECT, LIMITS.records), calculations: list(CALCULATION, LIMITS.records), revisions: list(REVISION, LIMITS.records), drafts: list(DRAFT) };
+  const BACKUP_SET = record({ backupSetId: ID, partId: ID, partIndex: COUNT, partCount: COUNT, parts: list(record({ partId: ID, partIndex: COUNT, projects: list(record({ id: ID, name: REQUIRED_NAME })) })) });
+
+  // Перевірка даних перед записом у браузер. replaced — поля, де замінено пошкоджені символи.
+  const clean = (type, value, path, replaced) => type(value, path, replaced);
+  const patchOf = (fields, patch, path, replaced) => {
+    const chosen = {};
+    for (const key of Object.keys(patch)) {
+      if (!Object.hasOwn(fields, key)) wrong(`${path}.${key}`, "невідоме поле");
+      chosen[key] = fields[key];
+    }
+    return record(chosen)(patch, path, replaced);
+  };
+
+  /* ---------- Файли: запис і повна перевірка ---------- */
+
+  const pick = (keys) => { const names = keys.split(" "); return (value) => Object.fromEntries(names.map((k) => [k, value[k]])); };
+  const projectForFile = pick("id name code client place author note createdAt updatedAt trashedAt originWorkspaceId originProjectId");
+  const calculationForFile = pick("id projectId calculatorId title object system order currentRevisionId createdAt updatedAt trashedAt");
+  const revisionForFile = pick("id calculationId number previousRevisionId restoredFromRevisionId createdAt comment");
+
+  const fileName = (name, kind) => {
+    // Довга назва скорочується лише в назві файла: файлові системи не приймають понад 255 байтів.
+    const safe = Array.from(name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "-").trim()).slice(0, 80).join("").replace(/[. ]+$/, "").replace(/^\.+/, "");
+    return (safe || "Проєкт") + EXTENSIONS[kind];
+  };
+
+  async function buildFile(kind, name, payload, maxBytes) {
+    const canonical = canonicalJson(payload), fileId = newId(), exportedAt = now();
+    const head = { formatId: FORMAT_ID, formatVersion: FORMAT_VERSION, kind, fileId, exportedAt };
+    const checksum = { algorithm: "SHA-256", canonicalization: "RFC8785", value: await sha256(canonical) };
+    const blob = new Blob([JSON.stringify(head).slice(0, -1), ',"payload":', canonical, ',"checksum":', JSON.stringify(checksum), "}"], { type: "application/json" });
+    if (blob.size > maxBytes) fail("file-too-large", `Файл вийшов більшим за дозволені ${megabytes(maxBytes)}. Його не створено.`, { bytes: blob.size, limit: maxBytes });
+    return { kind, name: fileName(name, kind), fileId, exportedAt, blob };
+  }
+  const megabytes = (bytes) => (bytes / 1048576).toLocaleString("uk-UA", { maximumFractionDigits: 1 }) + " МБ";
+
+  // Аварійний файл не потребує бази: ним рятують чернетку, коли запис у браузері не вдався.
+  async function recoveryFile({ draft, project = null, workspaceId = null }) {
+    const replaced = [];
+    const payload = {
+      workspaceId: workspaceId ?? newId(),
+      projects: project ? [clean(PROJECT, { ...projectForFile(project), trashedAt: null }, "project", replaced)] : [],
+      calculations: [], revisions: [],
+      drafts: [clean(DRAFT, { ...draft, calculationId: null, baseRevisionId: null, projectId: project ? project.id : null }, "draft", replaced)]
+    };
+    return { ...await buildFile("recovery", draft.calculationTitle || "Чернетка", payload, LIMITS.fileBytes), replaced };
+  }
+
+  const NEWER = "Файл створено новішою версією сайту. Оновіть сторінку й спробуйте ще раз.";
+  function checkVersions(file) {
+    const newer = (value, known) => Number.isInteger(value) && value > known;
+    if (newer(file.formatVersion, FORMAT_VERSION)) fail("newer-version", NEWER);
+    if (file.formatVersion !== FORMAT_VERSION) wrong("formatVersion", "невідома версія формату");
+    const items = (key) => Array.isArray(file.payload?.[key]) ? file.payload[key] : [];
+    const unknown = (x) => typeof x?.calculatorId === "string" && !Object.hasOwn(CALCULATORS, x.calculatorId);
+    if (items("revisions").some((x) => newer(x?.snapshot?.snapshotVersion, SNAPSHOT_VERSION) || unknown(x?.snapshot)) ||
+      items("calculations").some(unknown) || items("drafts").some((x) => newer(x?.draftVersion, DRAFT_VERSION) || unknown(x))) fail("newer-version", NEWER);
+  }
+
+  function checkLinks(kind, payload) {
+    const { projects, calculations, revisions, drafts, backupSet } = payload;
+    unique([...projects, ...calculations, ...revisions].map((x) => x.id).concat(drafts.map((x) => x.draftId)), "payload");
+    const projectIds = new Set(projects.map((x) => x.id)), calculationById = new Map(calculations.map((x) => [x.id, x]));
+    const chains = new Map(calculations.map((x) => [x.id, []]));
+    for (const x of projects) if ((x.originWorkspaceId === null) !== (x.originProjectId === null)) wrong("projects.originProjectId", "походження записано не повністю");
+    for (const x of revisions) (chains.get(x.calculationId) ?? wrong("revisions.calculationId", "немає такого розрахунку")).push(x);
+    for (const x of calculations) {
+      if (!projectIds.has(x.projectId)) wrong("calculations.projectId", "немає такого проєкту");
+      const all = chains.get(x.id).sort((a, b) => a.number - b.number), seen = new Set();
+      all.forEach((r, i) => {
+        if (r.number !== i + 1) wrong("revisions.number", "номери редакцій мають іти без пропусків");
+        if (r.previousRevisionId !== (i ? all[i - 1].id : null)) wrong("revisions.previousRevisionId", "має вести на попередню редакцію");
+        if (r.restoredFromRevisionId !== null && !seen.has(r.restoredFromRevisionId)) wrong("revisions.restoredFromRevisionId", "має вести на старішу редакцію");
+        if (r.snapshot.calculatorId !== x.calculatorId) wrong("revisions.snapshot.calculatorId", "інший калькулятор");
+        seen.add(r.id);
+      });
+      if (!all.length || all.at(-1).id !== x.currentRevisionId) wrong("calculations.currentRevisionId", "має вести на останню редакцію");
+    }
+    for (const x of drafts) {
+      if (x.projectId === null ? kind !== "recovery" : !projectIds.has(x.projectId)) wrong("drafts.projectId", "немає такого проєкту");
+      if (x.calculationId === null) { if (x.baseRevisionId !== null) wrong("drafts.baseRevisionId", "немає розрахунку"); continue; }
+      const calculation = calculationById.get(x.calculationId);
+      if (!calculation || calculation.projectId !== x.projectId) wrong("drafts.calculationId", "немає такого розрахунку");
+      if (!chains.get(x.calculationId).some((r) => r.id === x.baseRevisionId)) wrong("drafts.baseRevisionId", "немає такої редакції");
+    }
+    if (kind === "project" && (projects.length !== 1 || drafts.length || [...projects, ...calculations].some((x) => x.trashedAt !== null))) wrong("payload", "файл проєкту має містити один проєкт без кошика й чернеток");
+    if (kind === "recovery" && (drafts.length !== 1 || drafts[0].calculationId !== null || projects.length > 1 || calculations.length || revisions.length)) wrong("payload", "аварійний файл має містити лише одну чернетку");
+    if (kind === "workspace-part") {
+      const { parts, partId, partIndex, partCount } = backupSet, own = parts.find((x) => x.partId === partId);
+      unique(parts.map((x) => x.partId), "backupSet.parts");
+      const ids = own ? own.projects.map((x) => x.id) : [];
+      if (parts.length !== partCount || parts.some((x, i) => x.partIndex !== i + 1) || own?.partIndex !== partIndex || ids.length !== projects.length || ids.some((id) => !projectIds.has(id))) wrong("backupSet", "перелік частин не відповідає вмісту");
+    }
+  }
+
+  // Порядок перевірок із розділу 8 формату. До бази звідси нічого не записується.
+  async function readFile(blob, { maxFileBytes = LIMITS.fileBytes } = {}) {
+    if (blob.size > maxFileBytes) fail("file-too-large", `Файл має ${megabytes(blob.size)}, дозволено не більше ${megabytes(maxFileBytes)}.`, { bytes: blob.size, limit: maxFileBytes });
+    let file;
+    try { file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await blob.arrayBuffer())); }
+    catch { fail("bad-file", "Файл пошкоджено або це не файл проєктів: його не вдалося прочитати."); }
+    if (file?.formatId !== FORMAT_ID) fail("bad-file", "Це не файл проєктів ВК / ЗВК Довідника.");
+    checkVersions(file);
+    if (file.checksum?.value !== await sha256(canonicalJson(file.payload ?? null))) fail("checksum", "Файл пошкоджено: контрольна сума не збігається. Візьміть іншу копію.");
+    const kind = oneOf(...Object.keys(EXTENSIONS))(file.kind, "kind");
+    const checked = record({
+      formatId: oneOf(FORMAT_ID), formatVersion: oneOf(FORMAT_VERSION), kind: oneOf(kind), fileId: ID, exportedAt: DATE,
+      payload: record(kind === "workspace-part" ? { ...CONTENT, backupSet: BACKUP_SET } : CONTENT),
+      checksum: record({ algorithm: oneOf("SHA-256"), canonicalization: oneOf("RFC8785"), value: TEXT })
+    })(file, "файл", []);
+    checkLinks(kind, checked.payload);
+    return checked;
+  }
+
+  /* ---------- База IndexedDB ---------- */
+
+  // Кожна функція переводить базу на один номер версії вперед. Старі функції не змінювати.
+  const MIGRATIONS = [(db) => {
+    const meta = db.createObjectStore("meta", { keyPath: "key" });
+    db.createObjectStore("projects", { keyPath: "id" });
+    db.createObjectStore("calculations", { keyPath: "id" }).createIndex("projectId", "projectId");
+    const revisions = db.createObjectStore("revisions", { keyPath: "id" });
+    revisions.createIndex("calculationId", "calculationId");
+    revisions.createIndex("calculationNumber", ["calculationId", "number"], { unique: true });
+    db.createObjectStore("snapshots", { keyPath: "revisionId" });
+    const drafts = db.createObjectStore("drafts", { keyPath: "draftId" });
+    drafts.createIndex("calculationId", "calculationId");
+    drafts.createIndex("projectId", "projectId");
+    db.createObjectStore("imports", { keyPath: "fileId" });
+    meta.add({ key: "workspace", workspaceId: newId(), workspaceDataVersion: 0, lastExport: null });
+  }];
+
+  const KEEP = " Дані на екрані лишилися: збережіть аварійну копію у файл.";
+  const storageError = (error) => {
+    if (error instanceof ProjectsError) return error;
+    if (error?.name === "QuotaExceededError") return new ProjectsError("quota", "На пристрої не вистачає місця, тому запис не виконано." + KEEP, { cause: error.name });
+    if (error?.name === "InvalidStateError") return new ProjectsError("closed", "З'єднання зі сховищем закрито. Оновіть сторінку." + KEEP, { cause: error.name });
+    return new ProjectsError("storage", "Браузер не зміг виконати запис у сховище." + KEEP, { cause: error?.name ?? String(error) });
+  };
+  const result = (request) => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+
+  // onBlocked: стара вкладка затримує оновлення бази. onVersionChange: нова вкладка просить звільнити базу;
+  // тут сторінка зберігає чернетку. onClosed: з'єднання закрито, показати повідомлення.
+  function connect({ migrations = MIGRATIONS, onBlocked, onVersionChange, onClosed } = {}) {
+    return new Promise((resolve, reject) => {
+      const unavailable = (error) => reject(new ProjectsError("unavailable", "Браузер не дозволяє зберігати проєкти на цьому пристрої. Розрахунки працюють, але проєкти недоступні.", { cause: error?.name }));
+      let request, migrationError;
+      try { request = indexedDB.open(DB_NAME, migrations.length); } catch (error) { return unavailable(error); }
+      request.onupgradeneeded = (event) => {
+        try { for (let v = event.oldVersion; v < migrations.length; v++) migrations[v](request.result, request.transaction); }
+        catch (error) { migrationError = error; request.transaction.abort(); }
+      };
+      request.onblocked = () => onBlocked?.("Сховище проєктів оновлюється. Закрийте інші вкладки довідника, щоб завершити.");
+      request.onerror = () => {
+        if (request.error?.name === "VersionError") reject(new ProjectsError("newer-version", "Проєкти на цьому пристрої вже оновлено новішою версією сайту. Оновіть сторінку."));
+        else if (migrationError || request.error?.name === "AbortError") reject(new ProjectsError("migration", "Не вдалося оновити сховище проєктів. Попередні дані не змінено.", { cause: String(migrationError ?? request.error) }));
+        else unavailable(request.error);
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = async () => {
+          const wait = new Promise((done) => setTimeout(done, 3000));
+          try { await Promise.race([onVersionChange?.(), wait]); } catch { /* чернетку не збережено, але базу треба звільнити */ }
+          db.close();
+          onClosed?.("Сайт оновлено в іншій вкладці. Оновіть сторінку, щоб працювати з проєктами далі.");
+        };
+        db.onclose = () => onClosed?.("Браузер закрив сховище проєктів. Оновіть сторінку.");
+        resolve(db);
+      };
+    });
+  }
+
+  async function open(options = {}) {
+    const db = await connect(options), maxFileBytes = options.maxFileBytes ?? LIMITS.fileBytes;
+
+    // Критичні записи просять режим strict. Де його немає, той самий запис іде у звичайному режимі.
+    function begin(mode, critical) {
+      if (critical) try { return db.transaction(STORES, mode, { durability: "strict" }); } catch (error) { if (!(error instanceof TypeError)) throw error; }
+      return db.transaction(STORES, mode);
+    }
+    // Усе або нічого: результат повертається лише після завершення транзакції.
+    async function transact(mode, work, critical = mode === "readwrite") {
+      let tx, value;
+      try { tx = begin(mode, critical); } catch (error) { throw storageError(error); }
+      const finished = new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = () => reject(tx.error ?? new DOMException("Запис скасовано", "AbortError")); });
+      finished.catch(() => {});
+      const store = Object.fromEntries(STORES.map((name) => [name, tx.objectStore(name)]));
+      try { value = await work(store); }
+      catch (error) {
+        try { tx.abort(); } catch { /* транзакцію вже скасовано */ }
+        await finished.catch(() => {});
+        throw storageError(error);
+      }
+      try { await finished; } catch (error) { throw storageError(error); }
+      return value;
+    }
+    const read = (work) => transact("readonly", work);
+    const write = (work, critical) => transact("readwrite", work, critical);
+
+    const need = async (store, id, message) => await result(store.get(id)) ?? fail("not-found", message, { id });
+    const needProject = (s, id) => need(s.projects, id, "Проєкт не знайдено: можливо, його видалено в іншій вкладці.");
+    const needCalculation = (s, id) => need(s.calculations, id, "Розрахунок не знайдено: можливо, його видалено в іншій вкладці.");
+    const needActive = (value, message) => value.trashedAt === null || fail("in-trash", message, { id: value.id });
+    const needActiveProject = async (s, id) => { const project = await needProject(s, id); needActive(project, "Проєкт у кошику. Спершу відновіть його."); return project; };
+    const needMeta = (value, metaVersion, what) => value.metaVersion === metaVersion || fail("conflict", `${what} уже змінено в іншій вкладці. Перегляньте актуальні дані й повторіть.`, { current: value });
+
+    async function touchWorkspace(s) {
+      const workspace = await result(s.meta.get("workspace"));
+      workspace.workspaceDataVersion++;
+      s.meta.put(workspace);
+    }
+    async function touch(s, project, at) {
+      project.projectDataVersion++;
+      project.updatedAt = at;
+      s.projects.put(project);
+      await touchWorkspace(s);
+    }
+    const ofCalculation = (store, id) => result(store.index("calculationId").getAll(id));
+    const ofProject = (store, id) => result(store.index("projectId").getAll(id));
+
+    function addRevision(s, { calculationId, number, previousRevisionId, restoredFromRevisionId, comment, snapshot, at }) {
+      const { calcVersion, methodVersion, snapshotVersion, summary } = snapshot;
+      const revision = { id: newId(), calculationId, createdAt: at, number, previousRevisionId, restoredFromRevisionId, comment, calcVersion, methodVersion, snapshotVersion, summary };
+      s.revisions.add(revision);
+      s.snapshots.add({ revisionId: revision.id, snapshot });
+      return revision;
+    }
+    async function addCalculation(s, project, { calculatorId, title, object, system, comment, snapshot }) {
+      const at = now(), id = newId();
+      const order = Math.max(0, ...(await ofProject(s.calculations, project.id)).map((x) => x.order)) + 1;
+      const revision = addRevision(s, { calculationId: id, number: 1, previousRevisionId: null, restoredFromRevisionId: null, comment, snapshot, at });
+      const calculation = { id, projectId: project.id, calculatorId, title, object, system, order, currentRevisionId: revision.id, createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1 };
+      s.calculations.add(calculation);
+      await touch(s, project, at);
+      return { calculation, revision };
+    }
+
+    /* ----- Проєкти й розрахунки ----- */
+
+    const workspace = () => read((s) => result(s.meta.get("workspace")));
+
+    const listProjects = ({ trashed = false } = {}) => read(async (s) => {
+      const [projects, calculations] = await Promise.all([result(s.projects.getAll()), result(s.calculations.getAll())]);
+      const count = new Map();
+      for (const x of calculations) if (x.trashedAt === null) count.set(x.projectId, (count.get(x.projectId) ?? 0) + 1);
+      return projects.filter((x) => (x.trashedAt !== null) === trashed).map((x) => ({ ...x, calculationCount: count.get(x.id) ?? 0 })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    });
+    const describe = async (s, calculation) => {
+      const revision = await result(s.revisions.get(calculation.currentRevisionId));
+      return { ...calculation, revisionCount: revision.number, savedAt: revision.createdAt, calcVersion: revision.calcVersion, summary: revision.summary };
+    };
+    const getProject = (id) => read(async (s) => {
+      const project = await needProject(s, id), calculations = await ofProject(s.calculations, id);
+      return { project, calculations: (await Promise.all(calculations.map((x) => describe(s, x)))).sort((a, b) => a.order - b.order) };
+    });
+    // Розрахунки, які видалено окремо, а їхній проєкт лишився.
+    const listTrashedCalculations = () => read(async (s) => {
+      const projects = new Map((await result(s.projects.getAll())).map((x) => [x.id, x]));
+      const calculations = (await result(s.calculations.getAll())).filter((x) => x.trashedAt !== null);
+      return Promise.all(calculations.map(async (x) => ({ ...await describe(s, x), projectName: projects.get(x.projectId).name, projectTrashed: projects.get(x.projectId).trashedAt !== null })));
+    });
+
+    async function createProject(fields) {
+      const replaced = [], at = now();
+      const values = clean(record(PROJECT_FIELDS), { code: "", client: "", place: "", author: "", note: "", ...fields }, "project", replaced);
+      const project = { id: newId(), ...values, createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1, projectDataVersion: 1, lastExport: null, originWorkspaceId: null, originProjectId: null };
+      await write(async (s) => { s.projects.add(project); await touchWorkspace(s); });
+      return { project, replaced };
+    }
+    async function updateProject(id, metaVersion, patch) {
+      const replaced = [], values = patchOf(PROJECT_FIELDS, patch, "project", replaced);
+      const project = await write(async (s) => {
+        const current = await needActiveProject(s, id);
+        needMeta(current, metaVersion, "Проєкт");
+        Object.assign(current, values, { metaVersion: metaVersion + 1 });
+        await touch(s, current, now());
+        return current;
+      });
+      return { project, replaced };
+    }
+    // draftId: чернетка цієї вкладки, яка стає збереженою; вона зникає в тій самій транзакції.
+    async function createCalculation({ projectId, title, object = "", system = "", comment = "", snapshot, draftId = null }) {
+      const replaced = [], values = clean(record({ ...LABEL_FIELDS, comment: NOTE, snapshot: SNAPSHOT }), { title, object, system, comment, snapshot }, "calculation", replaced);
+      const saved = await write(async (s) => {
+        const project = await needActiveProject(s, projectId);
+        if (draftId) s.drafts.delete(draftId);
+        return addCalculation(s, project, { ...values, calculatorId: values.snapshot.calculatorId });
+      });
+      return { ...saved, replaced };
+    }
+    async function updateCalculation(id, metaVersion, patch) {
+      const replaced = [], values = patchOf({ ...LABEL_FIELDS, order: COUNT }, patch, "calculation", replaced);
+      const calculation = await write(async (s) => {
+        const current = await needCalculation(s, id), at = now();
+        needMeta(current, metaVersion, "Розрахунок");
+        needActive(current, "Розрахунок у кошику. Спершу відновіть його.");
+        const project = await needActiveProject(s, current.projectId);
+        Object.assign(current, values, { metaVersion: metaVersion + 1, updatedAt: at });
+        s.calculations.put(current);
+        await touch(s, project, at);
+        return current;
+      });
+      return { calculation, replaced };
+    }
+    // Нова незалежна копія чинної редакції. Стара історія не копіюється.
+    async function copyCalculation(id, { title } = {}) {
+      const replaced = [], values = title === undefined ? {} : patchOf(LABEL_FIELDS, { title }, "calculation", replaced);
+      const saved = await write(async (s) => {
+        const source = await needCalculation(s, id);
+        needActive(source, "Розрахунок у кошику. Спершу відновіть його.");
+        const project = await needActiveProject(s, source.projectId);
+        const { snapshot } = await result(s.snapshots.get(source.currentRevisionId));
+        return addCalculation(s, project, { ...source, comment: "", ...values, snapshot });
+      });
+      return { ...saved, replaced };
+    }
+
+    /* ----- Редакції ----- */
+
+    const listRevisions = (calculationId) => read(async (s) => {
+      await needCalculation(s, calculationId);
+      return (await ofCalculation(s.revisions, calculationId)).sort((a, b) => b.number - a.number);
+    });
+    const getSnapshot = (revisionId) => read(async (s) => (await need(s.snapshots, revisionId, "Редакцію не знайдено.")).snapshot);
+
+    // Повертає saved: false, якщо ділянки не змінилися. baseRevisionId — редакція, від якої почато зміни.
+    async function nextRevision({ calculationId, baseRevisionId, comment, draftId = null }, snapshotOf, restoredFromRevisionId = null) {
+      return write(async (s) => {
+        const calculation = await needCalculation(s, calculationId), at = now();
+        needActive(calculation, "Розрахунок у кошику. Спершу відновіть його або збережіть як новий.");
+        const project = await needActiveProject(s, calculation.projectId);
+        if (calculation.currentRevisionId !== baseRevisionId) fail("conflict", "Розрахунок уже збережено в іншій вкладці. Збережіть свої зміни як новий розрахунок або відкрийте актуальну редакцію.", { currentRevisionId: calculation.currentRevisionId });
+        const snapshot = await snapshotOf(s, calculation);
+        if (snapshot.calculatorId !== calculation.calculatorId) wrong("snapshot.calculatorId", "інший калькулятор");
+        const current = await result(s.revisions.get(baseRevisionId)), before = (await result(s.snapshots.get(baseRevisionId))).snapshot;
+        if (canonicalJson(before.items) === canonicalJson(snapshot.items)) return { saved: false, calculation, revision: current };
+        const revision = addRevision(s, { calculationId, number: current.number + 1, previousRevisionId: current.id, restoredFromRevisionId, comment, snapshot, at });
+        calculation.currentRevisionId = revision.id;
+        calculation.updatedAt = at;
+        s.calculations.put(calculation);
+        if (draftId) s.drafts.delete(draftId);
+        await touch(s, project, at);
+        return { saved: true, calculation, revision };
+      });
+    }
+    async function saveRevision({ comment = "", snapshot, ...rest }) {
+      const replaced = [], values = clean(record({ comment: NOTE, snapshot: SNAPSHOT }), { comment, snapshot }, "revision", replaced);
+      return { ...await nextRevision({ ...rest, comment: values.comment }, () => values.snapshot), replaced };
+    }
+    // «Створити нову редакцію з цієї»: стара й усі наступні редакції лишаються.
+    async function restoreRevision({ calculationId, baseRevisionId, revisionId, comment = "" }) {
+      const replaced = [], text = clean(NOTE, comment, "comment", replaced);
+      return { ...await nextRevision({ calculationId, baseRevisionId, comment: text }, async (s) => {
+        const source = await need(s.revisions, revisionId, "Редакцію не знайдено.");
+        if (source.calculationId !== calculationId) wrong("revisionId", "редакція іншого розрахунку");
+        return (await result(s.snapshots.get(revisionId))).snapshot;
+      }, revisionId), replaced };
+    }
+    async function setRevisionComment(revisionId, comment) {
+      const replaced = [], text = clean(NOTE, comment, "comment", replaced);
+      const revision = await write(async (s) => {
+        const current = await need(s.revisions, revisionId, "Редакцію не знайдено.");
+        current.comment = text;
+        s.revisions.put(current);
+        const calculation = await needCalculation(s, current.calculationId);
+        await touch(s, await needProject(s, calculation.projectId), now());
+        return current;
+      });
+      return { revision, replaced };
+    }
+
+    /* ----- Кошик ----- */
+
+    const setProjectTrashed = (id, metaVersion, trashed) => write(async (s) => {
+      const project = await needProject(s, id), at = now();
+      needMeta(project, metaVersion, "Проєкт");
+      project.trashedAt = trashed ? at : null;
+      project.metaVersion++;
+      await touch(s, project, at);
+      return project;
+    });
+    const setCalculationTrashed = (id, metaVersion, trashed) => write(async (s) => {
+      const calculation = await needCalculation(s, id), at = now();
+      needMeta(calculation, metaVersion, "Розрахунок");
+      const project = await needActiveProject(s, calculation.projectId);
+      calculation.trashedAt = trashed ? at : null;
+      calculation.metaVersion++;
+      calculation.updatedAt = at;
+      s.calculations.put(calculation);
+      await touch(s, project, at);
+      return calculation;
+    });
+    const remove = async (s, calculationId) => {
+      for (const x of await ofCalculation(s.revisions, calculationId)) { s.revisions.delete(x.id); s.snapshots.delete(x.id); }
+      for (const x of await ofCalculation(s.drafts, calculationId)) s.drafts.delete(x.draftId);
+      s.calculations.delete(calculationId);
+    };
+    const inTrash = (value) => value.trashedAt !== null || fail("not-in-trash", "Назавжди можна видалити лише з кошика: можливо, запис відновлено в іншій вкладці.", { id: value.id });
+    const deleteCalculationForever = (id) => write(async (s) => {
+      const calculation = await needCalculation(s, id);
+      inTrash(calculation);
+      await remove(s, id);
+      await touch(s, await needProject(s, calculation.projectId), now());
+    });
+    const deleteProjectForever = (id) => write(async (s) => {
+      inTrash(await needProject(s, id));
+      for (const x of await ofProject(s.calculations, id)) await remove(s, x.id);
+      for (const x of await ofProject(s.drafts, id)) s.drafts.delete(x.draftId);
+      s.projects.delete(id);
+      await touchWorkspace(s);
+    });
+
+    /* ----- Чернетки й активні вкладки ----- */
+
+    // Кожна вкладка має власний draftId від newId(). Автозбереження не чіпає чернеток інших вкладок.
+    async function saveDraft(draft) {
+      const replaced = [], at = now(), value = clean(DRAFT, { createdAt: at, ...draft, draftVersion: DRAFT_VERSION, savedAt: at }, "draft", replaced);
+      await write(async (s) => {
+        if (value.projectId === null) wrong("draft.projectId", "чернетка має належати проєкту");
+        await needProject(s, value.projectId);
+        if (value.calculationId !== null) {
+          const calculation = await needCalculation(s, value.calculationId);
+          if (calculation.projectId !== value.projectId || calculation.calculatorId !== value.calculatorId) wrong("draft.calculationId", "інший проєкт або калькулятор");
+          if ((await need(s.revisions, value.baseRevisionId ?? "", "Редакцію, від якої почато зміни, не знайдено.")).calculationId !== value.calculationId) wrong("draft.baseRevisionId", "редакція іншого розрахунку");
+        } else if (value.baseRevisionId !== null) wrong("draft.baseRevisionId", "немає розрахунку");
+        const old = await result(s.drafts.get(value.draftId));
+        if (old) value.createdAt = old.createdAt;
+        s.drafts.put(value);
+        await touchWorkspace(s);
+      }, false);
+      return { savedAt: at, replaced };
+    }
+    const listDrafts = ({ projectId, calculationId } = {}) => read(async (s) => {
+      const all = await result(calculationId ? s.drafts.index("calculationId").getAll(calculationId) : projectId ? s.drafts.index("projectId").getAll(projectId) : s.drafts.getAll());
+      return all.map(({ items, editing, ...x }) => ({ ...x, itemCount: items.length, unfinishedItem: editing.changed })).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+    });
+    const getDraft = (draftId) => read((s) => need(s.drafts, draftId, "Чернетку не знайдено: можливо, її продовжили або відкинули в іншій вкладці."));
+    const discardDraft = (draftId) => write(async (s) => {
+      if (!await result(s.drafts.get(draftId))) return;
+      s.drafts.delete(draftId);
+      await touchWorkspace(s);
+    });
+    // Залишена чернетка переходить до цієї вкладки під новим draftId. Дві вкладки не заберуть її одночасно.
+    const continueDraft = (draftId) => write(async (s) => {
+      const draft = await need(s.drafts, draftId, "Чернетку вже продовжили або відкинули в іншій вкладці.");
+      s.drafts.delete(draftId);
+      draft.draftId = newId();
+      s.drafts.add(draft);
+      await touchWorkspace(s);
+      return draft;
+    });
+
+    /* ----- Експорт ----- */
+
+    async function collect(s, projects, wholeWorkspace) {
+      const groups = [];
+      for (const project of projects) {
+        const calculations = (await ofProject(s.calculations, project.id)).filter((x) => wholeWorkspace || x.trashedAt === null), revisions = [];
+        for (const calculation of calculations) for (const revision of (await ofCalculation(s.revisions, calculation.id)).sort((a, b) => a.number - b.number)) {
+          revisions.push({ ...revisionForFile(revision), snapshot: (await result(s.snapshots.get(revision.id))).snapshot });
+        }
+        groups.push({ project: projectForFile(project), calculations: calculations.map(calculationForFile), revisions, drafts: wholeWorkspace ? await ofProject(s.drafts, project.id) : [] });
+      }
+      return groups;
+    }
+    const payloadOf = (workspaceId, groups) => ({ workspaceId, projects: groups.map((x) => x.project), ...Object.fromEntries(["calculations", "revisions", "drafts"].map((key) => [key, groups.flatMap((x) => x[key])])) });
+    // Файл не створюється, якщо його не зможе відкрити власний імпорт.
+    const SERVICE_BYTES = 2000;
+    const measure = (group) => ({ bytes: byteLength(canonicalJson(group)), projects: 1, calculations: group.calculations.length, revisions: group.revisions.length });
+    const fits = (sizes, extra) => sizes.reduce((sum, x) => sum + x.bytes, SERVICE_BYTES + extra) <= maxFileBytes && ["projects", "calculations", "revisions"].every((key) => sizes.reduce((sum, x) => sum + x[key], 0) <= LIMITS.records);
+    const tooLarge = (groups) => fail("project-too-large", `Файл не створено. Завеликі для одного файла (до ${megabytes(maxFileBytes)}): ${groups.map((x) => "«" + x.project.name + "»").join(", ")}. Проєкт не ділиться на частини.`, { projects: groups.map((x) => ({ id: x.project.id, name: x.project.name, bytes: measure(x).bytes })), limit: maxFileBytes });
+
+    // Дата формування файла — службова позначка: лічильників змін вона не збільшує.
+    async function noteExport(work) {
+      try { await write(work, false); return true; } catch { return false; }
+    }
+    // Проєкт із кошика теж можна зберегти у файл: це потрібно перед остаточним видаленням.
+    async function exportProject(id) {
+      const { group, workspaceId, dataVersion, trashedCalculations } = await read(async (s) => {
+        const project = await needProject(s, id), [found] = await collect(s, [{ ...project, trashedAt: null }], false);
+        const total = (await ofProject(s.calculations, id)).length;
+        return { group: found, workspaceId: (await result(s.meta.get("workspace"))).workspaceId, dataVersion: project.projectDataVersion, trashedCalculations: total - found.calculations.length };
+      });
+      if (!fits([measure(group)], 0)) tooLarge([group]);
+      const file = await buildFile("project", group.project.name, payloadOf(workspaceId, [group]), maxFileBytes);
+      const noted = await noteExport(async (s) => {
+        const project = await result(s.projects.get(id));
+        if (project) s.projects.put({ ...project, lastExport: { at: file.exportedAt, dataVersion, fileId: file.fileId } });
+      });
+      return { files: [file], noted, trashedCalculations };
+    }
+    // Один файл, а понад ліміт — незалежні частини з цілих проєктів.
+    async function exportWorkspace() {
+      const { groups, workspaceId, dataVersion } = await read(async (s) => {
+        const projects = (await result(s.projects.getAll())).sort((a, b) => a.createdAt.localeCompare(b.createdAt)), meta = await result(s.meta.get("workspace"));
+        return { groups: await collect(s, projects, true), workspaceId: meta.workspaceId, dataVersion: meta.workspaceDataVersion };
+      });
+      if (!groups.length) fail("empty", "Проєктів ще немає, зберігати нічого.");
+      const local = new Date(), day = [local.getFullYear(), local.getMonth() + 1, local.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
+      const sizes = new Map(groups.map((x) => [x, measure(x)])), sizesOf = (list) => list.map((x) => sizes.get(x)), base = "VK-usi-proekty-" + day, files = [];
+      if (fits(sizesOf(groups), 0)) files.push(await buildFile("workspace", base, payloadOf(workspaceId, groups), maxFileBytes));
+      else {
+        const nameOf = (x) => ({ id: x.project.id, name: x.project.name });
+        // Кожна частина містить перелік усього набору, тому його розмір ураховується наперед.
+        const listBytes = byteLength(canonicalJson(groups.map(nameOf))) + groups.length * 120;
+        const large = groups.filter((x) => !fits(sizesOf([x]), listBytes));
+        if (large.length) tooLarge(large);
+        const chunks = [[]];
+        for (const group of groups) fits(sizesOf([...chunks.at(-1), group]), listBytes) ? chunks.at(-1).push(group) : chunks.push([group]);
+        const backupSetId = newId(), parts = chunks.map((x, i) => ({ partId: newId(), partIndex: i + 1, projects: x.map(nameOf) }));
+        for (const [i, chunk] of chunks.entries()) {
+          const backupSet = { backupSetId, partId: parts[i].partId, partIndex: i + 1, partCount: parts.length, parts };
+          files.push(await buildFile("workspace-part", `${base}-${i + 1}-z-${parts.length}`, { ...payloadOf(workspaceId, chunk), backupSet }, maxFileBytes));
+        }
+      }
+      const noted = await noteExport(async (s) => {
+        const meta = await result(s.meta.get("workspace"));
+        s.meta.put({ ...meta, lastExport: { at: files.at(-1).exportedAt, dataVersion, fileIds: files.map((x) => x.fileId) } });
+      });
+      return { files, noted };
+    }
+
+    /* ----- Імпорт ----- */
+
+    const earlier = async (s, { fileId, payload }) => (await result(s.imports.getAll())).filter((x) => x.fileId === fileId || (x.partId !== null && x.partId === payload.backupSet?.partId));
+
+    // Завжди створює нові проєкти з новими ID. Наявні записи не замінює й не об'єднує.
+    // Уже відкритий файл приймається лише з repeat: true, після згоди користувача.
+    async function importFile(blob, { repeat = false } = {}) {
+      const file = await readFile(blob, { maxFileBytes }), { kind, fileId, payload } = file, set = payload.backupSet;
+      return write(async (s) => {
+        const before = await earlier(s, file), at = now();
+        if (before.length && !repeat) {
+          const ids = before.flatMap((x) => x.projectIds), alive = (await Promise.all(ids.map((id) => result(s.projects.get(id))))).filter(Boolean);
+          const state = !alive.length ? " Створені з нього проєкти вже видалено назавжди." : alive.every((x) => x.trashedAt !== null) ? " Створені з нього проєкти в кошику." : "";
+          fail("repeat", `Цей файл уже відкривали.${state} Якщо відкрити ще раз, з'явиться окрема копія.`, { importedAt: before.at(-1).importedAt, projects: alive.map((x) => ({ id: x.id, name: x.name, trashed: x.trashedAt !== null })) });
+        }
+        const ids = new Map(), fresh = (old) => { ids.set(old, newId()); return ids.get(old); }, linked = (old) => old === null ? null : ids.get(old);
+        const projects = payload.projects.map((x) => ({
+          ...x, id: fresh(x.id), metaVersion: 1, projectDataVersion: 1, lastExport: null,
+          originWorkspaceId: x.originWorkspaceId ?? payload.workspaceId, originProjectId: x.originProjectId ?? x.id
+        }));
+        if (kind === "recovery" && !projects.length) projects.push({ id: newId(), name: "Відновлена чернетка", code: "", client: "", place: "", author: "", note: "", createdAt: at, updatedAt: at, trashedAt: null, metaVersion: 1, projectDataVersion: 1, lastExport: null, originWorkspaceId: null, originProjectId: null });
+        for (const x of [...payload.calculations, ...payload.revisions]) fresh(x.id);
+        for (const x of projects) s.projects.add(x);
+        for (const x of payload.calculations) s.calculations.add({ ...x, id: linked(x.id), projectId: linked(x.projectId), currentRevisionId: linked(x.currentRevisionId), metaVersion: 1 });
+        for (const { snapshot, ...x } of payload.revisions) {
+          const { calcVersion, methodVersion, snapshotVersion, summary } = snapshot, id = linked(x.id);
+          s.revisions.add({ ...x, id, calculationId: linked(x.calculationId), previousRevisionId: linked(x.previousRevisionId), restoredFromRevisionId: linked(x.restoredFromRevisionId), calcVersion, methodVersion, snapshotVersion, summary });
+          s.snapshots.add({ revisionId: id, snapshot });
+        }
+        for (const x of payload.drafts) s.drafts.add({ ...x, draftId: newId(), projectId: kind === "recovery" ? projects[0].id : linked(x.projectId), calculationId: linked(x.calculationId), baseRevisionId: linked(x.baseRevisionId) });
+        const known = await result(s.imports.get(fileId));
+        s.imports.put({ fileId, kind, importedAt: at, backupSetId: set?.backupSetId ?? null, partId: set?.partId ?? null, projectIds: [...(known?.projectIds ?? []), ...projects.map((x) => x.id)] });
+        await touchWorkspace(s);
+        const opened = set ? new Set((await result(s.imports.getAll())).map((x) => x.partId)) : null;
+        return { kind, projects, missingParts: set ? set.parts.filter((x) => !opened.has(x.partId)).map((x) => ({ partIndex: x.partIndex, partCount: set.partCount, projects: x.projects.map((p) => p.name) })) : [] };
+      });
+    }
+
+    return Object.freeze({
+      workspace, listProjects, getProject, createProject, updateProject,
+      createCalculation, updateCalculation, copyCalculation,
+      listRevisions, getSnapshot, saveRevision, restoreRevision, setRevisionComment,
+      listTrashedCalculations, setProjectTrashed, setCalculationTrashed, deleteCalculationForever, deleteProjectForever,
+      saveDraft, listDrafts, getDraft, discardDraft, continueDraft,
+      exportProject, exportWorkspace, importFile,
+      close: () => db.close()
+    });
+  }
+
+  /* ---------- Можливості браузера ---------- */
+
+  const lockName = (calculationId, draftId) => `vk-projects:${calculationId ?? "new"}:${draftId}`;
+  // Чернетки, які зараз відкрито у вкладках. null — браузер цього не вміє.
+  async function activeDrafts() {
+    if (!globalThis.navigator?.locks) return null;
+    const { held } = await navigator.locks.query();
+    return new Set(held.map((x) => x.name).filter((x) => x.startsWith("vk-projects:")).map((x) => x.split(":")[2]));
+  }
+  // Позначка «розрахунок відкрито». Лише підказка: від перезапису захищає перевірка чинної редакції.
+  async function holdEditor(calculationId, draftId) {
+    if (!globalThis.navigator?.locks) return { supported: false, openedElsewhere: false, release() {} };
+    let release;
+    const until = new Promise((resolve) => { release = resolve; });
+    await new Promise((resolve, reject) => {
+      navigator.locks.request(lockName(calculationId, draftId), { ifAvailable: true }, (lock) => { resolve(); return lock ? until : undefined; }).catch(reject);
+    });
+    const { held } = await navigator.locks.query(), own = lockName(calculationId, draftId);
+    const openedElsewhere = calculationId !== null && held.some((x) => x.name !== own && x.name.startsWith(`vk-projects:${calculationId}:`));
+    return { supported: true, openedElsewhere, release };
+  }
+  // Просить браузер не стирати дані автоматично. Відмова роботу не блокує; null — не підтримується.
+  async function requestPersistence() {
+    try { return await navigator.storage.persist(); } catch { return null; }
+  }
+  async function storageEstimate() {
+    try { return await navigator.storage.estimate(); } catch { return null; }
+  }
+
+  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
+})();

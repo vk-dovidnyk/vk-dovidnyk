@@ -27,3 +27,10 @@ jobs:
         run: node --test tests/site-pages.test.mjs
       - name: Безпека сторінок і старі записи відомостей
         run: node --test tests/site-safety.test.mjs
+      - name: Сховище проєктів і файли
+        run: node --test tests/projects-store.test.mjs
+      - name: Сховище проєктів у Firefox і WebKit
+        run: |
+          npx playwright install --with-deps firefox webkit
+          BROWSER=firefox node --test tests/projects-store.test.mjs
+          BROWSER=webkit node --test tests/projects-store.test.mjs
