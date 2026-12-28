@@ -91,13 +91,15 @@ test("контрольна сума: приклади RFC 8785 збігають�
 });
 
 test("погоджені приклади файлів відкриваються, зіпсовані відхиляються без жодного запису", async () => {
-  const s = await start();
+  const s = await start(), ids = await seed(s.page);
+  await s.page.evaluate(async ({ ids, second }) => { const { project, calculations } = await store.getProject(ids.projectId); await store.saveDraft(draftOf(project, calculations[0], second)); }, { ids, second });
   const good = ["zrazok-v1.vk-project.json", "zrazok-v1.vk-workspace-part.json", "zrazok-v1-chastyna-1.vk-workspace-part.json", "zrazok-v1.vk-recovery.json"];
   for (const name of good) {
     assert.equal((await inNode.readFile(new Blob([data(name)]))).fileId, JSON.parse(data(name)).fileId, name);
     assert.equal(await s.page.evaluate(async (text) => (await VKProjects.readFile(toFile(text))).formatId, data(name)), "vk-dovidnyk-projects", name);
   }
-  const empty = await s.page.evaluate(() => dump());
+  const before = await s.page.evaluate(() => dump());
+  assert.deepEqual([before.projects.length, before.revisions.length, before.drafts.length, before.imports.length], [1, 2, 1, 0]);
   assert.equal(await s.page.evaluate(() => code(store.importFile({ size: 1, arrayBuffer: () => Promise.reject(new DOMException("", "NotReadableError")) }))), "unreadable");
   const refuse = async (text, code, name) => assert.equal(await s.page.evaluate((x) => code(store.importFile(toFile(x))), text), code, name);
   await refuse(data("zipsovanyi-chyslo-zmineno.vk-recovery.json"), "checksum");
@@ -124,6 +126,8 @@ test("погоджені приклади файлів відкриваютьс�
     ["пропущена редакція", project, "structure", (f) => { f.payload.revisions[1].number = 3; }],
     ["чинна редакція не остання", project, "structure", (f) => { f.payload.calculations[0].currentRevisionId = f.payload.revisions[0].id; }],
     ["редакція без розрахунку", project, "structure", (f) => { f.payload.revisions[0].calculationId = f.fileId; }],
+    ["редакція відновлена із себе", project, "structure", (f) => { const r = f.payload.revisions[0]; r.restoredFromRevisionId = r.id; }],
+    ["редакція відновлена з майбутньої", project, "structure", (f) => { const [a, b] = f.payload.revisions; a.restoredFromRevisionId = b.id; }],
     ["розрахунок без проєкту", project, "structure", (f) => { f.payload.calculations[0].projectId = f.fileId; }],
     ["розрахунок без редакцій", project, "structure", (f) => { f.payload.revisions = []; }],
     ["кошик у файлі проєкту", project, "structure", (f) => { f.payload.calculations[0].trashedAt = f.exportedAt; }],
@@ -134,22 +138,40 @@ test("погоджені приклади файлів відкриваютьс�
     ["повторна ділянка", project, "structure", (f) => { const x = f.payload.revisions[1].snapshot.items; x[1].itemId = x[0].itemId; }],
     ["частина без переліку", part, "structure", (f) => { delete f.payload.backupSet; }],
     ["неповний перелік частин", part, "structure", (f) => { f.payload.backupSet.parts.pop(); }],
+    ["порожній перелік частин", part, "structure", (f) => { f.payload.backupSet.parts = []; f.payload.backupSet.partCount = 0; }],
+    ["хибна кількість частин", part, "structure", (f) => { f.payload.backupSet.partCount = 3; }],
+    ["частина без проєктів", part, "structure", (f) => { f.payload.backupSet.parts[0].projects = []; }],
+    ["той самий проєкт у різних частинах", part, "structure", (f) => { const { parts } = f.payload.backupSet; parts[0].projects.push(parts[1].projects[0]); }],
+    ["проєкт двічі в одній частині", part, "structure", (f) => { const { projects } = f.payload.backupSet.parts[0]; projects.push(projects[0]); }],
+    ["повтор замість другого проєкту", part, "structure", (f) => { const { projects } = f.payload.backupSet.parts[1]; projects.push(projects[0]); f.payload.projects.push({ ...f.payload.projects[0], id: f.fileId }); }],
+    ["partId від іншої частини", part, "structure", (f) => { f.payload.backupSet.partId = f.payload.backupSet.parts[0].partId; }],
+    ["partIndex від іншої частини", part, "structure", (f) => { f.payload.backupSet.partIndex = 1; }],
+    ["partId немає в переліку", part, "structure", (f) => { f.payload.backupSet.partId = f.fileId; }],
+    ["однаковий partId двох частин", part, "structure", (f) => { const { parts } = f.payload.backupSet; parts[0].partId = parts[1].partId; }],
+    ["частини не за порядком", part, "structure", (f) => { f.payload.backupSet.parts.reverse(); }],
+    ["інша назва проєкту в переліку", part, "structure", (f) => { f.payload.backupSet.parts[1].projects[0].name = "Інша"; }],
+    ["зайвий проєкт у файлі", part, "structure", (f) => { f.payload.projects.push({ ...f.payload.projects[0], id: f.fileId }); }],
     ["чужий проєкт у переліку", part, "structure", (f) => { f.payload.backupSet.parts[1].projects = f.payload.backupSet.parts[0].projects; }],
     ["аварійний файл із двома чернетками", recovery, "structure", (f) => { f.payload.drafts.push({ ...f.payload.drafts[0], draftId: f.fileId }); }],
+    ["аварійна чернетка з редакцією без розрахунку", recovery, "structure", (f) => { f.payload.drafts[0].baseRevisionId = f.fileId; }],
     ["аварійний файл під виглядом повної копії", recovery, "structure", (f) => { f.kind = "workspace"; }],
     ["забагато рівнів", recovery, "structure", (f) => { let x = []; for (let i = 0; i < 25; i++) x = [x]; f.payload.deep = x; }]
   ];
   for (const [name, text, code, change] of cases) {
-    const got = await s.page.evaluate(async ({ text, other, change }) => {
+    const [got, writes] = await s.page.evaluate(async ({ text, other, change }) => {
       const file = { ...JSON.parse(text), other };
       new Function("f", `(${change})(f)`)(file);
       delete file.other;
       const canonical = await sealed(file).catch(() => file);
-      return code(store.importFile(toFile(canonical)));
+      // Відмова має статися до відкриття транзакції запису.
+      const real = IDBDatabase.prototype.transaction;
+      let writes = 0;
+      IDBDatabase.prototype.transaction = function (stores, mode, ...rest) { if (mode === "readwrite") writes++; return real.call(this, stores, mode, ...rest); };
+      try { return [await code(store.importFile(toFile(canonical))), writes]; } finally { IDBDatabase.prototype.transaction = real; }
     }, { text, other: recovery, change: String(change) });
-    assert.equal(got, code, name);
+    assert.deepEqual([got, writes], [code, 0], name);
   }
-  assert.deepEqual(await s.page.evaluate(() => dump()), empty, "сховище не змінилося");
+  assert.deepEqual(await s.page.evaluate(() => dump()), before, "наявні дані не змінилися");
   await finish(s);
 });
 

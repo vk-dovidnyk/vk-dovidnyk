@@ -240,9 +240,17 @@ const VKProjects = (() => {
     if (kind === "recovery" && (drafts.length !== 1 || drafts[0].calculationId !== null || projects.length > 1 || calculations.length || revisions.length)) wrong("payload", "аварійний файл має містити лише одну чернетку");
     if (kind === "workspace-part") {
       const { parts, partId, partIndex, partCount } = backupSet, own = parts.find((x) => x.partId === partId);
-      unique(parts.map((x) => x.partId), "backupSet.parts");
-      const ids = own ? own.projects.map((x) => x.id) : [];
-      if (parts.length !== partCount || parts.some((x, i) => x.partIndex !== i + 1) || own?.partIndex !== partIndex || ids.length !== projects.length || ids.some((id) => !projectIds.has(id))) wrong("backupSet", "перелік частин не відповідає вмісту");
+      unique(parts.map((x) => x.partId), "backupSet.parts.partId");
+      // Проєкт не ділиться, тому його ID трапляється в усьому наборі лише раз.
+      unique(parts.flatMap((x) => x.projects.map((p) => p.id)), "backupSet.parts.projects");
+      if (!parts.length || parts.length !== partCount) wrong("backupSet.partCount", "не відповідає кількості частин у переліку");
+      parts.forEach((x, i) => {
+        if (x.partIndex !== i + 1) wrong(`backupSet.parts[${i}].partIndex`, "частини мають іти за порядком без пропусків");
+        if (!x.projects.length) wrong(`backupSet.parts[${i}].projects`, "у частині немає проєктів");
+      });
+      if (!own || own.partIndex !== partIndex) wrong("backupSet.partId", "не відповідає номеру частини");
+      const names = new Map(own.projects.map((x) => [x.id, x.name]));
+      if (names.size !== projects.length || projects.some((x) => names.get(x.id) !== x.name)) wrong("backupSet.parts.projects", "перелік не відповідає проєктам у файлі");
     }
   }
 
