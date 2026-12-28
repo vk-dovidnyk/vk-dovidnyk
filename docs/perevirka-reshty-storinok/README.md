@@ -1,8 +1,33 @@
 # Знімки решти сторінок у новому вигляді
 
-Стан на 28.12.2026, коміт 686e48b, [Pull Request 21](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/21). На сайті ще не опубліковано. Знімки зроблено в Chromium на всю довжину сторінки, ширина 1366 і 390 пікселів. Числа вигадані для прикладу.
+Стан на 28.12.2026, коміт 1533869, [Pull Request 21](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/21). На сайті ще не опубліковано. Знімки зроблено в Chromium на всю довжину сторінки, ширина 1366 і 390 пікселів. Числа вигадані для прикладу.
 
 Звіт: [new-look-pages-review.md](https://github.com/vk-dovidnyk/vk-dovidnyk/blob/claude/project-thread-nhtqwn/docs/new-look-pages-review.md).
+
+Усі 10 пар одним файлом: [PDF, 44 сторінки](https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/znimky-10-par.pdf).
+
+## Прямі адреси PNG
+
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/01-samoplyvna-kanalizatsiia-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/01-samoplyvna-kanalizatsiia-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/02-kanalizatsiia-diametr-i-ukhyl-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/02-kanalizatsiia-diametr-i-ukhyl-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/03-vodospozhyvannia-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/03-vodospozhyvannia-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/04-vodospozhyvannia-zasterezhennia-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/04-vodospozhyvannia-zasterezhennia-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/05-radius-vyhynu-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/05-radius-vyhynu-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/06-relief-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/06-relief-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/07-hidravlichni-tablytsi-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/07-hidravlichni-tablytsi-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/08-normatyvna-baza-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/08-normatyvna-baza-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/09-metodyka-karty-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/09-metodyka-karty-telefon.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/10-holovna-kompiuter.png
+- https://raw.githubusercontent.com/vk-dovidnyk/vk-dovidnyk/docs/site-foundation-audit/docs/perevirka-reshty-storinok/shots/10-holovna-telefon.png
 
 ## Самопливна каналізація, приклад
 
