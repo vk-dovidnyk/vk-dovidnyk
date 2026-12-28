@@ -1,0 +1,623 @@
+// Сторінка «Проєкти» (projects.html): список, групування за об'єктами, історія редакцій, кошик, файли, чернетки,
+// перехід до калькулятора й назад, конфлікт вкладок, відмова сховища, мережева ізоляція.
+// Потрібен Playwright. Запуск: node --test tests/projects-page.test.mjs
+// Інший браузер: BROWSER=firefox або BROWSER=webkit перед командою.
+import test, { after, afterEach, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { extname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const engine = createRequire(import.meta.url)("playwright")[process.env.BROWSER || "chromium"];
+const root = new URL("../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const data = (name) => fileURLToPath(new URL("tests/data/projects/" + name, root));
+const ORIGIN = "https://projects.test", PAGE = ORIGIN + "/projects.html", CALCULATOR = ORIGIN + "/calculators/water-pressure.html";
+const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
+// Знімки погодженого зразка: одна ділянка та дві ділянки із застереженням.
+const [one, two] = JSON.parse(read("tests/data/projects/zrazok-v1.vk-project.json")).payload.revisions.map((x) => x.snapshot);
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+let browser, context, requests, errors, change;
+
+// Без кодування UTF-8 у системі Chromium на Linux замінює українську назву завантаженого файла.
+before(async () => { browser = await engine.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } }); });
+after(async () => { await browser?.close(); });
+// Файли сайту віддає сам тест. Будь-який запит на іншу адресу відхиляється й потрапляє до переліку.
+async function newContext(options = {}) {
+  const made = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: "uk-UA", timezoneId: "Europe/Kyiv", ...options });
+  made.setDefaultTimeout(10000);
+  made.on("request", (x) => requests.push(x.url()));
+  await made.route("**/*", (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (origin !== ORIGIN) return route.abort();
+    let body;
+    try { body = readFileSync(new URL("." + pathname, root)); } catch { return route.fulfill({ status: 404, body: "" }); }
+    return route.fulfill({ contentType: TYPES[extname(pathname)] ?? "text/plain", body: change(pathname, body) });
+  });
+  return made;
+}
+beforeEach(async () => { requests = []; errors = []; change = (_, body) => body; context = await newContext(); });
+afterEach(async () => {
+  await context.close();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(requests.filter((x) => !x.startsWith(ORIGIN + "/") && !x.startsWith("data:") && !x.startsWith("blob:")), [], "запити на інші адреси");
+});
+
+const ready = (page) => page.waitForFunction(() => !document.getElementById("projectList").textContent.includes("Відкриваю"));
+async function open(address = PAGE, from = context) {
+  const page = await from.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("dialog", (x) => x.accept());
+  await page.goto(address);
+  if (address.startsWith(PAGE)) await ready(page);
+  return page;
+}
+const store = (page, work, arg) => page.evaluate(`(async (arg) => { const s = await VKProjects.open(); try { return await (${work})(s, arg); } finally { s.close(); } })(${JSON.stringify(arg) ?? "null"})`);
+// Готує записи просто в сховищі й відкриває сторінку. Повертає ID за назвами.
+async function prepare(projects) {
+  const page = await open();
+  const ids = await store(page, `async (s, list) => {
+    const ids = {};
+    for (const { calculations = [], ...fields } of list) {
+      const { project } = await s.createProject(fields);
+      ids[project.name] = project.id;
+      for (const { more = [], ...x } of calculations) {
+        let { calculation, revision } = await s.createCalculation({ projectId: project.id, ...x });
+        ids[calculation.title] = calculation.id;
+        for (const y of more) ({ revision } = await s.saveRevision({ calculationId: calculation.id, baseRevisionId: revision.id, ...y }));
+      }
+    }
+    return ids;
+  }`, projects);
+  await page.reload();
+  await ready(page);
+  return { page, ids };
+}
+const byKey = (page, key) => page.locator(`[data-key="${key}"]`);
+const inDialog = (page, name) => page.locator("#dialog").getByRole("button", { name, exact: true });
+const closed = (page) => page.waitForSelector("#dialog", { state: "hidden" });
+const said = (page, text) => page.waitForFunction((x) => document.getElementById("noticeText").textContent.includes(x), text);
+const names = (page) => page.locator("#projectList strong").allTextContents();
+const titles = (page) => page.locator(".calcs .name input").evaluateAll((all) => all.map((x) => x.value));
+const text = (page, selector) => page.locator(selector).innerText();
+const everything = (page) => store(page, `async (s) => {
+  const out = [];
+  for (const trashed of [false, true]) for (const p of await s.listProjects({ trashed })) {
+    const { calculations } = await s.getProject(p.id);
+    out.push([p.name, trashed, calculations.map((c) => [c.title, c.trashedAt !== null, c.revisionCount]).sort()]);
+  }
+  return out;
+}`);
+async function save(page, start) {
+  const [file] = await Promise.all([page.waitForEvent("download"), start()]);
+  return { name: file.suggestedFilename(), path: await file.path() };
+}
+const choose = (page, name) => page.setInputFiles("#fileInput", name);
+const calc = (title, snapshot = one, fields = {}) => ({ title, snapshot, ...fields });
+
+test("сховище підключено з номером, що відповідає вмісту файла", () => {
+  const hash = createHash("sha256").update(readFileSync(new URL("assets/projects.js", root))).digest("hex").slice(0, 8);
+  assert.ok(read("projects.html").includes(`src="assets/projects.js?v=${hash}"`), `У projects.html вкажіть ?v=${hash}`);
+});
+
+test("перше відвідування: порожній список, створення проєкту, опис зберігається після перезавантаження", async () => {
+  const page = await open();
+  assert.match(await text(page, "#projectList"), /Проєктів ще немає/);
+  assert.ok(await page.isDisabled("#saveAll"));
+  assert.equal(await text(page, "#trash"), "Порожній");
+  await page.click("#newProject");
+  await page.click("#dialog [type=submit]");
+  await page.waitForSelector("#ask-name[aria-invalid]");
+  assert.match(await text(page, ".dialog-error"), /Заповніть поле «Назва проєкту»/);
+  await page.fill("#ask-name", "Селище");
+  await page.keyboard.press("Enter");
+  await closed(page);
+  assert.deepEqual(await names(page), ["Селище"]);
+  assert.match(await text(page, "#project"), /У проєкті ще немає розрахунків/);
+  const values = { code: "24-017", client: "Замовник", place: "Полтава", author: "Іванко", note: "Черга 1" };
+  for (const [key, value] of Object.entries(values)) await page.fill("#project-" + key, value);
+  await page.fill("#project-name", "Селище, черга 1");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.querySelector("#projectList strong").textContent === "Селище, черга 1");
+  await page.reload();
+  await ready(page);
+  for (const [key, value] of Object.entries(values)) assert.equal(await page.inputValue("#project-" + key), value);
+  assert.equal(await text(page, "#projectTitle"), "Селище, черга 1");
+});
+
+test("розрахунки поділено смугами за об'єктами, без об'єкта — звичайним списком", async () => {
+  const { page } = await prepare([{ name: "Селище", calculations: [
+    calc("Вулиця", two, { object: "Мережі", system: "В1" }), calc("Будинок", one, { object: "Будинок 1", system: "В2" }), calc("Без об'єкта"), calc("Провулок", one, { object: "Мережі" })
+  ] }]);
+  const rows = await page.locator(".calcs tbody tr").evaluateAll((all) => all.map((x) => x.className === "strip" ? "— " + x.textContent : x.querySelector(".no").textContent + " " + x.querySelector(".name input").value));
+  assert.deepEqual(rows, ["1 Без об'єкта", "— Мережі", "2 Вулиця", "3 Провулок", "— Будинок 1", "4 Будинок"]);
+  const row = page.locator(".calcs tbody tr", { has: page.locator("input") }), plain = async (i) => (await row.nth(i).innerText()).replaceAll("\u2060", "").replaceAll("\u00a0", " ");
+  assert.match(await plain(1), /Напірний водопровід\s+Система В1/);
+  // Втрати різних ділянок не додаються: показано кількість, межі швидкості й застереження.
+  assert.match(await plain(1), /2 ділянки\s+v від 1,189 до 1,463 м\/с\s+Із застереженнями: 1/);
+  assert.match(await plain(3), /HΣ = 2,538 м/);
+  assert.doesNotMatch(await text(page, "main"), /PDF|теку/);
+});
+
+test("об'єкт, система й назва змінюються без нової редакції", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця", one, { object: "Мережі" }), calc("Двір")] }]);
+  await byKey(page, `labels:${ids["Двір"]}`).click();
+  assert.deepEqual(await page.locator("#ask-object-known option").evaluateAll((all) => all.map((x) => x.value)), ["Мережі"]);
+  await page.fill("#ask-object", "Мережі");
+  await page.fill("#ask-system", "В1");
+  await page.click("#dialog [type=submit]");
+  await closed(page);
+  assert.equal(await page.locator(".strip").count(), 1);
+  // Фокус повертається на ту саму кнопку. Подія закриття вікна приходить на мить пізніше, ніж воно зникає.
+  await page.waitForFunction((key) => document.activeElement.dataset.key === key, `labels:${ids["Двір"]}`);
+  await page.fill(`[id="title-${ids["Двір"]}"]`, "Двір, уточнено");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");
+  const saved = await store(page, "async (s, id) => { const { calculation: c } = await s.getCalculation(id); return [c.title, c.object, c.system, (await s.listRevisions(id)).length]; }", ids["Двір"]);
+  assert.deepEqual(saved, ["Двір, уточнено", "Мережі", "В1", 1]);
+});
+
+test("задовгий текст не обрізається й лишається в полі з поясненням", async () => {
+  const { page, ids } = await prepare([{ name: "Селище" }]);
+  await page.fill("#project-code", "я".repeat(301));
+  await page.keyboard.press("Tab");
+  await page.waitForSelector("#project-code[aria-invalid]");
+  assert.match(await text(page, "#project-code-error"), /301 символ.*не більше 300/);
+  assert.equal((await page.inputValue("#project-code")).length, 301);
+  assert.doesNotMatch(await text(page, "#fieldState"), /Зміни збережено/);
+  await page.fill("#project-code", "я".repeat(300));
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");
+  assert.equal(await page.locator("#project-code[aria-invalid]").count(), 0);
+  assert.equal(await store(page, "async (s, id) => (await s.getProject(id)).project.code.length", ids["Селище"]), 300);
+});
+
+test("копія незалежна: один запис, редакція 1, без старої історії", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця", one, { object: "Мережі", system: "В1", more: [{ snapshot: two }] })] }]);
+  await byKey(page, `copy:${ids["Вулиця"]}`).click();
+  await said(page, "Створено окремий розрахунок «Вулиця, копія», редакція 1");
+  assert.deepEqual(await titles(page), ["Вулиця", "Вулиця, копія"]);
+  const [source, copy] = await store(page, `async (s, id) => { const { calculations } = await s.getProject((await s.getCalculation(id)).project.id); return Promise.all(calculations.map(async (c) => [c.revisionCount, c.object, c.system, await s.getSnapshot(c.currentRevisionId)])); }`, ids["Вулиця"]);
+  assert.deepEqual(source.slice(0, 3), [2, "Мережі", "В1"]);
+  assert.deepEqual(copy.slice(0, 3), [1, "Мережі", "В1"]);
+  assert.deepEqual(copy[3], two);
+});
+
+test("історія: перегляд старої редакції та нова редакція з неї", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця", one, { comment: "Перша", more: [{ snapshot: two, comment: "Друга" }] })] }]);
+  await byKey(page, `history:${ids["Вулиця"]}`).click();
+  const items = page.locator("#dialog .revisions li");
+  await items.first().waitFor();
+  assert.deepEqual(await items.locator("strong").allTextContents(), ["Редакція 2, чинна", "Редакція 1"]);
+  assert.deepEqual(await items.locator("input").evaluateAll((all) => all.map((x) => x.value)), ["Друга", "Перша"]);
+  assert.match(await items.first().innerText(), /калькулятор 0\.5\.1/);
+  assert.equal(await items.first().getByRole("button", { name: "Створити нову редакцію з цієї" }).count(), 0, "для чинної дія зайва");
+  // Перегляд показує збережений знімок.
+  await items.nth(1).getByRole("button", { name: "Переглянути" }).click();
+  await page.waitForSelector("#dialog .sheet");
+  assert.deepEqual(await page.locator("#dialog .sheet td").allTextContents(), one.table.rows[0]);
+  const view = await page.textContent("#dialog");
+  for (const value of [...one.items[0].rows.flat(), ...one.items[0].sources, ...one.items[0].checks.map((x) => x.title)]) assert.ok(view.includes(value), value);
+  await inDialog(page, "Назад до історії").click();
+  // Коментар: помилкову редакцію можна позначити.
+  await items.nth(1).locator("input").fill("Помилкова витрата");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.getElementById("dialog").textContent.includes("Коментар збережено."));
+  await items.nth(1).getByRole("button", { name: "Створити нову редакцію з цієї" }).click();
+  await said(page, "Створено редакцію 3 з редакції 1");
+  await closed(page);
+  const saved = await store(page, "async (s, id) => { const all = await s.listRevisions(id); return Promise.all(all.map(async (r) => [r.number, r.comment, await s.getSnapshot(r.id)])); }", ids["Вулиця"]);
+  assert.deepEqual(saved, [[3, "", one], [2, "Друга", two], [1, "Помилкова витрата", one]]);
+  await byKey(page, `history:${ids["Вулиця"]}`).click();
+  assert.match(await items.first().innerText(), /створено з редакції 1/);
+  // Ті самі дані, що й у чинній, нової редакції не створюють.
+  await items.nth(2).getByRole("button", { name: "Створити нову редакцію з цієї" }).click();
+  await said(page, "збігаються з чинною");
+  assert.equal(await byKey(page, `history:${ids["Вулиця"]}`).textContent(), "3 редакції");
+});
+
+test("кошик: розрахунок, видалений раніше, не повертається разом із проєктом", async () => {
+  const { page, ids } = await prepare([{ name: "Інший" }, { name: "Селище", calculations: [calc("Вулиця", one, { more: [{ snapshot: two }] }), calc("Двір")] }]);
+  await byKey(page, `trash:${ids["Двір"]}`).click();
+  await said(page, "Розрахунок «Двір» перенесено в кошик");
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Повернути");
+  await page.keyboard.press("Enter");
+  await said(page, "Розрахунок «Двір» відновлено");
+  assert.deepEqual(await titles(page), ["Вулиця", "Двір"]);
+  await byKey(page, `trash:${ids["Двір"]}`).click();
+  await said(page, "перенесено в кошик");
+  await byKey(page, "trash-project").click();
+  await said(page, "Проєкт «Селище» перенесено в кошик");
+  assert.deepEqual(await names(page), ["Інший"]);
+  assert.match(await text(page, "#trash"), /Проєкт теж у кошику\. Спершу відновіть його\./);
+  assert.equal(await byKey(page, `restore:${ids["Двір"]}`).count(), 0);
+  await byKey(page, `restore:${ids["Селище"]}`).click();
+  await said(page, "Проєкт «Селище» відновлено");
+  assert.deepEqual(await everything(page), [["Селище", false, [["Вулиця", false, 2], ["Двір", true, 1]]], ["Інший", false, []]]);
+  assert.deepEqual(await titles(page), ["Вулиця"], "відкрито відновлений проєкт");
+});
+
+test("видалення назавжди: пропонує копію, без згоди нічого не зникає", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця"), calc("Двір")] }]);
+  await byKey(page, `trash:${ids["Двір"]}`).click();
+  await byKey(page, `forever:${ids["Двір"]}`).click();
+  await page.waitForSelector("#dialog h2");
+  assert.match(await text(page, "#dialog"), /Повернути їх буде неможливо/);
+  const whole = await save(page, () => inDialog(page, "Зберегти всі проєкти у файл").click());
+  assert.match(whole.name, /^VK-usi-proekty-\d{4}-\d\d-\d\d\.vk-workspace\.json$/);
+  assert.deepEqual(JSON.parse(readFileSync(whole.path, "utf8")).payload.calculations.map((x) => x.title).sort(), ["Вулиця", "Двір"]);
+  await inDialog(page, "Скасувати").click();
+  assert.equal(await byKey(page, `forever:${ids["Двір"]}`).count(), 1);
+  await byKey(page, `forever:${ids["Двір"]}`).click();
+  await inDialog(page, "Видалити назавжди").click();
+  await closed(page);
+  assert.deepEqual(await everything(page), [["Селище", false, [["Вулиця", false, 1]]]]);
+  await byKey(page, "trash-project").click();
+  await byKey(page, `forever:${ids["Селище"]}`).click();
+  const own = await save(page, () => inDialog(page, "Зберегти проєкт у файл").click());
+  assert.equal(own.name, "Селище.vk-project.json");
+  await inDialog(page, "Видалити назавжди").click();
+  await closed(page);
+  assert.deepEqual(await everything(page), []);
+  await choose(page, own.path);
+  await said(page, "З файла додано 1 проєкт «Селище»");
+  assert.deepEqual(await everything(page), [["Селище", false, [["Вулиця", false, 1]]]]);
+});
+
+test("файл проєкту: попередження, назва, стан після формування й після змін", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця"), calc("Двір")] }]);
+  assert.match(await text(page, "#project"), /Файл цього проєкту ще не формували/);
+  await byKey(page, `trash:${ids["Двір"]}`).click();
+  await byKey(page, "export").click();
+  assert.match(await text(page, "#dialog"), /не зашифровано[\s\S]*Розрахунки в кошику не ввійдуть до файла проєкту: 1/);
+  const file = await save(page, () => page.click("#dialog [type=submit]"));
+  assert.equal(file.name, "Селище.vk-project.json");
+  await said(page, "браузер почав завантаження");
+  const state = () => page.locator("#project > .small").first().textContent();
+  assert.match(await state(), /Файл цього проєкту сформовано .* Змін після цього немає\./);
+  // Браузер не повідомляє, чи файл справді записано, тому сторінка цього не стверджує.
+  assert.doesNotMatch(await text(page, "main"), /[Кк]опію збережено|[Фф]айл збережено/);
+  await page.fill("#project-code", "7");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.querySelector("#project > .small").textContent.includes("Після цього були зміни."));
+  assert.deepEqual(JSON.parse(readFileSync(file.path, "utf8")).payload.calculations.map((x) => x.title), ["Вулиця"]);
+});
+
+test("повна копія відновлюється в чистому браузері: проєкти, редакції, чернетки й кошик", async () => {
+  const { page, ids } = await prepare([{ name: "Станція" }, { name: "Селище", calculations: [calc("Вулиця", one, { object: "Мережі", more: [{ snapshot: two }] }), calc("Двір")] }]);
+  await store(page, `async (s, { id, item }) => { const { project, revision } = await s.getCalculation(id);
+    await s.saveDraft({ draftId: VKProjects.newId(), calculationId: id, projectId: project.id, calculatorId: "water-pressure", calculationTitle: "Вулиця", object: "", system: "", baseRevisionId: revision.id, items: [item], editing: { itemId: null, inputs: item.inputs, changed: true } }); }`, { id: ids["Вулиця"], item: one.items[0] });
+  await byKey(page, `trash:${ids["Двір"]}`).click();
+  await said(page, "перенесено в кошик");
+  const before = await everything(page);
+  await page.click("#saveAll");
+  const file = await save(page, () => page.click("#dialog [type=submit]"));
+  await page.waitForFunction(() => document.getElementById("workspaceState").textContent.includes("Змін після цього немає."));
+  const other = await newContext();
+  try {
+    const clean = await open(PAGE, other);
+    await choose(clean, file.path);
+    await said(clean, "З файла додано 2 проєкти");
+    assert.deepEqual((await everything(clean)).sort(), before.sort());
+    await clean.locator("#projectList a", { hasText: "Селище" }).click();
+    await clean.waitForSelector(".project-note.draft");
+    assert.match(await text(clean, ".project-note.draft"), /1 ділянка і незавершена ділянка у формі/);
+    await clean.getByRole("link", { name: "Продовжити" }).click();
+    await clean.waitForSelector("#projectBar h2");
+    assert.match(await clean.textContent("#projectBar"), /Вулиця.*Редакція 2.*Є незбережені зміни/);
+  } finally { await other.close(); }
+});
+
+test("зіпсовані й чужі файли: зрозуміла причина, жодного запису", async () => {
+  const { page } = await prepare([{ name: "Селище" }]), before = await store(page, "(s) => s.workspace()");
+  for (const [name, reason] of [["zipsovanyi-chyslo-zmineno.vk-recovery.json", /контрольна сума/], ["zipsovanyi-novisha-versiia.vk-recovery.json", /новішою версією сайту/], ["zipsovanyi-obirvanyi.vk-recovery.json", /не вдалося прочитати/], ["jcs-vectors.json", /не файл проєктів/]]) {
+    await choose(page, data(name));
+    await page.waitForFunction(() => document.getElementById("notice").classList.contains("bad"));
+    const message = await text(page, "#noticeText");
+    assert.match(message, reason);
+    assert.match(message, /З файла нічого не додано\./);
+    assert.deepEqual(await store(page, "(s) => s.workspace()"), before);
+    await byKey(page, "notice").click();
+  }
+});
+
+test("той самий файл двічі: сторінка питає, потім створює окрему копію", async () => {
+  const page = await open();
+  await choose(page, data("zrazok-v1.vk-project.json"));
+  await said(page, "З файла додано 1 проєкт");
+  await choose(page, data("zrazok-v1.vk-project.json"));
+  await said(page, "Цей файл уже відкривали");
+  assert.equal((await names(page)).length, 1);
+  await byKey(page, "notice-action").click();
+  await said(page, "З файла додано 1 проєкт");
+  assert.equal((await names(page)).length, 2);
+});
+
+test("частина великої копії: сторінка називає, яких частин бракує", async () => {
+  const page = await open();
+  await choose(page, data("zrazok-v1.vk-workspace-part.json"));
+  await said(page, "Ще не відкрито частину 1 з 2: «Зразок: водопостачання селища».");
+  assert.deepEqual(await names(page), ["Зразок: насосна станція"]);
+});
+
+test("велика копія ділиться на частини, завеликий проєкт сторінка називає", async () => {
+  const size = JSON.stringify(two).length;
+  change = (path, body) => path === "/assets/projects.js" ? String(body).replace("fileBytes: 100 * 1024 * 1024", `fileBytes: ${Math.round(size * 2)}`) : body;
+  const { page, ids } = await prepare([{ name: "Перший", calculations: [calc("А", two)] }, { name: "Другий", calculations: [calc("Б", two)] }]);
+  await page.click("#saveAll");
+  await page.click("#dialog [type=submit]");
+  await page.waitForSelector("#dialog .revisions li");
+  assert.match(await text(page, "#dialog"), /Сформовано файлів: 2/);
+  const files = [];
+  for (let i = 0; i < 2; i++) files.push(await save(page, () => page.locator("#dialog .revisions button").nth(i).click()));
+  assert.match(files[1].name, /-2-z-2\.vk-workspace-part\.json$/);
+  await inDialog(page, "Готово").click();
+  // Один проєкт на частини не ділиться і не зберігається неповним.
+  await store(page, "async (s, { id, snapshot }) => { for (const title of ['В', 'Г']) await s.createCalculation({ projectId: id, title, snapshot }); }", { id: ids["Перший"], snapshot: two });
+  await page.click("#saveAll");
+  await page.click("#dialog [type=submit]");
+  await page.waitForSelector(".dialog-error:not([hidden])");
+  assert.match(await text(page, ".dialog-error"), /Файл не створено.*«Перший».*не ділиться на частини/);
+});
+
+test("аварійний файл стає чернеткою, а розрахунком — лише після збереження в калькуляторі", async () => {
+  const page = await open();
+  await choose(page, data("zrazok-v1.vk-recovery.json"));
+  await said(page, "Чернетку відновлено в новому проєкті «Відновлена чернетка»");
+  assert.match(await text(page, ".project-note.draft"), /«В1, незбережений розрахунок»/);
+  assert.equal(await page.locator(".calcs").count(), 0);
+  await page.getByRole("link", { name: "Продовжити" }).click();
+  await page.waitForSelector("#projectBar h2");
+  await page.locator("#projectBar").getByRole("button", { name: "Зберегти в проєкт" }).click();
+  await page.waitForFunction(() => !document.getElementById("saveProject").disabled);
+  // У зразку є ще незавершена ділянка у формі: вносимо її, інакше вона справедливо лишилася б чернеткою.
+  await page.click("#savePendingAdd");
+  await page.click("#saveSubmit");
+  await page.waitForFunction(() => document.getElementById("projectBar").textContent.includes("Редакція 1"));
+  await page.click("#projectBar h2 >> xpath=../p/a");
+  await page.waitForSelector(".calcs");
+  assert.deepEqual(await titles(page), ["В1, незбережений розрахунок"]);
+  assert.equal(await page.locator(".project-note.draft").count(), 0);
+});
+
+test("шлях інженера: калькулятор, проєкт, «Відкрити», назад до того самого проєкту", async () => {
+  const { page: first } = await prepare([{ name: "Інший" }]);
+  await first.close();
+  const page = await open(CALCULATOR);
+  await page.fill("#segment", "В1–В2");
+  await page.click("#addRecord");
+  await page.click("#saveToProject");
+  await page.waitForFunction(() => !document.getElementById("saveProject").disabled);
+  await page.selectOption("#saveProject", "new");
+  await page.fill("#saveProjectName", "Селище");
+  await page.fill("#saveObject", "Мережі");
+  await page.click("#saveSubmit");
+  await page.click("#projectSaved a");
+  await page.waitForSelector(".calcs");
+  assert.equal(await text(page, "#projectTitle"), "Селище");
+  assert.deepEqual(await page.locator(".strip").allTextContents(), ["Мережі"]);
+  await page.locator(".calcs").getByRole("link", { name: /^Відкрити/ }).click();
+  await page.waitForSelector("#projectBar h2");
+  assert.equal(await page.inputValue("#segment"), "В1–В2");
+  await page.click("#projectBar p a");
+  await page.waitForSelector("#projectTitle");
+  assert.equal(await text(page, "#projectTitle"), "Селище");
+  // В адресах лише випадкові ID, без назв і чисел.
+  for (const address of requests) assert.match(new URL(address).search, /^(\?v=[0-9a-f]{8})?$/);
+  assert.match(page.url(), /#project=[0-9a-f-]{36}$/);
+});
+
+// Браузер без Web Locks: сторінка не може знати, чи чернетку відкрито деінде.
+const withoutLocks = () => context.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { value: undefined, configurable: true }));
+const drafts = (page) => store(page, "async (s) => Promise.all((await s.listDrafts()).map((x) => s.getDraft(x.draftId)))");
+async function editElsewhere(id) {
+  const editor = await open(`${CALCULATOR}#calculation=${id}`);
+  await editor.waitForSelector("#projectBar h2");
+  await editor.fill("#flow", "11");
+  await editor.waitForFunction(() => document.getElementById("projectBar").textContent.includes("Чернетку записано"));
+  return editor;
+}
+
+test("чернетку, відкриту в іншій вкладці, не можна забрати, відкинути чи видалити з розрахунком", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]), id = ids["Вулиця"];
+  const editor = await editElsewhere(id);
+  await page.reload();
+  await page.waitForSelector(".project-note.draft");
+  assert.match(await text(page, ".project-note.draft"), /зараз відкрито в іншій вкладці/);
+  assert.equal(await page.locator(".project-note.draft .btn").count(), 0);
+  const before = await drafts(page);
+  // Пряме посилання на чужу чернетку теж її не забирає.
+  const direct = await open(`${CALCULATOR}#draft=${before[0].draftId}`);
+  await direct.waitForFunction(() => document.getElementById("projectBar").textContent.includes("зараз відкрито в іншій вкладці"));
+  await direct.close();
+  await byKey(page, `trash:${id}`).click();
+  await byKey(page, `forever:${id}`).click();
+  await said(page, "Чернетку зараз відкрито в іншій вкладці, тому нічого не змінено");
+  assert.equal(await page.locator("#dialog[open]").count(), 0);
+  assert.deepEqual(await drafts(page), before);
+  // Вкладку закрито: звичайні дії знову доступні, без додаткової згоди.
+  await editor.close({ runBeforeUnload: false });
+  await page.waitForFunction(async () => !(await VKProjects.activeDrafts()).size);
+  await byKey(page, `restore:${id}`).click();
+  await page.locator('[data-key^="discard:"]').click();
+  assert.equal(await page.locator("#ask-agree").count(), 0);
+  await page.click("#dialog [type=submit]");
+  await closed(page);
+  assert.deepEqual(await drafts(page), []);
+});
+
+test("без Web Locks чернетку не відкинуто й не видалено, доки людина не підтвердить закриття інших вкладок", async () => {
+  await withoutLocks();
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]), id = ids["Вулиця"];
+  await editElsewhere(id);
+  await page.reload();
+  await page.waitForSelector(".project-note.draft");
+  assert.equal(await page.evaluate(() => VKProjects.activeDrafts()), null);
+  assert.match(await text(page, ".project-note.draft"), /не дає перевірити, чи чернетку відкрито в іншій вкладці\. Спершу закрийте інші вкладки/);
+  const before = await drafts(page), refuse = async () => {
+    await page.click("#dialog [type=submit]");
+    await page.waitForSelector(".dialog-error:not([hidden])");
+    assert.match(await text(page, ".dialog-error"), /Спершу підтвердьте: «Інші вкладки цього проєкту закрито»/);
+    assert.deepEqual(await drafts(page), before);
+    await inDialog(page, "Скасувати").click();
+    await closed(page);
+    assert.deepEqual(await drafts(page), before);
+  };
+  assert.equal(before.length, 1);
+  await page.locator('[data-key^="discard:"]').click();
+  await refuse();
+  await byKey(page, `trash:${id}`).click();
+  await byKey(page, `forever:${id}`).click();
+  await refuse();
+  await byKey(page, "trash-project").click();
+  await byKey(page, `forever:${ids["Селище"]}`).click();
+  await refuse();
+  await byKey(page, `restore:${ids["Селище"]}`).click();
+  await byKey(page, `restore:${id}`).click();
+  await page.locator('[data-key^="discard:"]').click();
+  await page.check("#ask-agree");
+  await page.click("#dialog [type=submit]");
+  await closed(page);
+  assert.deepEqual(await drafts(page), []);
+});
+
+test("без Web Locks «Продовжити» забирає чернетку лише після підтвердження в калькуляторі", async () => {
+  await withoutLocks();
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]);
+  const editor = await editElsewhere(ids["Вулиця"]);
+  await page.reload();
+  const before = await drafts(page), ask = async () => {
+    await page.getByRole("link", { name: "Продовжити" }).click();
+    await page.getByRole("button", { name: "Інші вкладки закрито, продовжити" }).waitFor();
+    assert.match(await text(page, "#projectBar"), /не дає перевірити[\s\S]*Доти чернетку не буде змінено/);
+    assert.deepEqual(await drafts(page), before);
+  };
+  await ask();
+  await page.goBack();
+  await page.waitForSelector(".project-note.draft");
+  assert.deepEqual(await drafts(page), before);
+  await editor.close({ runBeforeUnload: false });
+  await ask();
+  await page.getByRole("button", { name: "Інші вкладки закрито, продовжити" }).click();
+  await page.waitForSelector("#projectBar h2");
+  assert.equal(await page.inputValue("#flow"), "11");
+  const [after] = await drafts(page);
+  assert.notEqual(after.draftId, before[0].draftId);
+  assert.deepEqual([after.items, after.editing], [before[0].items, before[0].editing]);
+});
+
+test("дві вкладки: чужа зміна поля не затирається, застаріле видалення не виконується", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]);
+  const second = await open(`${PAGE}#project=${ids["Селище"]}`);
+  await second.fill("#project-code", "Друга вкладка");
+  await second.keyboard.press("Tab");
+  await second.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");
+  await page.evaluate(() => { const x = document.getElementById("project-code"); x.value = "Перша вкладка"; x.dispatchEvent(new Event("change")); });
+  await page.waitForSelector("#project-code[aria-invalid]");
+  assert.match(await text(page, "#project-code-error"), /змінено в іншій вкладці.*«Друга вкладка»/);
+  assert.equal(await page.inputValue("#project-code"), "Перша вкладка");
+  const code = (id) => store(page, "async (s, id) => (await s.getProject(id)).project.code", id);
+  assert.equal(await code(ids["Селище"]), "Друга вкладка");
+  await page.getByRole("button", { name: "Повторити запис" }).click();
+  await page.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");
+  assert.equal(await code(ids["Селище"]), "Перша вкладка");
+  // Друга вкладка ще показує старий стан.
+  await second.evaluate(() => document.querySelector('[data-key="trash-project"]').click());
+  await said(second, "вже змінено в іншій вкладці".replace("вже", "уже"));
+  assert.equal((await everything(page))[0][1], false);
+  assert.equal(await second.inputValue("#project-code"), "Перша вкладка", "показано актуальні дані");
+});
+
+test("код у назвах, коментарях і файлі показується як текст", async () => {
+  const bad = structuredClone(one), item = bad.items[0];
+  item.title = item.status = item.notes = item.adopted.pipe = PAYLOAD;
+  item.warnings = [{ cls: "bad", text: PAYLOAD }];
+  item.infos = item.sources = [PAYLOAD];
+  item.rows = [[PAYLOAD, PAYLOAD]];
+  item.checks = item.checks.map((x) => ({ ...x, label: PAYLOAD, title: PAYLOAD, detail: PAYLOAD, source: PAYLOAD }));
+  bad.table.rows[0] = bad.table.rows[0].map(() => PAYLOAD);
+  bad.table.columns[0].title = PAYLOAD;
+  bad.summary.values = [{ key: "H", label: PAYLOAD, text: PAYLOAD, unit: PAYLOAD }];
+  bad.datasets[0].id = PAYLOAD;
+  const { page, ids } = await prepare([{ name: PAYLOAD, code: PAYLOAD, note: PAYLOAD, calculations: [calc(PAYLOAD, bad, { object: PAYLOAD, system: PAYLOAD, comment: PAYLOAD })] }]);
+  const id = await store(page, "async (s) => (await s.getProject((await s.listProjects())[0].id)).calculations[0].id");
+  assert.ok(ids[PAYLOAD]);
+  const visit = async () => {
+    assert.ok((await text(page, "main")).includes("<img src=x"));
+    await byKey(page, `labels:${id}`).click();
+    await inDialog(page, "Скасувати").click();
+    await byKey(page, `history:${id}`).click();
+    await inDialog(page, "Переглянути").click();
+    await page.waitForSelector("#dialog .sheet");
+    assert.ok((await page.textContent("#dialog")).split("<img src=x").length > 10);
+    await inDialog(page, "Закрити").click();
+  };
+  await visit();
+  await byKey(page, "export").click();
+  const file = await save(page, () => page.click("#dialog [type=submit]"));
+  await byKey(page, `trash:${id}`).click();
+  await said(page, "перенесено в кошик");
+  await byKey(page, "trash-project").click();
+  await page.waitForFunction(() => document.getElementById("project").hidden);
+  await choose(page, file.path);
+  await said(page, "З файла додано 1 проєкт");
+  assert.equal(await page.evaluate(() => window.hacked), undefined);
+  assert.equal(await page.locator("main img, main script, #dialog img, #dialog script").count(), 0);
+});
+
+test("сховище недоступне або закрите: сторінка пояснює й не вдає збереження", async () => {
+  const blocked = await context.newPage();
+  blocked.on("pageerror", (e) => errors.push(e.message));
+  await blocked.addInitScript(() => { Object.defineProperty(window, "indexedDB", { value: { open() { throw new DOMException("ні", "SecurityError"); } } }); });
+  await blocked.goto(PAGE);
+  await said(blocked, "Браузер не дозволяє зберігати проєкти");
+  for (const id of ["newProject", "openFile", "saveAll"]) assert.ok(await blocked.isDisabled("#" + id));
+  await blocked.close();
+  // Новіша версія сайту в іншій вкладці просить звільнити базу; введене поле спершу записується.
+  const { page, ids } = await prepare([{ name: "Селище" }]), other = await open(ORIGIN + "/about.html");
+  await page.fill("#project-code", "Щойно введено");
+  const saved = await other.evaluate((id) => new Promise((resolve, reject) => {
+    const request = indexedDB.open("vk-projects", 2);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => { const get = request.result.transaction("projects").objectStore("projects").get(id); get.onsuccess = () => resolve(get.result.code); };
+  }), ids["Селище"]);
+  assert.equal(saved, "Щойно введено");
+  await said(page, "Оновіть сторінку");
+  assert.ok(await page.isDisabled("#newProject"));
+});
+
+test("помилка запису: текст лишається в полі, «збережено» не з'являється", async () => {
+  const { page, ids } = await prepare([{ name: "Селище", calculations: [calc("Вулиця")] }]);
+  await page.evaluate(() => { const put = IDBObjectStore.prototype.put; window.repair = () => { IDBObjectStore.prototype.put = put; }; IDBObjectStore.prototype.put = () => { throw new DOMException("немає місця", "QuotaExceededError"); }; });
+  await page.fill("#project-code", "Нове");
+  await page.keyboard.press("Tab");
+  await page.waitForSelector("#project-code[aria-invalid]");
+  assert.match(await text(page, "#project-code-error"), /не вистачає місця/);
+  assert.equal(await page.inputValue("#project-code"), "Нове");
+  assert.match(await text(page, "#fieldState"), /Не все збережено/);
+  await page.evaluate(() => window.repair());
+  await page.getByRole("button", { name: "Повторити запис" }).click();
+  await page.waitForFunction(() => document.getElementById("fieldState").textContent === "Зміни збережено.");
+  assert.equal(await store(page, "async (s, id) => (await s.getProject(id)).project.code", ids["Селище"]), "Нове");
+});
+
+for (const width of [390, 768, 1024, 1366]) test(`сторінка вміщується на ширині ${width}, кнопки й вікна доступні`, async () => {
+  const long = "Дуже-довга-назва-без-пробілів-".repeat(8);
+  const { page, ids } = await prepare([{ name: long, calculations: [calc(long.slice(0, 200), two, { object: long, system: long, more: [{ snapshot: one }] }), calc("Коротка")] }]);
+  await page.setViewportSize({ width, height: 844 });
+  const fits = async (where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), where);
+  await fits("список");
+  for (const x of await page.locator(".calcs .btn").all()) { const box = await x.boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= width, "кнопка в межах екрана"); }
+  await byKey(page, `history:${ids[long.slice(0, 200)]}`).click();
+  await page.waitForSelector("#dialog .revisions li");
+  const inside = () => page.evaluate(() => { const x = document.getElementById("dialog"); return x.scrollWidth <= x.clientWidth && x.getBoundingClientRect().right <= innerWidth; });
+  assert.ok(await inside(), "історія");
+  await page.locator("#dialog").getByRole("button", { name: "Переглянути" }).last().click();
+  await page.waitForSelector("#dialog .sheet");
+  assert.ok(await inside(), "перегляд редакції");
+  await page.keyboard.press("Escape");
+  await closed(page);
+  await fits("після вікна");
+});

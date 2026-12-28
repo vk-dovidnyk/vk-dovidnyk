@@ -161,6 +161,18 @@ test("про довідник: посилання, пункт меню та ши
   }
 });
 
+test("пункт меню «Проєкти» є на сторінках нового вигляду й веде на сторінку проєктів", async () => {
+  for (const from of ["index.html", "about.html", "methodology.html", "calculators/water-pressure.html", "calculators/sewer-hydraulics.html", "calculators/water-consumption-dbn-64.html", "calculators/pe-pipe-bending.html", "calculators/surface-drainage.html", "reference/pipe-tables.html", "reference/normative.html"]) {
+    const { context, page, errors } = await open(from);
+    await page.click("#menu > a");
+    assert.match(page.url(), /\/projects\.html$/, from);
+    assert.equal(await page.locator("#menu [aria-current=page]").textContent(), "Проєкти");
+    for (const link of await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href))) assert.ok(existsSync(fileURLToPath("file://" + new URL(link).pathname)), link);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("головна: пошук знаходить потрібний розрахунок", async () => {
   const { context, page, errors } = await open("index.html");
   const shown = () => page.locator("[data-find]:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
