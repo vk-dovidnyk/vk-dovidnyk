@@ -43,6 +43,7 @@ function pick(path, from, to, names) {
 }
 const WP = "calculators/water-pressure.html", SEWER = "calculators/sewer-hydraulics.html";
 const WATER = "calculators/water-consumption-dbn-64.html", TABLES = "reference/pipe-tables.html";
+const CORE = "assets/water-consumption-core.js";
 const JS = "assets/hydraulic-reference-tables.js";
 const pressure = pick(WP, "// ЯДРО: початок", "// ЯДРО: кінець", "PE_DATA,DN_MAP,STEEL_WATER_GAS,STEEL_D8943,DBN,WATER_NU,TABLE_36,USUAL_VELOCITY");
 const sewer = pick(SEWER, "const materials = {", "const num=", "materials,pipeData");
@@ -228,18 +229,18 @@ test("перевірка діаметра й ухилу: межі, винятк�
 });
 
 test("таблиці 1 і А.1–А.4 у калькуляторі водоспоживання збігаються з бібліотекою", () => {
-  const { data } = pick(WATER, "const data=[", "const $=", "data");
+  const { data } = pick(CORE, "const data=[", "const kdRows=[", "data");
   assert.deepEqual(data.map((x) => x.map((v) => v ?? "").map(String)),
     lib("normative/dbn-v2-5-64-tables-a1-a2.csv").map(({ table, ...x }) => Object.values(x)));
-  const { a3data } = pick(WATER, "const a3data=", "const a3type", "a3data");
+  const { a3data } = pick(CORE, "const a3data=", "const data=[", "a3data");
   assert.deepEqual(a3data.flatMap(([code, name, cells, drain]) => cells.map((c) => [code, name, ...(c ?? [null, null]), drain])),
     lib("normative/dbn-v2-5-64-table-a3.csv").map((x) => [num(x.code), x.fixture, num(x.cold_l_h), num(x.hot_l_h), num(x.drain_max_l_s)]));
-  const { kdRows } = pick(WATER, "const kdRows=[", "function fmt", "kdRows");
+  const { kdRows } = pick(CORE, "const kdRows=[", "function fmt", "kdRows");
   assert.deepEqual(kdRows, lib("normative/dbn-v2-5-64-table-a4.csv").map(({ units_from, ...x }) => Object.values(x).map(num)));
-  const { kminNodes, kminValues } = pick(WATER, "const kminNodes", "function kminFor", "kminNodes,kminValues");
+  const { kminNodes, kminValues } = pick(CORE, "const kminNodes", "function kminFor", "kminNodes,kminValues");
   const t1 = lib("normative/dbn-v2-5-64-table-1.csv");
   assert.deepEqual(kminNodes.map((x, i) => [x, kminValues[i]]), t1.slice(0, -1).map((x) => [num(x.kmax), num(x.kmin)]));
-  assert.ok(read(WATER).includes(`if(kmax>3)return ${t1.at(-1).kmin.slice(1)}`));
+  assert.ok(read(CORE).includes(`if(kmax>3)return ${t1.at(-1).kmin.slice(1)}`));
 });
 
 test("довідник і вигин ПЕ труб збігаються з бібліотекою", () => {

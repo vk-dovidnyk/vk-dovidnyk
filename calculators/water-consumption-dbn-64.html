@@ -117,104 +117,20 @@
 </div></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
+<script src="../assets/water-consumption-core.js"></script>
 <script>
+const {a3data,data,fmt,getNorm,kdFor,counts,rowCalc,a5Doubts,a5Value,a5Cell,kminFor,peakForItem,minHour,combinedDailyMax,aggregatePeak,allItems,note}=WaterConsumption;
 let appReady=false,a3SummaryItem=null;
-const a3data=[[1,"Мийка зі змішувачем",[[4,6],[4,6],[8,12],[8,12],[6,9],[125,125],[125,125]],1],[2,"Мийка зі змішувачем, з аератором",[[3,5],[3,5],[6,9],[6,9],[5,7],[120,120],[120,120]],0.6],[3,"Мийка з краном гарячої та холодної води",[null,null,null,[50,50],[50,50],[150,150],[150,150]],1],[4,"Душ індивідуального користування",[[5,7],[150,150],null,null,[12,13],null,[12,13]],0.2],[5,"Сидяча ванна",[[6,9],[100,100],null,[160,160],[11,17],null,[11,17]],1.1],[6,"Ванна завдовжки 1500–1700 мм",[[9,13],[125,125],null,[160,160],[11,17],null,[11,17]],1.1],[7,"Гігієнічний душ (біде)",[[0.5,0.5],[0.5,0.5],[0.5,0.5],[0.5,0.5],[0.5,0.5],[0.5,0.5],[0.5,0.5]],0.15],[8,"Унітаз зі змивним бачком",[[4,0],[12,0],[14,0],[12,0],[12,0],[12,0],[90,0]],1.6],[9,"Унітаз зі змивним краном",[[4,0],[12,0],[14,0],[12,0],[12,0],[12,0],[90,0]],1.4],[10,"Ванна для ніг зі змішувачем",[null,[100,100],null,[100,100],[25,25],[25,25],[25,25]],0.5],[11,"Пісуар",[null,[10,0],[10,0],[10,0],[10,0],[10,0],[20,0]],0.1],[12,"Умивальник зі змішувачем",[[2,3],[10,10],[2,3],[5,7],[4,6],[20,20],[20,20]],0.15],[13,"Ванна медична Ду = 20 мм",[null,null,null,[250,200],null,null,null],2.3],[14,"Ванна медична зі змішувачем Ду = 25 мм",[null,null,null,[300,250],null,null,null],3],[15,"Ванна медична зі змішувачем Ду = 32 мм",[null,null,null,[330,270],null,null,null],3],[16,"Субаквальна ванна",[null,null,null,[200,200],null,null,null],3],[17,"Ванна з підводним масажем",[null,null,null,[300,200],null,null,null],3],[18,"Контрастна ванна",[null,null,null,[200,200],null,null,null],3],[19,"Раковина лабораторна, водорозбірна колонка",[[10,0],[20,0],[20,0],[20,0],[20,0],null,null],0.3],[20,"Раковина зі змішувачем",[[4,6],[8,12],[8,12],[8,12],[8,12],null,null],0.4],[21,"Посудомийна машина побутова",[[58,0],null,null,null,null,null,null],0.16],[22,"Посудомийна машина виробнича",[null,null,null,null,null,null,null],null],[23,"Пральна машина побутова",[[50,0],null,null,null,null,null,null],null],[24,"Пральна машина виробнича",[null,null,null,null,null,null,null],null]];
 const a3type=document.getElementById('a3type'),a3rows=document.getElementById('a3rows');
 function renderA3(){if(!a3rows)return;const cat=+a3type.value,previous={};a3rows.querySelectorAll('input[data-a3code]').forEach(inp=>previous[inp.dataset.a3code]=inp.value);let cold=0,hot=0;a3rows.innerHTML='';a3data.forEach(row=>{const pair=row[2][cat],tr=document.createElement('tr');const name=document.createElement('td');name.textContent=row[0]+'. '+row[1];tr.append(name);const qtyCell=document.createElement('td'),inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='1';inp.value=previous[row[0]]??'0';inp.setAttribute('aria-label','Кількість, '+row[1]);inp.dataset.a3code=row[0];qtyCell.append(inp);tr.append(qtyCell);const cval=pair?pair[0]:null,hval=pair?pair[1]:null;[cval,hval].forEach(v=>{const td=document.createElement('td');td.textContent=v===null?'—':fmt(v,2);tr.append(td)});const csum=document.createElement('td'),hsum=document.createElement('td');csum.textContent='0';hsum.textContent='0';tr.append(csum,hsum);const q0=document.createElement('td');q0.textContent=row[3]===null?'За паспортом / не задано':fmt(row[3],2);tr.append(q0);inp.addEventListener('input',()=>{const n=Number(inp.value);if(!Number.isInteger(n)||n<0){csum.textContent='—';hsum.textContent='—';inp.setCustomValidity('Кількість приладів має бути цілим невід’ємним числом.');calcA3();return}inp.setCustomValidity('');csum.textContent=cval===null?'—':fmt(cval*n,2);hsum.textContent=hval===null?'—':fmt(hval*n,2);calcA3()});a3rows.append(tr)});calcA3()}
 function calcA3(){let cold=0,hot=0,invalid=false,coldUnknown=false,hotUnknown=false,nTot=0,nHot=0,nCold=0,active=0;a3rows.querySelectorAll('input[data-a3code]').forEach(inp=>{const row=a3data.find(x=>x[0]===+inp.dataset.a3code),pair=row[2][+a3type.value],n=Number(inp.value);if(!Number.isInteger(n)||n<0){invalid=true;return}if(n===0)return;active+=n;if(!pair){coldUnknown=true;hotUnknown=true;return}if(pair[0]===null)coldUnknown=true;else{cold+=pair[0]*n;if(pair[0]>0)nCold+=n}if(pair[1]===null)hotUnknown=true;else{hot+=pair[1]*n;if(pair[1]>0)nHot+=n}if(pair[0]!==null||pair[1]!==null)nTot+=n});const coldBad=invalid||coldUnknown,hotBad=invalid||hotUnknown;document.getElementById('a3cold').textContent=coldBad?'—':fmt(cold,2);document.getElementById('a3hot').textContent=hotBad?'—':fmt(hot,2);document.getElementById('a3total').textContent=coldBad||hotBad?'—':fmt(cold+hot,2);a3SummaryItem=active?{id:'a3',code:0,name:'Санітарно-технічні прилади за А.3',unit:'шт.',qty:nTot,nTot,nHot,nCold,T:null,total:0,hot:0,special:'A3',a3:{cold,hot,coldUnknown,hotUnknown,invalid}}:null;if(appReady)render()}
 a3type.addEventListener('change',renderA3);renderA3();
-const data=[
-[1,"Житлові будинки без ванн","мешканець",100,40,110,45,1,24,"A1"],
-[2,"Житлові будинки без ванн, з газопостачанням","мешканець",120,48,135,55,1,24,"A1"],
-[3,"Житлові будинки з ваннами, водопідігрівач на твердому паливі","мешканець",150,60,170,70,1,24,"A1"],
-[4,"Житлові будинки з газовими водонагрівачами","мешканець",210,85,235,95,1,24,"A1"],
-[5,"Житлові будинки з централізованим ГВП, сидячі ванни","мешканець",230,95,260,105,1,24,"A1"],
-[6,"Житлові будинки з ваннами понад 1500 мм","мешканець",250,100,285,115,1,24,"A1"],
-[7,"Гуртожитки із загальними душовими","мешканець",90,50,90,50,1.1,24,"A2"],
-[8,"Гуртожитки з душовими при всіх житлових кімнатах","мешканець",140,80,140,80,1.15,24,"A2"],
-[9,"Готелі категорії * з пральнею","мешканець",120,70,120,70,1.1,24,"A2"],
-[10,"Готелі категорії ** з пральнею","мешканець",150,90,150,90,1.15,24,"A2"],
-[11,"Готелі категорії *** з пральнею","мешканець",190,100,190,100,1.15,24,"A2"],
-[12,"Готелі категорії **** з пральнею","мешканець",230,140,230,140,1.15,24,"A2"],
-[13,"Готелі категорії ***** з пральнею","мешканець",300,180,300,180,1.15,24,"A2"],
-[14,"Лікувальні заклади із загальними ваннами та душами","ліжко",120,75,120,75,1.1,24,"A2"],
-[15,"Лікувальні заклади із санвузлами біля палат","ліжко",200,90,200,90,1.1,24,"A2"],
-[16,"Інфекційні лікувальні заклади","ліжко",240,110,240,110,1.1,24,"A2"],
-[17,"Санаторії із загальними душовими","ліжко",130,65,130,65,1.15,24,"A2"],
-[18,"Санаторії з душовими при всіх житлових кімнатах","ліжко",150,75,150,75,1.15,24,"A2"],
-[19,"Санаторії з ваннами при всіх житлових кімнатах","ліжко",200,100,200,100,1.15,24,"A2"],
-[20,"Спортивні комплекси зі столовими на напівфабрикатах без пральні","місце",60,30,60,30,1.15,24,"A2"],
-[21,"Спортивні комплекси зі столовими на сировині та пральнями","місце",200,100,200,100,1.1,24,"A2"],
-[22,"Дошкільні заклади, денне перебування, їдальня на напівфабрикатах","дитина",40,20,40,20,1.1,10,"A2"],
-[23,"Дошкільні заклади, денне перебування, їдальня на сировині та пральня","дитина",80,30,80,30,1.1,10,"A2"],
-[24,"Дошкільні заклади, цілодобове перебування, їдальня на напівфабрикатах","дитина",60,30,60,30,1.15,24,"A2"],
-[25,"Дошкільні заклади, цілодобове перебування, їдальня на сировині та пральня","дитина",120,40,120,40,1.15,24,"A2"],
-[26,"Навчальні заклади з душовими при спортзалах та їдальнями","учень/студент і викладач",20,8,20,8,1.1,8,"A2"],
-[27,"НДІ, проєктні організації, бібліотеки, музеї, вокзали","працівник",15,6,15,6,1.2,8,"A2"],
-[28,"Підприємства харчування без приготування їжі","страва",2,1,2,1,1,null,"A2"],
-[29,"Підприємства харчування з приготуванням їжі в обідньому залі","страва",12,4,12,4,1,null,"A2"],
-[30,"Підприємства харчування з приготуванням їжі на реалізацію додому","страва",10,3,10,3,1,null,"A2"],
-[31,"Продовольчі магазини без холодильних установок","працівник/зміну або 20 м² торговельної зали",250,65,250,65,1.1,8,"A2"],
-[32,"Промтоварні магазини","працівник/зміну",20,8,20,8,1.1,8,"A2"],
-[33,"Поліклініки та амбулаторії — хворі","хворий",10,4,10,4,1.1,10,"A2"],
-[34,"Поліклініки та амбулаторії — працівники","працівник/зміну",30,12,30,12,1,10,"A2"],
-[35,"Аптеки — торговельний зал і допоміжні приміщення","працівник",30,12,30,12,1,12,"A2"],
-[36,"Аптеки — лабораторія приготування ліків","працівник",310,55,310,55,1,12,"A2"],
-[37,"Перукарні","робоче місце/зміну",56,33,56,33,1.1,12,"A2"],
-[38,"Кінотеатри, театри, клуби — глядачі","людина",8,3,8,3,1,4,"A2"],
-[39,"Кінотеатри, театри, клуби — артисти","людина",40,25,40,25,1,8,"A2"],
-[40,"Стадіони та спортзали — глядачі","місце",3,1,3,1,1,4,"A2"],
-[41,"Стадіони та спортзали — фізкультурники з душем","людина",50,30,50,30,1.15,11,"A2"],
-[42,"Стадіони та спортзали — спортсмени з душем","людина",100,60,100,60,1.15,11,"A2"],
-[43,"Плавальні басейни — глядачі","місце",3,1,3,1,1,6,"A2"],
-[44,"Плавальні басейни — спортсмени з душем","людина",100,60,100,60,1,8,"A2"],
-[45,"Плавальні басейни — поповнення басейну (10 % місткості)","м³ місткості басейну",100,0,100,0,1,8,"POOL"],
-[46,"Бані — миття в мильній з ополіскуванням у душі","відвідувач",180,120,180,120,1,3,"A2"],
-[47,"Бані — миття з оздоровчими процедурами","відвідувач",290,190,290,190,1,3,"A2"],
-[48,"Бані — душевая кабіна","відвідувач",360,240,360,240,1,3,"A2"],
-[49,"Бані — ванна кабіна","відвідувач",540,360,540,360,1,3,"A2"],
-[50,"Пральні немеханізовані","кг сухої білизни",40,15,40,15,1,null,"A2"],
-[51,"Пральні механізовані","кг сухої білизни",75,25,75,25,1,null,"A2"],
-[52,"Виробничі цехи звичайні","працівник/зміну",25,11,25,11,1.15,8,"A2"],
-[53,"Виробничі цехи з тепловиділенням понад 85 кДж/(м³·год)","працівник/зміну",45,24,45,24,1,6,"A2"],
-[54,"Душові в побутових приміщеннях промислових підприємств","душова сітка/зміну",500,270,500,270,1.1,null,"A2"],
-[55,"Заливання поверхні ковзанки","м²",0.5,0,0.5,0,1,null,"DAILY"],
-[56,"Поливання трав'яного покриття","м²",3,0,3,0,1.2,null,"DAILY"],
-[57,"Поливання футбольного поля","м²",0.5,0,0.5,0,1.2,null,"DAILY"],
-[58,"Поливання інших спортивних споруд","м²",1.5,0,1.5,0,1.2,null,"DAILY"],
-[59,"Поливання удосконалених покриттів, тротуарів, майданів і проїздів","м²",0.5,0,0.5,0,1.2,null,"DAILY"],
-[60,"Поливання зелених насаджень, газонів і квітників","м²",3,0,3,0,1.2,null,"RANGE"],
-[61,"Поливання ґрунтових зимових теплиць","м²",15,0,15,0,1.2,null,"DAILY"],
-[62,"Поливання стелажних зимових теплиць","м²",6,0,6,0,1.2,null,"DAILY"],
-[63,"Поливання парників усіх типів","м²",6,0,6,0,1.2,null,"DAILY"],
-[64,"Поливання утепленого ґрунту","м²",6,0,6,0,1.2,null,"DAILY"],
-[65,"Поливання присадибних ділянок","м²",6,0,6,0,1.2,null,"DAILY"]
-];
 const $=id=>document.getElementById(id),cl=$('climate'),sel=$('consumer'),qty=$('qty'),devices=$('devices'),devicesHot=$('devicesHot'),devicesCold=$('devicesCold'),duration=$('duration'),normOverride=$('normOverride'),foodFields=$('foodFields'),foodSeats=$('foodSeats'),foodMode=$('foodMode'),foodM=$('foodM'),foodHours=$('foodHours'),foodPsi=$('foodPsi'),foodFormula=$('foodFormula'),basis=$('kdBasis'),sumMethod=$('sumMethod'),residentialTable=$('residentialTable'),tb=$('rows');
-let items=[],seq=1;const setQuick=Calc.quick($('quick'),$('result'));
+let items=[],seq=1;WaterConsumption.connect({basis,sumMethod,residentialTable,cl,normOverride,items:()=>items,a3Item:()=>a3SummaryItem});let tablesReady=false;const setQuick=Calc.quick($('quick'),$('result'));
 data.forEach(d=>{const o=document.createElement('option');o.value=d[0];o.textContent=d[0]+'. '+d[1];sel.append(o)});
-const kdRows=[
-[49,1.77,1.61,1.53,1.41,1.17,1.10],
-[200,1.53,1.44,1.36,1.28,1.13,1.10],
-[500,1.53,1.38,1.31,1.24,1.13,1.10],
-[1000,1.51,1.36,1.27,1.22,1.12,1.10],
-[5000,1.47,1.32,1.26,1.20,1.12,null],
-[10000,1.45,1.31,1.25,1.19,null,null],
-[50000,1.40,1.28,1.23,1.18,null,null]
-];
-function fmt(v,n=3){return v===null||!Number.isFinite(v)?'—':Number(v).toLocaleString('uk-UA',{minimumFractionDigits:0,maximumFractionDigits:n})}
-function chosen(d){const zone=+cl.value;let total=zone===1?d[3]:d[5],hot=zone===1?d[4]:d[6];if(d[0]>=7&&zone>=3){total=Math.round(total*d[7]*10)/10;hot=Math.round(hot*d[7]*10)/10}return {total,hot}}
-function getNorm(d,rangeValue){let n=chosen(d);if(d[9]==='POOL')return {total:100,hot:0,unit:'м³ місткості басейну',note:'10 % місткості = 100 л на 1 м³ місткості за добу'};if(d[9]==='RANGE'){const v=rangeValue===undefined?Number(normOverride.value):Number(rangeValue),base=Number.isFinite(v)&&v>=3&&v<=6?v:3;return {total:base*(+cl.value>=3?d[7]:1),hot:0,unit:d[2],note:'Нормативний діапазон 3–6 л/(добу·м²); вибране значення множиться на коефіцієнт А.2 для III–IV районів'}}return {total:n.total,hot:n.hot,unit:d[2],note:''}}
-function kdIndex(q){if(q<10)return 0;if(q<15)return 1;if(q<20)return 2;if(q<30)return 3;if(q<=80)return 4;return 5}
-function kdFor(q,count){if(!(q>0)||!Number.isInteger(count)||!(count>0))return null;const i=kdIndex(q);let ri;if(count<50)ri=0;else if(count<=200)ri=1;else if(count<=500)ri=2;else if(count<=1000)ri=3;else if(count<=5000)ri=4;else if(count<=10000)ri=5;else if(count<=50000)ri=6;else return null;return kdRows[ri][i+1]}
-function counts(it,stream){if(basis.value==='U')return it.qty;const v=stream==='tot'?it.nTot:stream==='hot'?it.nHot:it.nCold;return Number.isFinite(v)?v:it.qty}
-function rowCalc(it){if(it.special==='A3'){const a=it.a3||{},streams={tot:a.cold+a.hot,hot:a.hot,cold:a.cold},out={};for(const [key,litres] of Object.entries(streams)){const count=key==='tot'?it.nTot:key==='hot'?it.nHot:it.nCold,qHour=litres/1000,specific=count>0?qHour*1000/count:null,unknown=a.invalid||(key==='tot'?(a.coldUnknown||a.hotUnknown):key==='hot'?a.hotUnknown:a.coldUnknown);out[key]={qDay:null,qHour:unknown?null:qHour,specific:unknown?null:specific,kd:null,qMax:null}}return {hasT:true,out}}const T=it.T,hasT=Number.isFinite(T)&&T>0,streams={tot:it.total,hot:it.hot,cold:it.total-it.hot},out={};for(const [key,litres] of Object.entries(streams)){const qDay=litres/1000,qHour=hasT?qDay/T:null,count=counts(it,key),specific=hasT&&count>0?qHour*1000/count:null,kd=((it.special==='A1'||it.special==='A2')&&hasT&&specific!==null)?kdFor(specific,count):null;out[key]={qDay,qHour,specific,kd,qMax:kd===null?null:qDay*kd}}return {hasT,out}}
 function updateBasis(){const d=data.find(x=>x[0]===+sel.value),n=getNorm(d),isFood=[28,29,30].includes(d[0]);const t=d[9]==='A1'?'24 год, припущення калькулятора, бо в таблиці А.1 її немає':(d[8]===null?'не задана':d[8]+' год');$('basis').textContent='Норма '+fmt(n.total,2)+' л/доб на одиницю ('+n.unit+'), з неї гарячої '+fmt(n.hot,2)+' л/доб. Тривалість T: '+t+'.'+(d[9]==='A1'?'':' Коефіцієнт для III–IV районів: '+fmt(d[7],2)+'.')+(n.note?' '+n.note+'.':'');duration.value='';duration.placeholder=d[8]===null?'Не задано в А.2':String(d[8]);duration.readOnly=isFood;normOverride.disabled=d[9]!=='RANGE';foodFields.hidden=!isFood;qty.readOnly=isFood;$('qtyLabel').textContent=isFood?'Кількість страв U':'Кількість U, '+n.unit;updateFoodQuantity();}
 function updateFoodDefaults(){const v=foodMode.value;const m=v==='cafe'?2:v==='canteen'?3:v==='restaurant'?1.5:null;const p=v==='restaurant'?0.55:(v==='cafe'||v==='canteen')?0.45:null;if(m!==null){foodM.value=m;foodPsi.value=p}else{foodM.value='';foodPsi.value=''}foodM.disabled=!(v==='other');foodPsi.disabled=!(v==='other');updateFoodQuantity()}
 function updateFoodQuantity(){if(!foodFields||foodFields.hidden)return;const n=Number(foodSeats.value),m=Number(foodM.value),t=Number(foodHours.value),p=Number(foodPsi.value);if([n,m,t,p].every(Number.isFinite)&&Number.isInteger(n)&&n>0&&m>0&&t>0&&t<=24&&p>=0.17&&p<=1){const u=Math.round(2.2*n*m*t*p);qty.value=u;duration.value=String(t);duration.readOnly=true;foodFormula.textContent='U = 2,2 × '+fmt(n,2)+' × '+fmt(m,2)+' × '+fmt(t,2)+' × '+fmt(p,2)+' = '+fmt(u,0)+' страв/добу. Тривалість T для розрахунку витрат також прийнята '+fmt(t,2)+' год.'}else{qty.value='';duration.value='';duration.readOnly=true;foodFormula.textContent='Заповніть n, m, T та ψ. Для інших підприємств ψ має бути в межах 0,17–1,0.'}}
-let wcdbn64=null;
-function allItems(){return [...items,...(a3SummaryItem?[a3SummaryItem]:[])]}
 function render(){tb.innerHTML='';const all=allItems();let sums={tot:0,hot:0,cold:0},hours={tot:0,hot:0,cold:0},hourIncomplete=[];all.forEach((it,index)=>{const c=rowCalc(it),o=c.out;if(it.special!=='A3'){for(const k of ['tot','hot','cold']){sums[k]+=o[k].qDay;if(o[k].qHour!==null)hours[k]+=o[k].qHour}if(!c.hasT&&(it.special==='A1'||it.special==='A2'))hourIncomplete.push(it.name)}else{for(const k of ['tot','hot','cold'])if(o[k].qHour!==null)hours[k]+=o[k].qHour}const coldDay=it.special==='A3'?null:o.tot.qDay-o.hot.qDay;const tr=document.createElement('tr');const cells=[it.special==='A3'?'А.3':String(index+1),it.name,fmt(it.qty),it.unit,it.special==='A3'?'—':fmt(o.tot.qDay,3),it.special==='A3'?'—':fmt(o.hot.qDay,3),it.special==='A3'?'—':fmt(coldDay,3),fmt(it.nTot??'—',0),fmt(it.nHot??'—',0),fmt(it.nCold??'—',0),it.T?fmt(it.T,2)+(it.assumedT?'*':''):'—',fmt(o.tot.qHour,4),fmt(o.hot.qHour,4),fmt(o.cold.qHour,4),fmt(o.tot.specific,2),fmt(o.hot.specific,2),fmt(o.cold.specific,2),fmt(o.tot.kd,2),fmt(o.hot.kd,2),fmt(o.cold.kd,2),fmt(o.tot.qMax,3),fmt(o.hot.qMax,3),fmt(o.cold.qMax,3)];cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});const action=document.createElement('td');if(it.special!=='A3'){const del=document.createElement('button');del.className='mini no-print';del.type='button';del.setAttribute('aria-label','Видалити: '+it.name);del.title='Видалити';del.textContent='×';del.onclick=()=>{items=items.filter(x=>x.id!==it.id);render()};action.append(del)}tr.append(action);tb.append(tr)});
 const foot=$('summaryTotals');foot.innerHTML='';const trf=document.createElement('tr');const totalCells=['','Усього за споживачами','—','',fmt(sums.tot,3),fmt(sums.hot,3),fmt(sums.cold,3),'—','—','—','—',fmt(hours.tot,4),fmt(hours.hot,4),fmt(hours.cold,4),'—','—','—','—','—','—','—','—','—',''];totalCells.forEach(v=>{const td=document.createElement('td');td.textContent=v;trf.append(td)});foot.append(trf);$('warnings').textContent=(hourIncomplete.length?'Для окремих споживачів не задано T: '+hourIncomplete.join('; ')+'. ':'')+(a3SummaryItem?'Прилади за А.3 входять у годинні й секундні витрати, але не в добові: таблиця А.3 їх не дає.':'');$('emptyNote').hidden=all.length>0;showConditions();renderMaxFlows()}
 // Умови розрахунку видно біля результату й на друці.
@@ -243,7 +159,7 @@ async function loadWcdbn64(){
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     if(typeof DecompressionStream==='undefined')throw new Error('Браузер не підтримує розпакування gzip. Оновіть браузер.');
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    wcdbn64=await new Response(stream).json();
+    const wcdbn64=await new Response(stream).json();
     const tableKeys=['150','170','210','230','235','250','260','285'];
     const a5Keys=['total_ls','total_m3h','cold_ls','cold_m3h'];
     const a5Valid=wcdbn64.a5&&a5Keys.every(k=>{
@@ -257,6 +173,7 @@ async function loadWcdbn64(){
       throw new Error('Структура таблиць не пройшла перевірку: А.5 — чотири масиви 53×20; А.6–А.9 — вісім блоків 91×6 та 91 вузол U.');
     status.className='hint';
     status.textContent='';
+    WaterConsumption.setTables(wcdbn64);tablesReady=true;
     renderMaxFlows();
     $('a5Doubts').innerHTML='<table class="data-table"><thead><tr><th>Клітинка А.5</th><th>У калькуляторі</th><th>У ДБН</th></tr></thead><tbody>'+a5Doubts.map(x=>'<tr><td>'+a5Cell(x)+(x.pair?'; менше за сусіднє '+fmt(a5Value(x.pair)):'')+'</td><td>'+fmt(a5Value(x))+'</td><td>'+fmt(x.dbn??a5Value(x))+'</td></tr>').join('')+'</tbody></table>';
   }catch(err){
@@ -265,22 +182,6 @@ async function loadWcdbn64(){
     $('peakRows').innerHTML='<tr><td colspan="12">Табличні дані недоступні.</td></tr>';
   }
 }
-function roundVba(v){return Math.floor(v*100+0.6)/100}
-function lerp(x0,x1,y0,y1,x){if(x1===x0)return y0;return y0+(y1-y0)*(x-x0)/(x1-x0)}
-function bracket(nodes,x){
-  if(x<=nodes[0])return [0,0];
-  const last=nodes.length-1;if(x>=nodes[last])return [last,last];
-  for(let i=0;i<last;i++)if(x>=nodes[i]&&x<=nodes[i+1])return [i,i+1];
-  return null;
-}
-// Клітинки А.5: у перших п'яти наші числа (з Excel) відрізняються від надрукованих, решта збігаються з ДБН, але порушують зростання ряду.
-const a5Doubts=[
- {kind:'cold_m3h',n:60,q:35,dbn:5.58},{kind:'cold_m3h',n:900,q:26,dbn:34.5},{kind:'total_m3h',n:1500,q:26,dbn:64.2},{kind:'cold_ls',n:3500,q:55,dbn:73.8},{kind:'total_m3h',n:5000,q:60,dbn:395},
- {kind:'total_ls',n:100,q:40,pair:{kind:'total_ls',n:90,q:40}},{kind:'total_m3h',n:9,q:20,pair:{kind:'total_m3h',n:9,q:18}},{kind:'cold_ls',n:400,q:14,pair:{kind:'cold_ls',n:400,q:12}}
-];
-const a5Names={total_ls:'загальна або гаряча, л/с',total_m3h:'загальна або гаряча, м³/год',cold_ls:'холодна, л/с',cold_m3h:'холодна, м³/год'};
-const a5Value=x=>{const t=wcdbn64.a5[x.kind];return t.v[t.n.indexOf(x.n)][t.q.indexOf(x.q)]};
-const a5Cell=x=>'N = '+fmt(x.n)+', '+x.q+' л/год, '+a5Names[x.kind];
 // Застереження до чисел, які справді використано: що саме й для яких споживачів.
 const noteTexts={
  below150:'Норма менша за 150 л/добу. Таблиці для неї в ДБН немає, узято А.6 для 150 л/добу.',
@@ -292,88 +193,27 @@ const noteTexts={
 };
 // Числа за межами А.5: для яких потоків їх пораховано за крайнім стовпцем. Ними позначаємо самі результати.
 const edgeTexts={low:'менша за 4 л/год: узято стовпець 4 л/год, результат може бути завищений',high:'більша за 80 л/год: узято стовпець 80 л/год, результат може бути занижений'};
-let edgeStreams=new Set();
 function showEdges(){
- const box=$('edgeNote'),types=['low','high'].filter(x=>tableNotes.has(x));box.innerHTML='';
+ const box=$('edgeNote'),types=['low','high'].filter(x=>WaterConsumption.notes().has(x));box.innerHTML='';
  for(const [stream,ids] of [['tot',['peakTotalLs','peakTotalM3h','minTotalM3h']],['hot',['peakHotLs','peakHotM3h','minHotM3h']],['cold',['peakColdLs','peakColdM3h','minColdM3h']]])
-  for(const id of ids)$(id).classList.toggle('edge',edgeStreams.has(stream));
+  for(const id of ids)$(id).classList.toggle('edge',WaterConsumption.edges().has(stream));
  if(!types.length)return;
  const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;box.append(e)};
  add('strong','Поза межами таблиці А.5: нормою не підтверджено');
  add('p','Числа з позначкою † пораховано за крайнім стовпцем таблиці, а не за фактичною питомою витратою. Таблиця А.5 дає значення лише від 4 до 80 л/год.');
- for(const x of types)add('p','Фактична витрата '+edgeTexts[x]+'. Де саме: '+[...tableNotes.get(x)].join('; ')+'.');
+ for(const x of types)add('p','Фактична витрата '+edgeTexts[x]+'. Де саме: '+[...WaterConsumption.notes().get(x)].join('; ')+'.');
 }
-let tableNotes=new Map(),noteSource='';
-function note(type,detail){if(!tableNotes.has(type))tableNotes.set(type,new Set());if(detail)tableNotes.get(type).add(detail)}
 function showNotes(){
  if(items.some(it=>it.assumedT))note('time');
  const box=$('tableNotes');box.innerHTML='';
- for(const type of Object.keys(noteTexts))if(tableNotes.has(type)){
-  const p=document.createElement('div'),list=[...tableNotes.get(type)];
+ for(const type of Object.keys(noteTexts))if(WaterConsumption.notes().has(type)){
+  const p=document.createElement('div'),list=[...WaterConsumption.notes().get(type)];
   p.className=type==='nodes'||type==='time'?'sheet-note':'status warn';p.textContent=noteTexts[type]+(list.length?' Де саме: '+list.join('; ')+'.':'');box.append(p);
  }
 }
-const a6a9Source={150:'А.6',170:'інтерполяція А.6–А.7',210:'А.7',230:'інтерполяція А.7–А.8',235:'інтерполяція А.7–А.8',250:'А.8',260:'інтерполяція А.8–А.9',285:'А.9'};
-const a6a9Method=norm=>norm<150?'А.6 (150 л/добу)':a6a9Source[Math.round(norm)]+(a6a9Source[Math.round(norm)].startsWith('і')?' ('+Math.round(norm)+' л/добу)':'');
-const streamNames={tot:'загальна',hot:'гаряча',cold:'холодна'};
-const a5Method=(av,count)=>{let edge=false;for(const s of ['tot','hot','cold']){const n=count(s),q=av[s]?.qHour*1000/n;if(Number.isInteger(n)&&n>0&&q>0&&(q<4||q>80))edge=true}return 'А.5'+(edge?', крайній стовпець':'')};
-function a5Lookup(q,n,kind,stream){
-  if(!wcdbn64||!Number.isFinite(q)||q<=0||!Number.isInteger(n)||n<1||n>18000)return null;
-  const t=wcdbn64.a5[kind],bn=bracket(t.n,n),bq=bracket(t.q,q);if(!bn||!bq)return null;
-  const at=(ri)=>{
-    const q0=t.q[bq[0]],q1=t.q[bq[1]],v0=t.v[ri][bq[0]],v1=t.v[ri][bq[1]];
-    if(v0===null||v1===null||v0===undefined||v1===undefined)return null;
-    return bq[0]===bq[1]?v0:lerp(q0,q1,v0,v1,q);
-  };
-  const v0=at(bn[0]),v1=at(bn[1]);if(v0===null||v1===null)return null;
-  const eps=1e-9,who=noteSource+', '+streamNames[stream]+' '+fmt(q,2)+' л/год';
-  if(q<t.q[0]-eps){note('low',who);edgeStreams.add(stream)}if(q>t.q.at(-1)+eps){note('high',who);edgeStreams.add(stream)}
-  if(bn[0]!==bn[1]&&n!==t.n[bn[0]]&&n!==t.n[bn[1]]||bq[0]!==bq[1]&&Math.min(q-t.q[bq[0]],t.q[bq[1]]-q)>eps)note('nodes');
-  // Клітинку враховано, якщо вона має ненульову вагу в інтерполяції.
-  const used=x=>bn.some(i=>t.n[i]===x.n&&(bn[0]===bn[1]||n!==t.n[bn[0]+bn[1]-i]))&&bq.some(j=>t.q[j]===x.q&&(bq[0]===bq[1]||Math.abs(q-t.q[bq[0]+bq[1]-j])>eps));
-  for(const x of a5Doubts)if(x.kind===kind&&(used(x)||x.pair&&used(x.pair)))
-    note('cell',a5Cell(x)+(x.dbn?': у калькуляторі '+fmt(a5Value(x))+', у ДБН надруковано '+fmt(x.dbn)+', розбіжність джерел не вирішено':': число '+fmt(a5Value(x))+' менше за сусіднє '+fmt(a5Value(x.pair))+' (N = '+fmt(x.pair.n)+', '+x.pair.q+' л/год), обидва як у ДБН'));
-  const value=bn[0]===bn[1]?v0:lerp(t.n[bn[0]],t.n[bn[1]],v0,v1,n);
-  return Number.isFinite(value)?roundVba(value):null;
-}
-function a6a9Lookup(q,u){
-  if(!wcdbn64||!Number.isFinite(q)||!Number.isFinite(u)||u<1||u>40000)return null;
-  const qKey=String(q<150?150:Math.round(q)),values=wcdbn64.a6a9.tables[qKey];
-  if(!values)return null;
-  const bu=bracket(wcdbn64.a6a9.u,u);if(!bu)return null;
-  // Кожен рядок містить рівно шість показників: total/hot/cold
-  // у л/с та м³/год. Вузол U зберігається окремо в a6a9.u.
-  const result=[0,1,2,3,4,5].map(j=>{
-    const a=values[bu[0]][j],b=values[bu[1]][j];
-    if(a===null||b===null||a===undefined||b===undefined)return null;
-    const v=bu[0]===bu[1]?a:lerp(wcdbn64.a6a9.u[bu[0]],wcdbn64.a6a9.u[bu[1]],a,b,u);
-    return Number.isFinite(v)?roundVba(v):null;
-  });
-  // Таблиця А.8 PDF ДБН: U=1, загальна годинна витрата — 9,35 м³/год.
-  if(qKey==='250'&&u===1){result[3]=9.35;note('a8')}
-  if(q<150)note('below150',noteSource+' '+fmt(q)+' л/добу');
-  if(['170','230','235','260'].includes(qKey))note('between',noteSource+' '+qKey+' л/добу, '+a6a9Source[qKey]);
-  if(bu[0]!==bu[1]&&u!==wcdbn64.a6a9.u[bu[0]]&&u!==wcdbn64.a6a9.u[bu[1]])note('nodes');
-  return result;
-}
-const kminNodes=[1,1.2,1.4,1.6,1.8,2,2.25,2.5,2.75,3];
-const kminValues=[1,.74,.54,.40,.29,.21,.14,.10,.07,.04];
-function kminFor(kmax){
-  if(!Number.isFinite(kmax)||kmax<1)return null;
-  if(kmax>3)return .02;
-  const b=bracket(kminNodes,kmax);if(!b)return null;
-  if(b[0]===b[1])return kminValues[b[0]];
-  return roundVba(lerp(kminNodes[b[0]],kminNodes[b[1]],kminValues[b[0]],kminValues[b[1]],kmax));
-}
-function streamEnabled(s){return true}
-function peakForItem(it){const d=data.find(x=>x[0]===it.code),av=rowCalc(it).out;if(!['A1','A2','A3'].includes(it.special))return null;const get=(stream,count,kindLS,kindH)=>{if(!streamEnabled(stream))return {ls:null,h:null};if(!Number.isInteger(count)||count<1||!av[stream]||!(av[stream].qHour>0))return {ls:null,h:null};const q=av[stream].qHour*1000/count;return {ls:a5Lookup(q,count,kindLS,stream),h:a5Lookup(q,count,kindH,stream)}};noteSource=it.name;if(it.special==='A1'&&residentialTable.value==='A6A9'){const vals=a6a9Lookup(getNorm(d,it.rangeNorm).total,it.qty);if(!vals)return null;return {method:a6a9Method(getNorm(d,it.rangeNorm).total),total:{ls:vals[0],h:vals[3]},hot:streamEnabled('hot')?{ls:vals[1],h:vals[4]}:{ls:null,h:null},cold:streamEnabled('cold')?{ls:vals[2],h:vals[5]}:{ls:null,h:null},av}}return {method:a5Method(av,s=>it.special==='A3'?(s==='tot'?it.nTot:s==='hot'?it.nHot:it.nCold):counts(it,s)),total:get('tot',it.special==='A3'?it.nTot:counts(it,'tot'),'total_ls','total_m3h'),hot:get('hot',it.special==='A3'?it.nHot:counts(it,'hot'),'total_ls','total_m3h'),cold:get('cold',it.special==='A3'?it.nCold:counts(it,'cold'),'cold_ls','cold_m3h'),av}}
-function minHour(peak,stream){const key=stream==='tot'?'total':stream,average=peak.av[key==='total'?'tot':key]?.qHour,max=peak[key]?.h;if(!(average>0)||!(max>0)||!Number.isFinite(max))return null;const kmin=kminFor(max/average);return kmin===null?null:average*kmin}
-function combinedPeak(){noteSource='Уся група разом';const all=allItems(),active=all.filter(it=>['A1','A2','A3'].includes(it.special));if(!active.length)return null;const av={tot:0,hot:0,cold:0},countsSum={tot:0,hot:0,cold:0},complete={tot:true,hot:true,cold:true};active.forEach(it=>{const o=rowCalc(it).out;for(const s of ['tot','hot','cold']){const n=it.special==='A3'?(s==='tot'?it.nTot:s==='hot'?it.nHot:it.nCold):counts(it,s);if(o[s].qHour!==null)av[s]+=o[s].qHour;else if(Number.isInteger(n)&&n>0)complete[s]=false;if(Number.isInteger(n)&&n>0)countsSum[s]+=n}});let vals=null,method='А.5 (спільний розрахунок)';const residential=active.every(it=>it.special==='A1'),norms=[...new Set(active.filter(it=>it.special==='A1').map(it=>getNorm(data.find(d=>d[0]===it.code),it.rangeNorm).total))];if(residential&&residentialTable.value==='A6A9'&&norms.length===1){const u=active.reduce((a,it)=>a+it.qty,0);vals=a6a9Lookup(norms[0],u);method='А.6–А.9 (спільний розрахунок)';if(vals){const total={ls:vals[0],h:vals[3]},hot=streamEnabled('hot')?{ls:vals[1],h:vals[4]}:{ls:null,h:null},cold=streamEnabled('cold')?{ls:vals[2],h:vals[5]}:{ls:null,h:null};return {method,total,hot,cold,av}}}
-const get=(s,kindLS,kindH)=>{if(!streamEnabled(s)||!complete[s])return {ls:null,h:null};const n=countsSum[s],q=av[s];if(q===0)return {ls:0,h:0};if(!(q>0)||!Number.isInteger(n)||n<1)return {ls:null,h:null};const specific=q*1000/n;return {ls:a5Lookup(specific,n,kindLS,s),h:a5Lookup(specific,n,kindH,s)}};return {method,total:get('tot','total_ls','total_m3h'),hot:get('hot','total_ls','total_m3h'),cold:get('cold','cold_ls','cold_m3h'),av}}
-function combinedDailyMax(){const src=items.filter(it=>it.special==='A1'||it.special==='A2'),out={tot:null,hot:null,cold:null};if(!src.length)return out;if(sumMethod.value==='ordinary'){for(const s of ['tot','hot','cold']){let sum=0,ok=true;src.forEach(it=>{const v=rowCalc(it).out[s].qMax;if(v===null||!Number.isFinite(v))ok=false;else sum+=v});out[s]=ok?sum:null}return out}for(const s of ['tot','hot','cold']){let day=0,hour=0,count=0,ok=true;src.forEach(it=>{const o=rowCalc(it).out[s],n=counts(it,s);if(o.qDay===0&&o.qHour===0)return;if(o.qDay===null||o.qHour===null||!Number.isInteger(n)||n<1){if(o.qDay>0||o.qHour>0)ok=false;return}day+=o.qDay;hour+=o.qHour;count+=n});const specific=count>0?hour*1000/count:null,kd=specific!==null?kdFor(specific,count):null;out[s]=ok?(count===0?0:kd!==null?day*kd:null):null}return out}
-function renderMaxFlows(){if(!wcdbn64)return;tableNotes=new Map();const body=$('peakRows');body.innerHTML='';const all=allItems();if(!all.length)body.innerHTML='<tr><td colspan="12">Додайте споживачів у вихідних даних.</td></tr>';all.forEach(it=>{edgeStreams=new Set();const peak=peakForItem(it),edges=edgeStreams,tr=document.createElement('tr');if(!peak){const td=document.createElement('td');td.colSpan=12;td.textContent=it.name+': немає розрахунку за А.5–А.9 або дані поза межами таблиць.';tr.append(td);body.append(tr);return}const min={total:minHour(peak,'tot'),hot:minHour(peak,'hot'),cold:minHour(peak,'cold')},coeff=(s,stream)=>{const avg=peak.av[stream].qHour,max=peak[s].h;if(!(avg>0)||!(max>0))return '—';const km=max/avg,kn=kminFor(km);return fmt(km,2)+' / '+fmt(kn,2)},coeffText='Заг.: '+coeff('total','tot')+'; гар.: '+coeff('hot','hot')+'; хол.: '+coeff('cold','cold'),cells=[it.name,peak.method,coeffText,fmt(peak.total.ls,2),fmt(peak.total.h,2),fmt(peak.hot.ls,2),fmt(peak.hot.h,2),fmt(peak.cold.ls,2),fmt(peak.cold.h,2),fmt(min.total,3),fmt(min.hot,3),fmt(min.cold,3)],cellStream=[,,,'tot','tot','hot','hot','cold','cold','tot','hot','cold'];cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(edges.has(cellStream[i]))td.className='edge';tr.append(td)});body.append(tr)});
-edgeStreams=new Set();let aggregate;if(sumMethod.value==='ordinary'){const sums={total:{ls:0,h:0},hot:{ls:0,h:0},cold:{ls:0,h:0}},valid={total:true,hot:true,cold:true};all.forEach(it=>{const p=peakForItem(it);if(!p){for(const [s,key] of [['total','tot'],['hot','hot'],['cold','cold']])if(streamEnabled(key)&&rowCalc(it).out[key].qHour>0)valid[s]=false;return}for(const [s,key] of [['total','tot'],['hot','hot'],['cold','cold']]){if(!streamEnabled(key))continue;const active=p.av[key].qHour>0||p.av[key].qDay>0||(it.special==='A3'&&((key==='tot'?it.nTot:key==='hot'?it.nHot:it.nCold)>0));if(active&&(!Number.isFinite(p[s].ls)||!Number.isFinite(p[s].h)))valid[s]=false;if(Number.isFinite(p[s].ls))sums[s].ls+=p[s].ls;if(Number.isFinite(p[s].h))sums[s].h+=p[s].h}});aggregate={method:'Звичайне',total:{ls:valid.total?sums.total.ls:null,h:valid.total?sums.total.h:null},hot:{ls:valid.hot?sums.hot.ls:null,h:valid.hot?sums.hot.h:null},cold:{ls:valid.cold?sums.cold.ls:null,h:valid.cold?sums.cold.h:null},av:{tot:{qHour:all.reduce((a,it)=>a+(rowCalc(it).out.tot.qHour||0),0)},hot:{qHour:all.reduce((a,it)=>a+(rowCalc(it).out.hot.qHour||0),0)},cold:{qHour:all.reduce((a,it)=>a+(rowCalc(it).out.cold.qHour||0),0)}}}}else{aggregate=combinedPeak();if(aggregate)aggregate.method='За ДБН · '+aggregate.method}
-const mins=aggregate?{total:minHour(aggregate,'tot'),hot:minHour(aggregate,'hot'),cold:minHour(aggregate,'cold')}:{total:null,hot:null,cold:null},daily=combinedDailyMax();$('qmax').textContent=fmt(daily.tot,3);$('qhmax').textContent=fmt(daily.hot,3);$('qcmax').textContent=fmt(daily.cold,3);$('peakTotalLs').textContent=fmt(aggregate?.total.ls,2);$('peakTotalM3h').textContent=fmt(aggregate?.total.h,3);$('peakHotLs').textContent=fmt(aggregate?.hot.ls,2);$('peakHotM3h').textContent=fmt(aggregate?.hot.h,3);$('peakColdLs').textContent=fmt(aggregate?.cold.ls,2);$('peakColdM3h').textContent=fmt(aggregate?.cold.h,3);$('minTotalM3h').textContent=fmt(mins.total,3);$('minHotM3h').textContent=fmt(mins.hot,3);$('minColdM3h').textContent=fmt(mins.cold,3);setQuick(all.length?'<span>q <strong>'+$('peakTotalLs').textContent+' л/с</strong></span><span>Q <strong>'+$('qmax').textContent+' м³/доб</strong></span><u>'+(tableNotes.has('low')||tableNotes.has('high')?'Поза межами А.5':tableNotes.has('a8')||tableNotes.has('cell')?'Є застереження':'До результату')+'</u>':'');showEdges();showNotes()}
+function renderMaxFlows(){if(!tablesReady)return;WaterConsumption.resetNotes();const body=$('peakRows');body.innerHTML='';const all=allItems();if(!all.length)body.innerHTML='<tr><td colspan="12">Додайте споживачів у вихідних даних.</td></tr>';all.forEach(it=>{WaterConsumption.resetEdges();const peak=peakForItem(it),edges=WaterConsumption.edges(),tr=document.createElement('tr');if(!peak){const td=document.createElement('td');td.colSpan=12;td.textContent=it.name+': немає розрахунку за А.5–А.9 або дані поза межами таблиць.';tr.append(td);body.append(tr);return}const min={total:minHour(peak,'tot'),hot:minHour(peak,'hot'),cold:minHour(peak,'cold')},coeff=(s,stream)=>{const avg=peak.av[stream].qHour,max=peak[s].h;if(!(avg>0)||!(max>0))return '—';const km=max/avg,kn=kminFor(km);return fmt(km,2)+' / '+fmt(kn,2)},coeffText='Заг.: '+coeff('total','tot')+'; гар.: '+coeff('hot','hot')+'; хол.: '+coeff('cold','cold'),cells=[it.name,peak.method,coeffText,fmt(peak.total.ls,2),fmt(peak.total.h,2),fmt(peak.hot.ls,2),fmt(peak.hot.h,2),fmt(peak.cold.ls,2),fmt(peak.cold.h,2),fmt(min.total,3),fmt(min.hot,3),fmt(min.cold,3)],cellStream=[,,,'tot','tot','hot','hot','cold','cold','tot','hot','cold'];cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(edges.has(cellStream[i]))td.className='edge';tr.append(td)});body.append(tr)});
+WaterConsumption.resetEdges();const aggregate=aggregatePeak();
+const mins=aggregate?{total:minHour(aggregate,'tot'),hot:minHour(aggregate,'hot'),cold:minHour(aggregate,'cold')}:{total:null,hot:null,cold:null},daily=combinedDailyMax();$('qmax').textContent=fmt(daily.tot,3);$('qhmax').textContent=fmt(daily.hot,3);$('qcmax').textContent=fmt(daily.cold,3);$('peakTotalLs').textContent=fmt(aggregate?.total.ls,2);$('peakTotalM3h').textContent=fmt(aggregate?.total.h,3);$('peakHotLs').textContent=fmt(aggregate?.hot.ls,2);$('peakHotM3h').textContent=fmt(aggregate?.hot.h,3);$('peakColdLs').textContent=fmt(aggregate?.cold.ls,2);$('peakColdM3h').textContent=fmt(aggregate?.cold.h,3);$('minTotalM3h').textContent=fmt(mins.total,3);$('minHotM3h').textContent=fmt(mins.hot,3);$('minColdM3h').textContent=fmt(mins.cold,3);setQuick(all.length?'<span>q <strong>'+$('peakTotalLs').textContent+' л/с</strong></span><span>Q <strong>'+$('qmax').textContent+' м³/доб</strong></span><u>'+(WaterConsumption.notes().has('low')||WaterConsumption.notes().has('high')?'Поза межами А.5':WaterConsumption.notes().has('a8')||WaterConsumption.notes().has('cell')?'Є застереження':'До результату')+'</u>':'');showEdges();showNotes()}
 
 $('printReport').addEventListener('click',()=>window.print());['devices','devicesHot','devicesCold'].forEach(id=>$(id).addEventListener('input',showDevices));showDevices();$('printDate').textContent=new Date().toLocaleDateString('uk-UA');
 loadWcdbn64();
