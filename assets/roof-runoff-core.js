@@ -155,7 +155,7 @@ const RoofRunoff = (() => {
     if (check.state === "no-count") add("inlets", "warn", `Кількість воронок не введено. За паспортною продуктивністю ${fmt(capacity)} л/с потрібно щонайменше ${check.needed}, якщо витрата розподілиться рівномірно.`);
     if (check.state === "no-passport") add("inlets", "warn", `Воронки не перевірено: потрібні паспортні дані. На одну припадає ${fmt(check.load)} л/с, якщо витрата розподілиться рівномірно.`);
     if (check.state === "no-flow" ) add("inlets", "warn", "Воронки не перевірено: витрату зони не визначено.");
-    if ((check.state === "ok" || check.state === "bad") && !inlets) add("inlet-document", "warn", "Не вказано тип воронки або документ, з якого взято продуктивність.");
+    if ((check.state === "ok" || check.state === "bad") && !inlets) add("inlet-source", "warn", "Не вказано тип воронки або документ, з якого взято продуктивність.");
     return list;
   }
 

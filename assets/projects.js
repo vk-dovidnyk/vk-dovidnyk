@@ -204,19 +204,164 @@ const VKProjects = (() => {
   };
   // Введене текстом: кома або крапка, пробіли між тисячами. Порожнє поле — null.
   const typed = (value) => { const s = value.replace(/[\s\u00a0\u202f]/g, ""); return s === "" ? null : /^\d+(?:[.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : NaN; };
-  function checkRoofNumbers({ inputs, parameters, results: r, inlets, state, methodVersion }, where) {
-    const rule = Object.hasOwn(ROOF_RULES, methodVersion) ? ROOF_RULES[methodVersion] : null;
-    if (!rule) return;
-    const { rain } = inputs, x = { wallArea: inputs.walls === "yes" ? typed(inputs.wallArea) : 0, q20: rain.q20, n: rain.n3, kr: parameters.find((p) => p.id === "kr")?.value ?? null };
+  // Введені дані зони числами й кроки перевірки: спершу повні числа, далі все, що з них показує PDF.
+  function checkRoofItem(item, where) {
+    const { inputs, results: r, inlets, methodVersion } = item, { rain } = inputs;
+    if (!Object.hasOwn(ROOF_RULES, methodVersion)) return;
+    const risk = Object.hasOwn(ROOF_RISK, inputs.risk) ? ROOF_RISK[inputs.risk] : null;
+    const x = { wallArea: inputs.walls === "yes" ? typed(inputs.wallArea) : 0, q20: rain.q20, n: rain.n3, kr: risk && ROOF_KR[risk] };
     for (const key of ["roofArea", "length", "slope", "inletCount", "inletCapacity"]) x[key] = typed(inputs[key]);
     if (!["roofArea", "length", "slope", "q20", "n", "kr"].every((key) => x[key] > 0) || !(x.wallArea >= 0)) wrong(where + ".inputs", "бракує вихідних даних");
-    // Параметри для звіту — це ті самі введені числа.
-    parameters.forEach((p) => { if (!Object.hasOwn(x, p.id) || !near(p.value, x[p.id])) wrong(`${where}.parameters.${p.id}`, "не відповідає введеним даним"); });
-    for (const [key, value] of Object.entries(rule(x, r))) if (!near(r[key], value)) wrong(`${where}.results.${key}`, "число не відповідає іншим збереженим числам");
+    for (const [key, value] of Object.entries(ROOF_RULES[methodVersion](x, r))) if (!near(r[key], value)) wrong(`${where}.results.${key}`, "число не відповідає іншим збереженим числам");
     const { inletCount: count, inletCapacity: capacity } = x;
     const expected = count === null && capacity === null ? "none" : r.Q === null ? "no-flow" : capacity === null ? "no-passport" : count === null ? "no-count" : r.load <= capacity * (1 + 1e-9) ? "ok" : "bad";
-    if (inlets !== expected || r.Q !== null && ((state === "failed") !== (inlets === "bad") || (state === "manual") !== ["no-passport", "no-count"].includes(inlets))) wrong(where + ".inlets", "висновок про воронки не відповідає числам");
+    if (inlets !== expected) wrong(where + ".inlets", "висновок про воронки не відповідає числам");
+    checkRoofTexts(item, x, risk, where);
+    checkRoofState(item, x, where);
   }
+
+  // Числа в тексті: пробіли між тисячами в різних браузерах різні, тому порівнюються значення, а не знаки. Верхні й нижні індекси цифрами не є.
+  const numbersIn = (value) => (value.match(/\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g) ?? []).map((v) => Number(v.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".")));
+  // Показане число — це округлення збереженого. Похибка: rel — для значущих цифр, abs — для знаків після коми.
+  const shown = (value, rel = 1e-9, abs = 1e-10) => ({ value, by: Math.max(Math.abs(value) * rel, abs) * (1 + 1e-6) });
+  const fits = (got, { value, by }) => Math.abs(got - value) <= by;
+  // Перші числа тексту мають бути саме цими; whole — інших чисел у тексті немає.
+  function checkNumbers(value, list, path, whole = true) {
+    const got = numbersIn(value ?? "");
+    if ((whole ? got.length !== list.length : got.length < list.length) || list.some((x, i) => !fits(got[i], x))) wrong(path, "текст не відповідає збереженим числам");
+  }
+  const checkText = (value, expected, path) => { if (value !== expected) wrong(path, "текст не відповідає збереженим даним"); };
+
+  // Запис таблиці 18 ДБН В.2.5-64: ID умови → категорія → kR. Ті самі пари, що в assets/roof-runoff-core.js.
+  const ROOF_RISK = { eaves: "I", flat: "I", overflow: "II", valley: "II", protected: "II", glass: "II", inflow: "III", special: "IV" }, ROOF_KR = { I: 1, II: 1.5, III: 2, IV: 3 };
+  const UNKNOWN = "не визначено";
+
+  function checkRoofTexts({ title, inputs, adopted, results: r, display: d, reading, parameters, steps, rows }, x, category, where) {
+    const { rain } = inputs, manual = rain.mode === "manual", note = inputs.inletNote.trim(), hasK = r.K !== null;
+    checkText(title, inputs.name.trim(), where + ".title");
+    checkText(adopted.category, category, where + ".adopted.category");
+    if (manual ? adopted.place !== (rain.name || "Населений пункт не вказано") : !(adopted.place.startsWith(rain.name) && adopted.place.endsWith(`, ${rain.region}`))) wrong(where + ".adopted.place", "текст не відповідає збереженим даним");
+    // Короткі числа для таблиці й перегляду.
+    const values = { roofArea: shown(x.roofArea), F: shown(r.F, 5e-8), length: shown(x.length, 5e-8), slope: shown(x.slope, 5e-8), kr: shown(x.kr), B: shown(r.B, 5e-4), K: hasK && shown(r.K), r: hasK && shown(r.r, 5e-5), Q: hasK && shown(r.Q, 0, 0.005) };
+    for (const [key, value] of Object.entries(values)) if (value) checkNumbers(d[key], [value], `${where}.display.${key}`); else if (d[key] !== null) wrong(`${where}.display.${key}`, "значення не визначено");
+    if (x.wallArea) checkNumbers(d.wallArea, [shown(x.wallArea)], where + ".display.wallArea"); else checkText(d.wallArea, "немає", where + ".display.wallArea");
+
+    // Параметри звіту: кожен потрібний рівно один раз, зайвих немає. ID → [значення, показ, одиниця, джерело, примітка].
+    const from = manual ? ["user", rain.source || "Джерело не вказано"] : ["dbn75-a1", ""];
+    const need = {
+      roofArea: [x.roofArea, shown(x.roofArea), "м²", null, ""], wallArea: [x.wallArea, shown(x.wallArea), "м²", null, x.wallArea ? "" : "Стін над покрівлею немає"], length: [x.length, shown(x.length), "м", null, ""], slope: [x.slope, shown(x.slope), "%", null, ""],
+      kr: [x.kr, shown(x.kr), "", "dbn64-t18", `${adopted.conditions}. Категорія ${category}`], q20: [x.q20, shown(x.q20), "л/(с·га)", ...from], n: [x.n, shown(x.n, 0, 5e-5), "", ...from],
+      ...(x.inletCount !== null && { inletCount: [x.inletCount, shown(x.inletCount), "", null, ""] }), ...(x.inletCapacity !== null && { inletCapacity: [x.inletCapacity, shown(x.inletCapacity), "л/с", null, note || "Документ не вказано"] })
+    };
+    unique(parameters.map((p) => p.id), where + ".parameters");
+    for (const id of Object.keys(need)) if (!parameters.some((p) => p.id === id)) wrong(`${where}.parameters.${id}`, "немає обов'язкового параметра");
+    for (const p of parameters) {
+      const path = `${where}.parameters.${p.id}`;
+      if (!Object.hasOwn(need, p.id)) wrong(path, "зайвий параметр");
+      const [value, text, unit, reference, remark] = need[p.id];
+      if (!near(p.value, value)) wrong(path, "не відповідає введеним даним");
+      checkNumbers(p.text, [text], path + ".text");
+      checkText(p.unit, unit, path + ".unit"); checkText(p.reference, reference, path + ".reference"); checkText(p.note, remark, path + ".note");
+      checkText(p.origin, reference === null || reference === "user" ? "input" : "table", path + ".origin");
+    }
+
+    // Хід розрахунку: усі числа підстановки по порядку й результат. K пояснює текст зчитування.
+    const F = shown(r.F, 5e-8), stepR = hasK && shown(r.r, 5e-6), stepsNeed = [
+      ["F", "area", [shown(0.3), shown(x.roofArea), shown(0.3), shown(x.wallArea)], F], ["B", "dbn-23", [shown(100), shown(1.5), shown(100), shown(x.length), shown(x.slope), shown(x.q20), shown(1.5)], shown(r.B, 5e-5)],
+      ...(hasK ? [["K", "figure-1", null, shown(r.K)], ["r", "dbn-22", [shown(10000), shown(r.K), shown(x.q20), shown(10000)], stepR], ["Q", "dbn-21", [shown(x.kr), F, stepR], shown(r.Q, 0, 0.005)]] : [])
+    ];
+    if (steps.length !== stepsNeed.length) wrong(where + ".steps", "кроки не відповідають розрахунку");
+    stepsNeed.forEach(([id, formula, substitution, result], i) => {
+      const step = steps[i], path = `${where}.steps.${id}`;
+      if (step.id !== id || step.formula !== formula) wrong(path, "кроки не відповідають розрахунку");
+      if (substitution) checkNumbers(step.substitution, substitution, path + ".substitution"); else checkText(step.substitution.slice(1), reading.text.slice(1), path + ".substitution");
+      checkNumbers(step.result, [result], path + ".result");
+    });
+    checkReading(reading, x, r, where + ".reading");
+
+    // Рядки перегляду редакції повторюють ті самі тексти.
+    const unit = (text, name) => text === null ? UNKNOWN : `${text} ${name}`.trim(), rainRow = "Параметри дощу", capacityRow = "Продуктивність воронки за паспортом";
+    const expected = new Map([
+      ["Населений пункт", adopted.place], [rainRow, null], ...originRows(rain.origin), ["Площа покрівлі Fк", unit(d.roofArea, "м²")], ["Прилеглі стіни Fст", x.wallArea ? unit(d.wallArea, "м²") : "немає"], ["Розрахункова площа F", unit(d.F, "м²")], ["Довжина стоку L", unit(d.length, "м")], ["Середній ухил I", unit(d.slope, "%")],
+      ["Умови покрівлі", `${adopted.conditions}. Категорія ${category}, kR = ${d.kr}`], ["Параметр B", d.B], ["Коефіцієнт K", unit(d.K, "")], ["Інтенсивність r", unit(d.r, "л/(с·м²)")], ["Витрата Q", unit(d.Q, "л/с")],
+      ...(x.inletCount !== null ? [["Кількість воронок", String(x.inletCount)]] : []), ...(x.inletCapacity !== null ? [[capacityRow, null]] : []), ...(note ? [["Тип воронки й документ", note]] : [])
+    ]);
+    if (rows.length !== expected.size || new Set(rows.map(([name]) => name)).size !== rows.length) wrong(where + ".rows", "рядки не відповідають збереженим даним");
+    for (const [name, value] of rows) {
+      const path = `${where}.rows.${name}`;
+      if (!expected.has(name)) wrong(path, "зайвий рядок");
+      if (name === rainRow) { checkNumbers(value, [shown(x.q20), shown(x.n, 0, 5e-5)], path); if (value.includes("введено вручну") !== manual) wrong(path, "текст не відповідає збереженим даним"); }
+      else if (name === capacityRow) checkNumbers(value, [shown(x.inletCapacity, 0, 5e-4)], path);
+      else checkText(value, expected.get(name), path);
+    }
+  }
+
+  // Пояснення, як зчитано K. Графіка тут немає, тому перевіряється лише те, що названі ізолінії та межі не суперечать збереженим B, n і K.
+  function checkReading({ mode, reason, text }, x, r, path) {
+    const got = numbersIn(text), n = (v) => fits(v, shown(x.n, 0, 5e-4)), above = (v, by) => r.B <= v * (1 + by), below = (v, by) => r.B >= v * (1 - by), B = (v, by) => fits(v, shown(r.B, by));
+    const rules = {
+      isolines: () => got.length === 5 && r.Kexact <= got[0] + 1e-9 && r.Kexact >= got[2] - 1e-9 && below(got[1], 1e-3) && above(got[3], 1e-3) && n(got[4]), vertical: () => got.length === 1 && above(got[0], 5e-3),
+      transition: () => got.length === 3 && below(got[0], 5e-3) && above(got[2], 1e-3) && r.Kexact >= got[1] - 1e-9, top: () => r.Kexact === 1 && got.every((v) => v === 1),
+      "n-low": () => n(got[0]) && x.n < got[1], "n-high": () => n(got[0]) && x.n > got[1], "b-high": () => B(got[0], 5e-4) && r.B > got[1], corner: () => n(got[0]) && B(got[1], 5e-3)
+    };
+    const key = r.K === null ? reason : mode;
+    if ((mode === null) !== (r.K === null) || (reason === null) !== (r.K !== null) || !Object.hasOwn(rules, key) || !rules[key]()) wrong(path, "пояснення не відповідає B, n і K");
+  }
+
+  // Застереження й стан. Умови ті самі, що в notesOf() калькулятора й toItem() перехідника: чого вимагають числа, те має бути записано, і лише воно.
+  // Змінюючи ці умови чи формулювання, старі формулювання лишайте в переліках: інакше збережені редакції не відкриються.
+  const NO_REMARKS = "Не виявлено зауважень у межах реалізованих перевірок";
+  const ROOF_TITLES = { ok: ["Паспортна продуктивність за прийнятим розподілом — достатня"], warn: ["Перевірте"], bad: ["Не виконано"], info: ["Пояснення"] };
+  const ROOF_STATUS = {
+    passed: [`Витрату пораховано. ${NO_REMARKS}.`], caution: ["Витрату пораховано, є застереження."], manual: ["Витрату пораховано, воронки не перевірено."], failed: ["Витрату пораховано, воронок за паспортом недостатньо."], undefined: ["Витрату не визначено: K поза межами графіка."]
+  };
+  function checkRoofState({ inputs, results: r, inlets, reading, checks, state, status, warnings, infos, notes }, x, where) {
+    const load = r.load !== null && shown(r.load, 0, 0.005), capacity = x.inletCapacity !== null && shown(x.inletCapacity, 0, 0.005), needed = r.needed !== null && shown(r.needed);
+    // ID → [рівень, числа на початку пояснення].
+    const need = {
+      ...(r.K === null && { "k-undefined": ["bad", []] }), ...(reading.mode === "vertical" && { "k-vertical": ["info", [shown(r.B, 5e-3)]] }), ...(inputs.risk === "flat" && x.slope > 10 && { "flat-slope": ["warn", [shown(x.slope, 5e-4)]] }), ...(x.slope < 0.5 && { "slope-small": ["warn", [shown(x.slope, 5e-3)]] }),
+      ...(inputs.rain.mode === "manual" && { "rain-manual": ["warn", []] }), ...(x.inletCount === 1 && { "inlet-single": ["warn", []] }),
+      ...(inlets !== "none" && { inlets: [["ok", "bad"].includes(inlets) ? inlets : "warn", { ok: [load, capacity], bad: [load, capacity, needed], "no-count": [capacity, needed], "no-passport": [load], "no-flow": [] }[inlets]] }),
+      ...(["ok", "bad"].includes(inlets) && !inputs.inletNote.trim() && { "inlet-source": ["warn", []] })
+    };
+    unique(checks.map((c) => c.id), where + ".checks");
+    for (const id of Object.keys(need)) if (!checks.some((c) => c.id === id)) wrong(`${where}.checks.${id}`, "немає обов'язкового застереження");
+    for (const c of checks) {
+      const path = `${where}.checks.${c.id}`;
+      if (!Object.hasOwn(need, c.id)) wrong(path, "застереження не відповідає даним зони");
+      const [cls, list] = need[c.id];
+      if (c.cls !== cls || !(c.id === "k-undefined" ? ["Не визначено"] : ROOF_TITLES[cls]).includes(c.title)) wrong(path, "рівень застереження не відповідає даним зони");
+      checkNumbers(c.detail, list, path + ".detail", false);
+      if (c.id === "k-undefined" && !c.detail.endsWith(reading.text)) wrong(path + ".detail", "текст не відповідає збереженим даним");
+    }
+    const has = (cls) => checks.some((c) => c.cls === cls), expected = r.Q === null ? "undefined" : has("bad") ? "failed" : ["no-passport", "no-count"].includes(inlets) ? "manual" : has("warn") ? "caution" : "passed";
+    if (state !== expected) wrong(where + ".state", "стан зони не відповідає її застереженням");
+    if (!ROOF_STATUS[state].includes(status)) wrong(where + ".status", "текст не відповідає стану зони");
+    if (warnings.length || notes || canonicalJson(infos) !== canonicalJson([inputs.rain.note].filter(Boolean))) wrong(where + ".infos", "примітки не відповідають збереженим даним");
+  }
+
+  // Зведена таблиця й підсумок редакції повторюють зони.
+  const ROOF_COLUMNS = [["Зона", ""], ["Fк", "м²"], ["Fст", "м²"], ["F", "м²"], ["L", "м"], ["I", "%"], ["kR", ""], ["B", ""], ["K", ""], ["r", "л/(с·м²)"], ["Q", "л/с"], ["Застереження", ""]];
+  function checkRoofTotals({ items, table, summary }, path) {
+    if (canonicalJson(table.columns.map((x) => [x.title, x.unit])) !== canonicalJson(ROOF_COLUMNS) || table.rows.length !== items.length) wrong(path + ".table", "таблиця не відповідає зонам");
+    items.forEach(({ title, display: d, checks }, i) => {
+      const remark = checks.filter((x) => x.cls === "bad" || x.cls === "warn").map((x) => x.label).join("; ") || NO_REMARKS;
+      if (canonicalJson(table.rows[i]) !== canonicalJson([title, d.roofArea, d.wallArea, d.F, d.length, d.slope, d.kr, d.B, d.K ?? "—", d.r ?? "—", d.Q ?? UNKNOWN, remark])) wrong(`${path}.table.rows[${i}]`, "рядок не відповідає зоні");
+    });
+    const known = items.filter((x) => x.results.Q !== null), sum = (key) => known.reduce((total, x) => total + x.results[key], 0), [q, area] = summary.values;
+    const label = items.length === 1 || !known.length ? "Q" : known.length === items.length ? "Q усієї покрівлі" : `Q лише ${known.length} з ${items.length} зон`;
+    const fine = known.length ? summary.values.length === 2 && q.key === "Q" && q.unit === "л/с" && area.key === "F" && area.label === "F" && area.unit === "м²" : summary.values.length === 1 && q.key === "Q" && q.text === UNKNOWN && !q.unit;
+    if (!fine || q.label !== label) wrong(path + ".summary.values", "підсумок не відповідає зонам");
+    if (known.length) { checkNumbers(q.text, [shown(sum("Q"), 0, 0.005)], path + ".summary.values.Q"); checkNumbers(area.text, [shown(sum("F"), 5e-8)], path + ".summary.values.F"); }
+  }
+
+  // Походження дощу словами: ті самі рядки в перегляді редакції та у звіті.
+  const ORIGIN_PLACE = { project: "з картки проєкту", object: "задано для об’єкта", own: "вибрано самостійно" };
+  const ORIGIN_CHOICE = { confirmed: "запис таблиці А.1 однозначно відповідає місцю будівництва", engineer: "запис таблиці А.1 вибрав інженер", manual: "значення введено вручну" };
+  const originRows = (origin) => !origin ? [] : [
+    ["Місце, для якого взято дощ", origin.code ? [origin.name, `код КАТОТТГ ${origin.code}`, origin.point && `точка будівництва ${coordinates(origin.point)}`, ORIGIN_PLACE[origin.place]].filter(Boolean).join(", ") : "не вказано"],
+    ["Як визначено параметри дощу", ORIGIN_CHOICE[origin.choice]]
+  ];
   // Незаповнена зона, різний дощ у зонах, витрата без K або число, яке не випливає з інших, не потрапляють у редакцію.
   function checkRoofSnapshot(snapshot, path) {
     const { items, summary } = snapshot, count = (state) => items.filter((x) => x.state === state).length, undefinedCount = count("undefined");
@@ -228,9 +373,10 @@ const VKProjects = (() => {
       if (canonicalJson(inputs.rain) !== canonicalJson(items[0].inputs.rain)) wrong(where + ".inputs.rain", "дощ має бути однаковий для всіх зон");
       const { origin, mode } = inputs.rain;
       if (origin && ((origin.choice === "manual") !== (mode === "manual") || origin.place !== "own" && origin.code === null || origin.point && origin.code === null)) wrong(where + ".inputs.rain.origin", "походження не відповідає параметрам дощу");
-      checkRoofNumbers(item, where);
+      checkRoofItem(item, where);
     });
     if (summary.warningCount !== items.length - count("passed") || summary.failedCount !== count("failed") || summary.undefinedCount !== undefinedCount || summary.manualCheckCount !== count("manual") + undefinedCount) wrong(path + ".summary", "лічильники не відповідають станам зон");
+    if (items.every((x) => Object.hasOwn(ROOF_RULES, x.methodVersion))) checkRoofTotals(snapshot, path);
   }
 
   // Схеми ділянок підключених калькуляторів. dataVersion — найновіша відома версія структури даних калькулятора.
@@ -1042,5 +1188,5 @@ const VKProjects = (() => {
     try { return await navigator.storage.estimate(); } catch { return null; }
   }
 
-  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, siteText, coordinates, supports, viewSnapshot, viewSummary, NEWER_CALCULATION, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
+  return Object.freeze({ open, readFile, recoveryFile, canonicalJson, sha256, newId, activeDrafts, holdEditor, isCompareMessage, siteText, coordinates, originRows, supports, viewSnapshot, viewSummary, NEWER_CALCULATION, requestPersistence, storageEstimate, ProjectsError, LIMITS, MIGRATIONS: Object.freeze([...MIGRATIONS]) });
 })();

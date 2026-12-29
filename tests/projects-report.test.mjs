@@ -232,9 +232,19 @@ test("дощовий стік з покрівлі: зони, дощ, хід ро
   assert.doesNotMatch(note, /вимоги ДБН виконано|відповідає (нормам|ДБН)|\bnull\b|undefined|NaN/);
   await done(page);
 
+  // Окремо таблиця й записка: ті самі числа.
+  const short = await project([calc("Дах", roof)], { name: "Види" });
+  for (const [mode, count, expected] of [["table", 1, "альбомна"], ["note", 2, "книжкова"]]) {
+    await report(short, mode, count);
+    assert.deepEqual((await kinds(short)).map(([x]) => x), ["книжкова", expected]);
+    const text = plain(await short.locator("#projectReport").textContent());
+    for (const item of roof.items) if (item.display.Q) for (const key of ["F", "K", "Q"]) has(text, item.display[key]);
+    await done(short);
+  }
+
   // Після збереження місце проєкту змінили: титул називає обидва місця, числа лишаються.
   const at = (code, name) => ({ code, name, category: "", region: "", raion: "", hromada: "", lat: 48.6191, lon: 22.2716, point: null, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] }), rainAt = { ...roof.items[0].inputs.rain, origin: { name: "Ужгород", code: "UA21100230010016545", point: null, place: "project", choice: "confirmed" } };
-  const own = { ...roof, items: roof.items.map((x) => ({ ...x, inputs: { ...x.inputs, rain: rainAt } })) }, warning = "Місце змінилося. «Дах»: параметри дощу взято для «Ужгород», а в картці проєкту тепер вказано «Бровари». Числа розрахунку відповідають попередньому місцю.";
+  const own = { ...roof, items: roof.items.map((x) => ({ ...x, inputs: { ...x.inputs, rain: rainAt }, rows: [...x.rows, ["Місце, для якого взято дощ", "Ужгород, код КАТОТТГ UA21100230010016545, з картки проєкту"], ["Як визначено параметри дощу", "запис таблиці А.1 однозначно відповідає місцю будівництва"]] })) }, warning = "Місце змінилося. «Дах»: параметри дощу взято для «Ужгород», а в картці проєкту тепер вказано «Бровари». Числа розрахунку відповідають попередньому місцю.";
   for (const [code, name, expected] of [["UA21100230010016545", "Ужгород", false], ["UA32060050010081797", "Бровари", true]]) {
     const placed = await project([calc("Дах", own)], { name });
     await placed.evaluate(async ([name, site]) => { const s = await VKProjects.open(); const { id } = (await s.listProjects()).find((x) => x.name === name), { project } = await s.getProject(id); await s.setSite(id, project.metaVersion, { site }); s.close(); }, [name, at(code, name)]);
@@ -245,14 +255,19 @@ test("дощовий стік з покрівлі: зони, дощ, хід ро
   }
 
   // 24 зони, ручний дощ, однакові зони: дивимося, що нічого не губиться й не виходить за край аркуша.
+  // Редакцію складає сам калькулятор: вигадані тексти сховище не прийняло б.
   const rain = { ...roof.items[0].inputs.rain, mode: "manual", name: "Селище", currentName: "", region: "", dataset: "", verified: "", source: "Лист гідрометеоцентру", q20Text: "104", nText: "0,69", gamma: null, mr: null, n1: null, n2: null, n4: null };
-  const items = Array.from({ length: 24 }, (_, i) => ({ ...roof.items[0], itemId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `Зона ${i} ${LONG}`, inputs: { ...roof.items[0].inputs, rain }, adopted: { ...roof.items[0].adopted, place: "Селище" } }));
-  const many = { ...roof, items, notices: ["Зони мають однакові дані."], summary: { ...roof.summary, itemCount: 24, warningCount: 0, failedCount: 0, manualCheckCount: 0, undefinedCount: 0 }, table: { ...roof.table, rows: items.map((x) => [x.title, ...roof.table.rows[0].slice(1)]) } };
+  await context.route("**/calculators/roof-runoff.html", (route) => route.fulfill({ contentType: "text/html", body: readFileSync(new URL("calculators/roof-runoff.html", root), "utf8").replace("VKRoofRunoff.connect({", "window.adapter = VKRoofRunoff.connect(window.host = {") }));
+  const maker = await context.newPage();
+  await maker.goto(ORIGIN + "/calculators/roof-runoff.html");
+  const many = await maker.evaluate((list) => { host.setRecords(list); return adapter.createSnapshot(); }, Array.from({ length: 24 }, (_, i) => ({ itemId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, inputs: { ...roof.items[0].inputs, name: `Зона ${i} ${LONG}`.trim(), rain } }))), { items } = many;
+  await maker.close();
+  assert.ok(many.notices.length);
   const big = await project([calc("Великий дах", many)], { name: "Великий" });
   await report(big);
   const text = await textOf(big);
   for (const x of items) has(text, x.title);
-  has(text, "Селище, введено вручну"); has(text, "Лист гідрометеоцентру"); has(text, "Зони мають однакові дані.");
+  has(text, "Селище, введено вручну"); has(text, "Лист гідрометеоцентру"); for (const x of many.notices) has(text, x);
   assert.doesNotMatch(text, /таблиця А\.1 ДБН В\.2\.5-75:2013; q₂₀/);
   await big.emulateMedia({ media: "print" });
   const outside = await big.locator("#projectReport .vkr-page").evaluateAll((all) => all.flatMap((x) => { const edge = x.getBoundingClientRect().right + 1; return [...x.querySelectorAll("*")].filter((y) => y.getBoundingClientRect().right > edge).map((y) => y.textContent.slice(0, 60)); }));

@@ -64,7 +64,7 @@ const VKRoofRunoff = typeof VKProjectCalculator === "undefined" ? undefined : ((
   // ID перевірки → [назва, на що спирається]. Порожній перелік: власне застереження калькулятора.
   const CHECKS = {
     "k-undefined": ["Коефіцієнт K", ["dbn64-fig1"]], "k-vertical": ["Нижня частина графіка", ["dbn64-fig1"]], "flat-slope": ["Умови покрівлі й ухил", ["dbn64-t18"]], "slope-small": ["Ухил", []],
-    "rain-manual": ["Параметри дощу", ["user"]], "inlet-single": ["Кількість воронок", ["dbn64-22.1.5"]], "inlets": ["Продуктивність воронок", ["dbn64-22.1.11"]], "inlet-document": ["Документ на воронку", ["dbn64-22.1.11"]]
+    "rain-manual": ["Параметри дощу", ["user"]], "inlet-single": ["Кількість воронок", ["dbn64-22.1.5"]], "inlets": ["Продуктивність воронок", ["dbn64-22.1.11"]], "inlet-source": ["Документ на воронку", ["dbn64-22.1.11"]]
   };
   const TITLES = { ok: INLETS_OK, warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
   const STATES = {
@@ -81,14 +81,6 @@ const VKRoofRunoff = typeof VKProjectCalculator === "undefined" ? undefined : ((
     return { id, label, cls: state, title: id === "k-undefined" ? "Не визначено" : TITLES[state], detail: text, source: references.length ? sourceText(references).join("; ") : "Застереження калькулятора, не норма", references: [...references] };
   }
   const placeOf = (rain) => !rain.name ? rain.mode === "manual" ? "Населений пункт не вказано" : "" : rain.mode === "manual" ? rain.name : `${VKPlaces.recordName(rain)}, ${rain.region}`;
-
-  // Походження дощу словами: ті самі рядки в перегляді редакції та у звіті.
-  const ORIGIN_PLACE = { project: "з картки проєкту", object: "задано для об’єкта", own: "вибрано самостійно" };
-  const ORIGIN_CHOICE = { confirmed: "запис таблиці А.1 однозначно відповідає місцю будівництва", engineer: "запис таблиці А.1 вибрав інженер", manual: "значення введено вручну" };
-  const originRows = (origin) => !origin ? [] : [
-    ["Місце, для якого взято дощ", origin.code ? [origin.name, `код КАТОТТГ ${origin.code}`, origin.point && `точка будівництва ${VKProjects.coordinates(origin.point)}`, ORIGIN_PLACE[origin.place]].filter(Boolean).join(", ") : "не вказано"],
-    ["Як визначено параметри дощу", ORIGIN_CHOICE[origin.choice]]
-  ];
 
   function parametersOf({ input: x, risk, zone }, rain) {
     const list = [], manual = rain.mode === "manual";
@@ -132,7 +124,7 @@ const VKRoofRunoff = typeof VKProjectCalculator === "undefined" ? undefined : ((
       state, status: STATES[state] + ".", checks, reading: { mode: z.k.mode, reason: z.k.reason, text: z.k.value === null ? RoofRunoff.whyNoK(z.k.reason, z.B, x.n) : RoofRunoff.howK(z.k, x.n) }, inlets,
       parameters, steps, display, ...extra,
       rows: [
-        ["Населений пункт", adopted.place], ["Параметри дощу", `q₂₀ = ${sig(x.q20, 10)} л/(с·га), n₃ = ${fmt(x.n, 4)}${rain.mode === "manual" ? ", введено вручну" : ""}`], ...originRows(rain.origin), ["Площа покрівлі Fк", `${display.roofArea} м²`], ["Прилеглі стіни Fст", x.wallArea ? `${display.wallArea} м²` : "немає"],
+        ["Населений пункт", adopted.place], ["Параметри дощу", `q₂₀ = ${sig(x.q20, 10)} л/(с·га), n₃ = ${fmt(x.n, 4)}${rain.mode === "manual" ? ", введено вручну" : ""}`], ...VKProjects.originRows(rain.origin), ["Площа покрівлі Fк", `${display.roofArea} м²`], ["Прилеглі стіни Fст", x.wallArea ? `${display.wallArea} м²` : "немає"],
         ["Розрахункова площа F", `${display.F} м²`], ["Довжина стоку L", `${display.length} м`], ["Середній ухил I", `${display.slope} %`], ["Умови покрівлі", `${adopted.conditions}. Категорія ${adopted.category}, kR = ${display.kr}`],
         ["Параметр B", display.B], ["Коефіцієнт K", display.K ?? "не визначено"], ["Інтенсивність r", unit(display.r, "л/(с·м²)")], ["Витрата Q", unit(display.Q, "л/с")],
         ...(x.count !== null ? [["Кількість воронок", String(x.count)]] : []), ...(x.capacity !== null ? [["Продуктивність воронки за паспортом", `${fmt(x.capacity, 3)} л/с`]] : []), ...(inputs.inletNote.trim() ? [["Тип воронки й документ", inputs.inletNote.trim()]] : [])

@@ -78,7 +78,7 @@ async function prepare(projects) {
 const byKey = (page, key) => page.locator(`[data-key="${key}"]`);
 const inDialog = (page, name) => page.locator("#dialog").getByRole("button", { name, exact: true });
 const closed = (page) => page.waitForSelector("#dialog", { state: "hidden" });
-const said = (page, text) => page.waitForFunction((x) => document.getElementById("noticeText").textContent.includes(x), text);
+const said = (page, text) => page.waitForFunction((x) => document.getElementById("noticeText")?.textContent.includes(x), text);
 const names = (page) => page.locator("#projectList strong").allTextContents();
 const titles = (page) => page.locator(".calcs .name input").evaluateAll((all) => all.map((x) => x.value));
 const text = (page, selector) => page.locator(selector).innerText();
@@ -594,7 +594,7 @@ test("місце будівництва: вибір на карті, місце 
   assert.deepEqual(requests.filter((x) => /place=|point=|UA\d{17}|%D0%A2%D0%B0%D1%94|Таєм/.test(x.split("#")[0])), []);
 
   await byKey(page, "site-water").click();
-  await page.waitForFunction(() => document.getElementById("siteNow").textContent.includes("район"));
+  await page.waitForFunction(() => document.getElementById("siteNow")?.textContent.includes("район"));
   assert.match(await text(page, "#siteNow"), /Східниця, район IIIА/);
   assert.equal(await page.inputValue("#climate"), "3");
 });
@@ -634,7 +634,7 @@ test("район IIIБ, район V і суперечність із рисун
   const { page, ids } = await prepare([{ name: "Райони" }]), id = ids["Райони"];
   const map = async () => { await page.goto(PAGE + "#project=" + id); await ready(page); await byKey(page, "site").click(); await page.waitForURL("**/map.html#select"); };
   const take = async () => { await page.getByRole("button", { name: "Вибрати це місце" }).click(); await page.waitForURL("**/projects.html#project=*"); await said(page, "Місце будівництва:"); };
-  const water = async (now) => { await byKey(page, "site-water").click(); await page.waitForFunction((x) => document.getElementById("siteNow").textContent === x, now); return page.inputValue("#climate"); };
+  const water = async (now) => { await byKey(page, "site-water").click(); await page.waitForFunction((x) => document.getElementById("siteNow")?.textContent === x, now); return page.inputValue("#climate"); };
   await map(); await findPlace(page, "Ужгород", "Ужгород"); await take();
   assert.equal(await water("Ужгород, район IIIБ"), "3");
   await map(); await findPlace(page, "Сімферополь", "Сімферополь");

@@ -174,7 +174,7 @@ test("600 випадкових зон: форма, збережена редак
   assert.deepEqual(result.bad.slice(0, 5), []);
   assert.equal(Object.values(result.states).reduce((a, b) => a + b), 600);
   for (const state of ["passed", "failed", "manual", "caution", "undefined"]) assert.ok(result.states[state] > 0, `у наборі немає стану ${state}`);
-  assert.deepEqual(result.checks, ["flat-slope", "inlet-document", "inlet-single", "inlets", "k-undefined", "k-vertical", "rain-manual", "slope-small"]);
+  assert.deepEqual(result.checks, ["flat-slope", "inlet-single", "inlet-source", "inlets", "k-undefined", "k-vertical", "rain-manual", "slope-small"]);
   t.diagnostic(JSON.stringify(result.states));
 });
 
@@ -457,17 +457,19 @@ test("пошкоджений або новіший запис не прийма�
   assert.equal(await store(page, "async (s, text) => s.importFile(new Blob([text])).then(() => '', (e) => e.code)", JSON.stringify(file)), "newer-version");
 });
 
+// Змінює готову редакцію й пробує зберегти її напряму та відкрити з файла. Контрольну суму файла перераховано: відхилити має саме перевірка змісту.
+const attemptWith = (page, sample, change) => page.evaluate(async ([file, change]) => {
+  const { snapshot } = file.payload.revisions[0], s = await VKProjects.open(), attempt = (work) => work.then(() => "записано", (e) => e.message);
+  Function("x", change)(snapshot);
+  file.checksum.value = await VKProjects.sha256(VKProjects.canonicalJson(file.payload));
+  try { return [await attempt(s.createCalculation({ newProject: { name: "Проба" }, title: "А", snapshot })), await attempt(s.importFile(new Blob([JSON.stringify(file)]), { repeat: true }))]; } finally { s.close(); }
+}, [sample, change]);
+
 test("кожне збережене число сходиться з іншими: змінене окремо не записується й не відкривається з файла", async () => {
   const page = await open(PROJECTS), sample = JSON.parse(read("tests/data/projects/zrazok-pokrivlia-v1.vk-project.json")), { items } = sample.payload.revisions[0].snapshot;
   const full = items.findIndex((x) => x.results.load !== null && x.results.needed !== null), open0 = items.findIndex((x) => x.results.K === null), noPassport = items.findIndex((x) => x.inlets === "no-passport"), noInlets = items.findIndex((x) => x.inlets === "none");
   assert.ok([full, open0, noPassport, noInlets].every((x) => x >= 0));
-  // Контрольну суму файла перераховано: відхилити має саме перевірка чисел.
-  const attempt = (change) => page.evaluate(async ([file, change]) => {
-    const { snapshot } = file.payload.revisions[0], s = await VKProjects.open(), attempt = (work) => work.then(() => "записано", (e) => e.message);
-    Function("x", change)(snapshot);
-    file.checksum.value = await VKProjects.sha256(VKProjects.canonicalJson(file.payload));
-    try { return [await attempt(s.createCalculation({ newProject: { name: "Проба" }, title: "А", snapshot })), await attempt(s.importFile(new Blob([JSON.stringify(file)]), { repeat: true }))]; } finally { s.close(); }
-  }, [sample, change]);
+  const attempt = (change) => attemptWith(page, sample, change);
   const refused = async (change, reason) => { for (const message of await attempt(change)) assert.match(message, reason, change); };
   assert.deepEqual(await attempt(""), ["записано", "записано"]);
   const at = `x.items[${full}].results`;
@@ -481,11 +483,46 @@ test("кожне збережене число сходиться з іншим�
   await refused(`x.items[${noPassport}].results.needed = 1`, /results\.needed/);
   await refused(`x.items[${noInlets}].results.load = 1`, /results\.load/);
   // Введене, параметри звіту й висновок про воронки теж мають відповідати числам.
-  await refused(`x.items[${full}].inputs.roofArea = "2500"`, /не відповідає введеним даним/);
+  await refused(`x.items[${full}].inputs.roofArea = "2500"`, /results\.F \(число не відповідає/);
   await refused(`x.items[${full}].parameters.find((y) => y.id === "slope").value *= 2`, /не відповідає введеним даним/);
   await refused(`x.items[${full}].inlets = "none"`, /висновок про воронки/);
   // Похибка в останніх знаках не є розбіжністю.
   assert.deepEqual(await attempt(`for (const key of ["F", "B", "r", "Q", "load"]) ${at}[key] *= 1 + 1e-12`), ["записано", "записано"]);
+});
+
+test("тексти, параметри, кроки, таблиця й стан зони відповідають числам: суперечливий запис не зберігається й не відкривається", async (t) => {
+  const page = await open(PROJECTS), sample = JSON.parse(read("tests/data/projects/zrazok-pokrivlia-v1.vk-project.json")), { items } = sample.payload.revisions[0].snapshot;
+  const of = (state) => `x.items[${items.findIndex((x) => x.state === state)}]`, zone = of("failed"), p = (id) => `${zone}.parameters.find((y) => y.id === "${id}")`, step = (id) => `${zone}.steps.find((y) => y.id === "${id}")`, row = (name) => `${zone}.rows.find((y) => y[0] === "${name}")`;
+  // Стан видають за кращий і узгоджують лічильники, статус і рядок таблиці.
+  const passed = (at) => `${at}.state = "passed"; ${at}.status = "Витрату пораховано. Не виявлено зауважень у межах реалізованих перевірок."; const n = (s) => x.items.filter((y) => y.state === s).length; Object.assign(x.summary, { warningCount: x.items.length - n("passed"), failedCount: n("failed"), undefinedCount: n("undefined"), manualCheckCount: n("manual") + n("undefined") });`;
+  const damage = [
+    ...["roofArea", "F", "length", "slope", "kr", "B", "K", "r", "Q"].map((key) => [`display.${key}`, `${zone}.display.${key} = "1,23"`, new RegExp(`display\\.${key} \\(текст не відповідає збереженим числам`)]),
+    ["display.wallArea", `${zone}.display.wallArea = "50"`, /display\.wallArea/], ["display.Q без K", `${of("undefined")}.display.Q = "12"`, /display\.Q \(значення не визначено/], ["display.Q огрублено", `${zone}.display.Q = "49"`, /display\.Q/],
+    ...["roofArea", "wallArea", "length", "slope", "kr", "q20", "n", "inletCount", "inletCapacity"].map((id) => [`parameters.${id}.text`, `${p(id)}.text = "7,77"`, new RegExp(`parameters\\.${id}\\.text`)]),
+    ["одиниця параметра", `${p("length")}.unit = "мм"`, /parameters\.length\.unit/], ["джерело параметра", `${p("q20")}.reference = "dbn64-t18"`, /parameters\.q20\.reference/], ["примітка параметра", `${p("kr")}.note = "Категорія I"`, /parameters\.kr\.note/],
+    ...["roofArea", "wallArea", "kr", "q20", "n", "inletCapacity"].map((id) => [`вилучено параметр ${id}`, `${zone}.parameters = ${zone}.parameters.filter((y) => y.id !== "${id}")`, new RegExp(`parameters\\.${id} \\(немає обов'язкового параметра`)]),
+    ["продубльовано параметр", `${zone}.parameters.push({ ...${p("slope")} })`, /parameters \(ID повторюється/], ["зайвий параметр", `${of("passed")}.parameters.push({ ...${p("inletCount")} })`, /parameters\.inletCount \(зайвий параметр/],
+    ["steps: підстановка F", `${step("F")}.substitution = ${step("F")}.substitution.replace("900", "800")`, /steps\.F\.substitution/], ["steps: підстановка B", `${step("B")}.substitution = ${step("B")}.substitution.replace("·30²", "·20²")`, /steps\.B\.substitution/], ["steps: підстановка r", `${step("r")}.substitution = ${step("r")}.substitution.replace("2,61", "2,16")`, /steps\.r\.substitution/],
+    ["steps: підстановка Q", `${step("Q")}.substitution = ${step("Q")}.substitution.replace("= 2·", "= 1·")`, /steps\.Q\.substitution/], ["steps: підстановка K", `${step("K")}.substitution = "Між ізолініями K = 1,2 (B = 30) і K = 1,1 (B = 50) за n = 0,69"`, /steps\.K\.substitution/],
+    ...["F", "B", "K", "r", "Q"].map((id) => [`steps: результат ${id}`, `${step(id)}.result = "1,5"`, new RegExp(`steps\\.${id}\\.result`)]), ["steps: вилучено крок", `${zone}.steps.pop()`, /steps \(кроки не відповідають/],
+    ["пояснення K", `${zone}.reading.text = "між ізолініями K = 1,2 (B = 30) і K = 1,1 (B = 50) за n = 0,69"; ${step("K")}.substitution = "М" + ${zone}.reading.text.slice(1)`, /reading \(пояснення не відповідає/],
+    ...["Параметри дощу", "Площа покрівлі Fк", "Прилеглі стіни Fст", "Розрахункова площа F", "Довжина стоку L", "Середній ухил I", "Параметр B", "Коефіцієнт K", "Інтенсивність r", "Витрата Q", "Кількість воронок", "Продуктивність воронки за паспортом"].map((name) => [`rows: ${name}`, `${row(name)}[1] = "3,21"`, new RegExp(`rows\\.${name}`)]),
+    ["rows: вилучено рядок", `${zone}.rows.pop()`, /rows \(рядки/], ["rows: продубльовано рядок", `${zone}.rows[1] = ${zone}.rows[2]`, /rows \(рядки/],
+    ["таблиця: Q", `x.table.rows[${items.findIndex((x) => x.state === "failed")}][10] = "1,5"`, /table\.rows\[\d\]/], ["таблиця: застереження", `x.table.rows[${items.findIndex((x) => x.state === "failed")}][11] = "Не виявлено зауважень у межах реалізованих перевірок"`, /table\.rows/], ["таблиця: одиниця", `x.table.columns[10].unit = "м³/с"`, /table \(таблиця/],
+    ["підсумок Q", `x.summary.values[0].text = "55"`, /summary\.values\.Q/], ["підсумок F", `x.summary.values[1].text = "55"`, /summary\.values\.F/], ["підсумок видано за повний", `x.summary.values[0].label = "Q усієї покрівлі"`, /summary\.values/],
+    ...["caution", "failed", "manual"].map((state) => [`passed замість ${state}, застереження лишилися`, passed(of(state)), /state \(стан зони не відповідає її застереженням/]), ["passed замість undefined", passed(of("undefined")), /витрата не відповідає коефіцієнту K/],
+    ["passed і вилучене застереження", `${of("caution")}.checks = ${of("caution")}.checks.filter((y) => y.cls !== "warn"); ${passed(of("caution"))}`, /checks\.inlet-single \(немає обов'язкового застереження/], ["рівень застереження знижено", `${of("caution")}.checks.find((y) => y.cls === "warn").cls = "info"; ${passed(of("caution"))}`, /рівень застереження/],
+    ["недостатні воронки названо достатніми", `const c = ${zone}.checks.find((y) => y.id === "inlets"); c.cls = "ok"; c.title = "Паспортна продуктивність за прийнятим розподілом — достатня"; ${passed(zone)}`, /рівень застереження/], ["числа в застереженні", `const c = ${zone}.checks.find((y) => y.id === "inlets"); c.detail = c.detail.replace("24,43", "4,43")`, /checks\.inlets\.detail/],
+    ["вигадане застереження", `${of("passed")}.checks.push({ ...${of("caution")}.checks.find((y) => y.id === "inlet-single") })`, /застереження не відповідає даним зони/], ["статус не того стану", `${zone}.status = "Витрату пораховано, є застереження."`, /status \(текст не відповідає стану/],
+    ["inlets", `${zone}.inlets = "ok"`, /висновок про воронки/], ["infos", `${zone}.infos = ["Усе перевірено."]`, /infos \(примітки/], ["warnings", `${zone}.warnings = [{ cls: "warn", text: "Зайве" }]`, /infos \(примітки/], ["лічильник", "x.summary.warningCount -= 1", /лічильники не відповідають станам/]
+  ];
+  for (const [name, change, reason] of damage) {
+    const [saved, opened] = await attemptWith(page, sample, change);
+    assert.match(saved, reason, `${name}: збереження`); assert.match(opened, reason, `${name}: файл`);
+  }
+  t.diagnostic(`відхилено під час збереження й відкриття: ${damage.length}: ${damage.map(([name]) => name).join("; ")}`);
+  // Інший браузер може ставити між тисячами інший пробіл: це той самий запис.
+  for (const space of ["\\u202f", " "]) assert.deepEqual(await attemptWith(page, sample, `Object.assign(x, JSON.parse(JSON.stringify(x).replace(/\\u00a0/g, "${space}")))`), ["записано", "записано"]);
 });
 
 test("походження дощу: місце, точка, джерело й спосіб вибору лежать у кожній зоні; без походження запис теж відкривається", async () => {
