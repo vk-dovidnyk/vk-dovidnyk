@@ -222,9 +222,10 @@ test("збереження, нова редакція, повернення: з�
   await again.click("#example");
   await again.click("#reset");
   assert.equal(await local(again), before);
+  // Адреса змінюється ще до перезавантаження, тому чекаємо саме на нову сторінку: у ній позначки вже немає.
+  await again.evaluate(() => { window.beforeReturn = true; });
   await barButton(again, "Повернутися до звичайного розрахунку").click();
-  await again.waitForFunction(() => !location.hash);
-  await again.waitForLoadState();
+  await again.waitForFunction(() => !window.beforeReturn && !location.hash && document.readyState === "complete");
   assert.equal(await again.inputValue("#zoneName"), "Прибудова");
   assert.equal((await snapshotOf(again)).items.length, 2);
 });
@@ -329,7 +330,8 @@ test("місце з картки проєкту: пункт підставляє
   const projects = await open(PROJECTS), id = await store(projects, "async (s, site) => { await s.createProject({ name: 'Інший' }); const { project } = await s.createProject({ name: 'Склад' }); await s.setSite(project.id, project.metaVersion, { site }); await s.createProject({ name: 'Останній' }); return project.id; }", UZHHOROD);
   await projects.goto(`${PROJECTS}#project=${id}`);
   await projects.reload();
-  await projects.getByRole("link", { name: "Дощовий стік з покрівлі", exact: true }).last().click();
+  // Загальне посилання на калькулятор має таку саму назву, тому беремо те, що несе місце проєкту.
+  await projects.locator(`main a[href*="place="][href*="project=${id}"]`, { hasText: /^Дощовий стік з покрівлі$/ }).click();
   await projects.waitForSelector("#placeNote:not([hidden])");
   assert.match(await flat(projects, "#placeNote"), /^Місце будівництва: Ужгород, .*Параметри дощу взято для цього місця\.$/);
   assert.equal(await projects.inputValue("#city"), "Ужгород");
