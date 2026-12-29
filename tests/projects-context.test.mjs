@@ -409,6 +409,6 @@ test("проєкт і об'єкт у кожному друкованому зв�
   assert.equal(name, "surface-drainage-results.csv");
   await pick(page, "Проєкт <1>", "Будівля 1");
   const [named, same] = await file();
-  assert.equal(named, "surface-drainage-results, Проєкт 1, Будівля 1.csv");
+  assert.equal(named, "surface-drainage-results_Проєкт_1_Будівля_1.csv");
   assert.equal(same, csv);
 });

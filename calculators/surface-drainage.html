@@ -79,7 +79,7 @@
 </div></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-context.js?v=0645be14"></script>
+<script src="../assets/projects-context.js?v=3fc8a87b"></script>
 <script>
 (function(){
 'use strict';
@@ -220,7 +220,7 @@ function zoomPlan(k,x=canvas.clientWidth/2,y=canvas.clientHeight/2){scale*=k;off
 $('planTab').onclick=()=>setView('plan');$('threeTab').onclick=()=>setView('3d');function setView(v){viewMode=v;$('planTab').setAttribute('aria-pressed',String(v==='plan'));$('threeTab').setAttribute('aria-pressed',String(v==='3d'));draw()}
 $('flowBtn').onclick=()=>{if(!model){setStatus('Спершу відкрийте поверхню або приклад.',true);return}anim=!anim;$('flowBtn').classList.toggle('active',anim);$('flowBtn').textContent=anim?'Зупинити анімацію':'Анімація стоку';if(anim){if(!model.flowPaths?.length){setStatus('Для цієї поверхні не побудовано ліній стоку.',true);anim=false;$('flowBtn').classList.remove('active');$('flowBtn').textContent='Анімація стоку';return}animate()}};function animate(){if(!anim)return;animFrame=(animFrame+1)%100000;draw();animRequest=requestAnimationFrame(animate)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=e.deltaY<0?1.1:.9;if(viewMode==='3d')zoom3d=Math.max(.08,Math.min(12,zoom3d*factor));else zoomPlan(factor,e.offsetX,e.offsetY);draw()},{passive:false});canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y,rx:rot.x,ry:rot.y};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(viewMode==='3d'){rot.y=drag.ry+dx*.008;rot.x=Math.max(-1.4,Math.min(1.4,drag.rx+dy*.008))}else{offset.x=drag.ox+dx;offset.y=drag.oy+dy}draw()});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
-function csv(){const rows=[['ID','X_East_m','Y_North_m','Z_m','Depth_m','Area_m2','Volume_m3','Spill_elevation_m','Catchment_m2']];basins.forEach(b=>{const p=model.pts[b.low];rows.push([b.id,p.x,p.y,p.z,b.depth,b.area,b.volume,b.spill,b.catchment])});const blob=new Blob(['\uFEFF'+rows.map(r=>r.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=['surface-drainage-results',projectContext?.fileLabel()].filter(Boolean).join(', ')+'.csv';a.click();URL.revokeObjectURL(url)}$('csvBtn').onclick=csv;
+function csv(){const rows=[['ID','X_East_m','Y_North_m','Z_m','Depth_m','Area_m2','Volume_m3','Spill_elevation_m','Catchment_m2']];basins.forEach(b=>{const p=model.pts[b.low];rows.push([b.id,p.x,p.y,p.z,b.depth,b.area,b.volume,b.spill,b.catchment])});const blob=new Blob(['\uFEFF'+rows.map(r=>r.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=['surface-drainage-results',projectContext?.fileLabel()].filter(Boolean).join('_')+'.csv';a.click();URL.revokeObjectURL(url)}$('csvBtn').onclick=csv;
 })();
 </script>
 </body></html>

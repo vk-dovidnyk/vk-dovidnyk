@@ -12,7 +12,7 @@
 //   current()     { mode: "quick" | "project", locked, project: { id, name } | null, object, place }
 //                 place: { code, point, decisions: [{ id, value }], from: "object" | "project" | "own" } | null
 //   lines()       рядки для звіту: [["Проєкт", …], ["Об’єкт", …]]; без проєкту порожньо
-//   fileLabel()   те саме для назви файла, без недозволених символів
+//   fileLabel()   те саме для назви файла, без недозволених символів і пробілів: частина браузерів сама міняє їх на «_»
 //   renewName()   поле назви для звіту знову заповнюється саме (після «Скинути» чи «Показати приклад»)
 //   show(x)       відкрито збережений розрахунок або чернетку: { project, object } беруться із запису й тут не змінюються
 //   reload()      перечитати проєкти, наприклад після збереження
@@ -247,7 +247,7 @@ const VKProjectContext = (() => {
     }
 
     const lines = () => (state.project ? [["Проєкт", state.project.name], ["Об’єкт", field ? field.value.trim() : state.object]].filter(([, text]) => text) : []);
-    const fileLabel = () => lines().map(([, text]) => plain(text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")).slice(0, 60)).filter(Boolean).join(", ");
+    const fileLabel = () => lines().map(([, text]) => plain(text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")).slice(0, 60).trim().replace(/ /g, "_")).filter(Boolean).join("_");
     function show(record) {
       Object.assign(state, { ready: true, project: record.project, object: record.object, objects: record.object ? [record.object] : [] });
       draw();
