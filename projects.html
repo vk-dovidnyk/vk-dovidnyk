@@ -126,17 +126,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
-<script src="assets/projects.js?v=f3231621"></script>
-<script src="assets/projects-report.js?v=a32e1b57"></script>
+<script src="assets/projects.js?v=6288689f"></script>
+<script src="assets/water-consumption-core.js?v=b957af88"></script>
+<script src="assets/water-consumption-report.js?v=e948f227"></script>
+<script src="assets/projects-report.js?v=74654944"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
 (() => {
   "use strict";
-  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" }, "sewer-hydraulics": { name: "Самопливна каналізація", page: "calculators/sewer-hydraulics.html" }, "roof-runoff": { name: "Дощовий стік з покрівлі", page: "calculators/roof-runoff.html", items: ["зона", "зони", "зон"] } };
+  const CALCULATORS = { "water-pressure": { name: "Напірний водопровід", page: "calculators/water-pressure.html" }, "sewer-hydraulics": { name: "Самопливна каналізація", page: "calculators/sewer-hydraulics.html" }, "roof-runoff": { name: "Дощовий стік з покрівлі", page: "calculators/roof-runoff.html", items: ["зона", "зони", "зон"] }, "water-consumption": { name: "Водоспоживання", page: "calculators/water-consumption-dbn-64.html", items: ["об’єкт", "об’єкти", "об’єктів"] } };
   const FIELDS = [["name", "Назва проєкту"], ["code", "Шифр"], ["client", "Замовник"], ["place", "Адреса чи ділянка"], ["author", "Виконавець"], ["note", "Примітка"]];
   const $ = (id) => document.getElementById(id);
-  const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => x !== null && x !== "" && x !== false)); return node; };
+  const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.flat().filter((x) => (x ?? "") !== "" && x !== false)); return node; };
   // data-key повертає фокус клавіатури на ту саму кнопку після оновлення списку.
   const keyed = (node, key) => { node.dataset.key = key; return node; };
   const button = (text, onclick, { className = "btn", key, label } = {}) => { const node = el("button", { type: "button", className, onclick }, text); if (label) node.setAttribute("aria-label", label); return key ? keyed(node, key) : node; };
@@ -144,7 +146,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const day = (date) => new Date(date).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" });
   const when = (date) => new Date(date).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
-  // Одиниця розрахунку: у більшості калькуляторів це ділянка, у покрівлі зона.
+  // Одиниця розрахунку: у більшості калькуляторів це ділянка, у покрівлі зона, у водоспоживанні весь об'єкт.
   const SEGMENT = ["ділянка", "ділянки", "ділянок"], wordsOf = (id) => (Object.hasOwn(CALCULATORS, id) && CALCULATORS[id].items) || SEGMENT;
   const segments = (n, id) => plural(n, ...wordsOf(id)), revisions = (n) => plural(n, "редакція", "редакції", "редакцій");
   const calculations = (n) => plural(n, "розрахунок", "розрахунки", "розрахунків"), projectsOf = (n) => plural(n, "проєкт", "проєкти", "проєктів");
@@ -262,7 +264,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 
   function resultOf(summary, calculatorId) {
     if (!summary) return ["—"];
-    const { itemCount, warningCount, failedCount, manualCheckCount, undefinedCount = 0, values } = summary;
+    const { itemCount, warningCount, failedCount, manualCheckCount, undefinedCount = 0, partialCount, values } = summary;
     // Одиниця не відривається від числа й не ділиться на два рядки.
     const unit = (x) => x.unit && "\u00a0" + x.unit.replace("/", "/\u2060"), out = [], text = (x) => `${x.label} = ${x.text}${unit(x)}`, [a, b] = values;
     if (itemCount === 1) out.push(...values.flatMap((x, i) => [...(i ? [el("br")] : []), el("span", {}, text(x))]));
@@ -274,7 +276,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     if (failedCount !== undefined && manualCheckCount !== undefined) {
       const rows = [["Не виконано вимоги", failedCount], ["Витрату не визначено", undefinedCount], ["Перевірити вручну", manualCheckCount - undefinedCount], ["Є застереження", warningCount - failedCount - manualCheckCount]];
       out.push(...rows.filter(([, n]) => n > 0).map(([label, n]) => el("span", { className: "sub warn" }, `${label}: ${n}`)));
-    } else if (warningCount) out.push(el("span", { className: "sub warn" }, itemCount === 1 ? "Є застереження" : `Із застереженнями: ${warningCount}`));
+    } else if (partialCount) out.push(el("span", { className: "sub warn" }, "Результат неповний"));
+    else if (warningCount) out.push(el("span", { className: "sub warn" }, itemCount === 1 ? "Є застереження" : `Із застереженнями: ${warningCount}`));
     return out;
   }
 
@@ -309,14 +312,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   const siteOf = (project, object) => (object === null ? project.site : project.objectSites?.find((x) => x.object === object)?.site) ?? null;
   // Адреса сторінки з готовим місцем: код пункту, точка й рішення інженера стоять після # і на сервер не надсилаються.
   const siteHash = (x) => "#" + new URLSearchParams({ place: x.code, ...(x.point && { point: `${x.point.lat},${x.point.lon}` }), ...(x.decisions.length && { set: x.decisions.map((d) => `${d.id}:${d.value}`).join(";") }) });
-  // Калькулятор покрівлі вміє зберігати в проєкт, тому разом із місцем знає, який проєкт і об'єкт запропонувати.
-  const roofUrl = (x, project, object = null) => `calculators/roof-runoff.html${siteHash(x)}&${new URLSearchParams({ project: project.id, ...(object && { object }) })}`;
+  // Ці калькулятори вміють зберігати в проєкт, тому разом із місцем знають, який проєкт і об'єкт запропонувати.
+  const placeUrl = (calculatorId, x, project, object = null) => `${CALCULATORS[calculatorId].page}${siteHash(x)}&${new URLSearchParams({ project: project.id, ...(object && { object }) })}`;
+  const roofUrl = (...args) => placeUrl("roof-runoff", ...args), waterUrl = (...args) => placeUrl("water-consumption", ...args);
   function siteBlock(project) {
     const { site } = project, choose = button(site ? "Змінити місце" : "Вибрати місце на карті", () => chooseSite(null), { key: "site" });
     const link = (text, href, key) => keyed(el("a", { className: "btn", href }, text), key);
     return el("div", { className: "site" },
       el("div", {}, el("h3", {}, "Місце будівництва"), ...(site ? siteLines(site) : [line("small", "Не вибрано. За місцем визначаються параметри дощу, кліматичний район та інші дані з норм.")])),
-      el("div", { className: "actions" }, site && link("Характеристики місця", "map.html" + siteHash(site), "site-map"), site && link("Водоспоживання", "calculators/water-consumption-dbn-64.html" + siteHash(site), "site-water"), site && link("Дощовий стік з покрівлі", roofUrl(site, project), "site-roof"), choose,
+      el("div", { className: "actions" }, site && link("Характеристики місця", "map.html" + siteHash(site), "site-map"), site && link("Водоспоживання", waterUrl(site, project), "site-water"), site && link("Дощовий стік з покрівлі", roofUrl(site, project), "site-roof"), choose,
         site && button("Прибрати", () => storeSite(null, null), { key: "site-remove", label: "Прибрати місце будівництва" })));
   }
   const siteLines = (x) => [line("", VKProjects.siteText(x)), x.point && line("small", `Точка будівництва: ${VKProjects.coordinates(x.point)}`), ...x.decisions.map((d) => line("small", `Вибрано інженером: ${d.text}`))].filter(Boolean);
@@ -325,6 +329,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     return el("span", { className: "object-site" }, own ? `Місце: ${VKProjects.siteText(own)}` : "Місце: як у проєкті", " ",
       button(own ? "Змінити" : "Інше місце", () => chooseSite(object), { className: "link", key: `site:${object}`, label: `Вибрати місце об’єкта ${quoted(object)}` }),
       own && keyed(el("a", { className: "link", href: "map.html" + siteHash(own), ariaLabel: `Характеристики місця об’єкта ${quoted(object)}` }, "Характеристики"), `site-map:${object}`),
+      own && keyed(el("a", { className: "link", href: waterUrl(own, state.project, object), ariaLabel: `Водоспоживання для об’єкта ${quoted(object)}` }, "Водоспоживання"), `site-water:${object}`),
       own && keyed(el("a", { className: "link", href: roofUrl(own, state.project, object), ariaLabel: `Дощовий стік з покрівлі для об’єкта ${quoted(object)}` }, "Дощовий стік"), `site-roof:${object}`),
       own && button("Як у проєкті", () => storeSite(object, null), { className: "link", key: `site-remove:${object}`, label: `Для об’єкта ${quoted(object)} взяти місце проєкту` }));
   }

@@ -379,6 +379,295 @@ const VKProjects = (() => {
     if (items.every((x) => Object.hasOwn(ROOF_RULES, x.methodVersion))) checkRoofTotals(snapshot, path);
   }
 
+  /* ----- Водоспоживання: один запис — увесь водний баланс об'єкта. Опис: docs/water-consumption/PROJECTS_SPEC.md ----- */
+
+  const STREAMS = ["tot", "hot", "cold"], DAY = 1440, HOUR = 60;
+  const streamsOf = (type) => record(same("tot hot cold", type)), FLOW = streamsOf(NUMBER), MAYBE = nullable(NUMBER), FLOW_MAYBE = streamsOf(MAYBE);
+  const CLOCK = check((v) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "має бути час 08:00"), ENTRY_ID = check((v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v), "має бути ID запису");
+  const byKind = (types) => (value, path, replaced) => Object.hasOwn(types, value?.kind) ? types[value.kind](value, path, replaced) : wrong(path + ".kind", "дозволено: " + Object.keys(types).join(", "));
+  // Кількість приладів за рядками таблиці А.3: рядок → штук.
+  const COUNTS = (value, path) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) wrong(path, "має бути запис");
+    return Object.fromEntries(Object.entries(value).map(([code, n]) => /^\d{1,3}$/.test(code) ? [code, COUNT(n, `${path}.${code}`)] : wrong(`${path}.${code}`, "невідоме поле")));
+  };
+  const WATER_USER = {
+    id: ENTRY_ID, title: NAME, code: nullable(COUNT), qty: MAYBE, hours: MAYBE, start: nullable(CLOCK), shifts: list(record({ people: MAYBE, start: nullable(CLOCK), hours: MAYBE }), 100),
+    basis: oneOf("U", "N"), n: FLOW_MAYBE, food: nullable(record(same("seats m hours psi", MAYBE)))
+  };
+  const WATER_ENTRY = byKind({
+    consumer: record({ kind: oneOf("consumer"), ...WATER_USER }),
+    custom: record({ kind: oneOf("custom"), ...WATER_USER, ...same("name unit source", TEXT), ...same("total hot factor", MAYBE) }),
+    showers: record({ kind: oneOf("showers"), id: ENTRY_ID, title: NAME, installed: MAYBE, cycles: list(record({ used: MAYBE, together: MAYBE, start: nullable(CLOCK), minutes: MAYBE }), 100), q0: FLOW_MAYBE }),
+    watering: record({ kind: oneOf("watering"), id: ENTRY_ID, title: NAME, code: COUNT, ...same("area norm times minutes ls", MAYBE), starts: list(CLOCK, 24), daily: BOOL, peak: BOOL }),
+    pool: record({ kind: oneOf("pool"), id: ENTRY_ID, title: NAME, ...same("volume percent hours ls fillHours", MAYBE), start: nullable(CLOCK), daily: BOOL, peak: BOOL }),
+    fixtures: record({ kind: oneOf("fixtures"), id: ENTRY_ID, title: NAME, building: TEXT, counts: COUNTS })
+  });
+  // Місце, за яким узято кліматичний район. row — стовпець таблиць А.1 і А.2; null — району для місця немає, і тоді діє рішення інженера (manual).
+  const CLIMATE_ROW = oneOf("1", "2", "3", "4");
+  const WATER_SITE = record({ code: KATOTTG, name: NAME, zone: nullable(TEXT), row: nullable(CLIMATE_ROW), engineer: BOOL, manual: BOOL, point: nullable(POINT), basis: nullable(TEXT), standard: TEXT, dataset: TEXT, from: oneOf("project", "object", "own") });
+  const WATER_INPUTS = record({ climate: CLIMATE_ROW, site: nullable(WATER_SITE), residential: oneOf("A5", "A6A9"), heat: record(same("winter summer lossK lossS lengthK lengthS", MAYBE)), items: list(WATER_ENTRY, 500) });
+
+  const WATER_FLOWS = ["QT", "Qmax", "qhr", "q", "qT", "qmin"], WATER_KEYS = [...WATER_FLOWS.flatMap((x) => STREAMS.map((s) => `${x}_${s}`)), "heatT_winter", "heatT_summer", "heatHr_winter", "heatHr_summer"];
+  const WATER_RESULTS = nullable(record(same(WATER_KEYS.join(" "), MAYBE)));
+  // Комірка результату: число, з чого складене, чого бракує і коли воно діє.
+  const NEAR_RANGE = { from: NUMBER, to: NUMBER }, WATER_LOST = list(record({ name: TEXT, reason: TEXT, ...same("specific count edge", mayMiss(MAYBE)), unit: mayMiss(TEXT) }));
+  const WATER_CELL = record({ value: MAYBE, state: oneOf("ok", "assumed", "partial", "out", "undefined"), missing: WATER_LOST, flags: list(TEXT), parts: list(record({ name: TEXT, value: NUMBER })), span: mayMiss(record({ ...NEAR_RANGE, within: mayMiss(nullable(record(NEAR_RANGE))) })) });
+  const CELLS = streamsOf(WATER_CELL), WATER_NORM = record({ base: record({ tot: NUMBER, hot: NUMBER }), factor: NUMBER, tot: NUMBER, hot: NUMBER }), SEASON = record(same("winter summer", MAYBE));
+  const WATER_DOUBT = record({ ...same("table key issue comment", TEXT), ...same("n q library dbn used", NUMBER), other: MAYBE, inner: mayMiss(BOOL) });
+  const WATER_READ = record({ value: MAYBE, reason: nullable(TEXT), edge: mayMiss(MAYBE), between: mayMiss(BOOL), doubts: mayMiss(list(WATER_DOUBT)) });
+  const WATER_BALANCE = nullable(record({
+    entries: record({
+      consumers: list(record({ id: ENTRY_ID, name: TEXT, kind: oneOf("consumer", "custom", "fixtures"), unit: TEXT, norm: mayMiss(WATER_NORM), per: mayMiss(FLOW), people: NUMBER, Q: nullable(FLOW), house: MAYBE, basis: oneOf("U", "N"), pool: TEXT, poolName: TEXT,
+        n: nullable(FLOW), noT: BOOL, table: mayMiss(MAYBE), changedT: mayMiss(BOOL), assumedT: mayMiss(BOOL), events: list(record({ start: MAYBE, length: NUMBER, people: NUMBER, T: NUMBER, rate: FLOW })) })),
+      showers: list(record({ id: ENTRY_ID, name: TEXT, kind: oneOf("showers"), unit: TEXT, norm: WATER_NORM, per: FLOW, n: NUMBER, Q: FLOW, noT: BOOL, byBook: BOOL, events: list(record({ start: MAYBE, length: NUMBER })),
+        cycles: list(record({ used: NUMBER, together: NUMBER, start: nullable(CLOCK), minutes: MAYBE, T: MAYBE, V: FLOW, ...same("hourly rate mean", nullable(FLOW)), ls: FLOW_MAYBE })) })),
+      steady: list(record({ id: ENTRY_ID, name: TEXT, kind: oneOf("watering", "pool"), unit: TEXT, one: NUMBER, times: NUMBER, T: MAYBE, rate: nullable(FLOW), ls: FLOW_MAYBE, ownLs: BOOL, Q: FLOW, ...same("daily peak noT", BOOL),
+        norm: mayMiss(WATER_NORM), fill: mayMiss(record({ volume: NUMBER, hours: MAYBE, rate: MAYBE })), events: list(record({ start: MAYBE, length: NUMBER })) }))
+    }),
+    daily: record({
+      parts: list(record({ key: TEXT, kind: oneOf("consumers", "showers", "watering", "pool"), label: TEXT, basis: mayMiss(oneOf("U", "N")), group: mayMiss(TEXT), Q: FLOW, flags: list(TEXT),
+        max: streamsOf(record({ value: MAYBE, Q: NUMBER, kd: MAYBE, missing: WATER_LOST, ...same("hour count specific", mayMiss(NUMBER)) })) })),
+      average: CELLS, maximum: CELLS, several: BOOL, excluded: list(TEXT)
+    }),
+    spans: list(record({
+      ...NEAR_RANGE, showers: list(record({ name: TEXT, together: NUMBER, used: NUMBER })), flows: list(TEXT), ...same("second average intensity minimum", CELLS),
+      groups: list(record({ key: TEXT, label: TEXT, basis: oneOf("U", "N"), names: list(TEXT), count: FLOW, q: FLOW, specific: FLOW_MAYBE, method: TEXT, house: nullable(record({ norm: NUMBER, below: BOOL, near: nullable(TEXT), key: TEXT })),
+        ls: streamsOf(WATER_READ), m3h: streamsOf(WATER_READ), min: streamsOf(record({ value: MAYBE, ...same("kmax kmin", mayMiss(MAYBE)) })), flags: list(TEXT) }))
+    })),
+    peak: record({ second: CELLS, hour: CELLS }), ...same("average intensity volume minimum", CELLS), ...same("idle scheduled tanks", BOOL), unscheduled: list(TEXT),
+    baths: nullable(record({ hour: CELLS, rate: FLOW, complete: BOOL })),
+    heat: byHeat()
+  }));
+  function byHeat() {
+    const base = { valid: BOOL, t: record(same("winter summer", MAYBE)), loss: record(same("lossK lossS lengthK lengthS", MAYBE)) }, part = record({ q: MAYBE, state: TEXT, missing: WATER_LOST, bare: SEASON, full: SEASON });
+    const full = record({ ...base, watts: NUMBER, kw: NUMBER, withLoss: BOOL, average: part, hour: part, showers: nullable(record({ volume: MAYBE, rate: MAYBE, byVolume: SEASON, byRate: SEASON })) }), empty = record(base);
+    return (value, path, replaced) => (value?.valid === false ? empty : full)(value, path, replaced);
+  }
+  const WATER_CHECKS = list(record({ ...same("id label title detail source", TEXT), cls: LEVEL, references: list(TEXT) }));
+  const WATER_ITEM = record({
+    itemId: ID, title: NAME, ...same("calcVersion methodVersion normsCheckedAt", TEXT), complete: BOOL, missing: list(TEXT), inputs: WATER_INPUTS,
+    // Набори бібліотеки, з якими рахували: дата звірки й відбиток файла.
+    data: record({ version: COUNT, sets: list(record({ ...same("id file verified status", TEXT), sha256: nullable(TEXT) })) }),
+    adopted: record(same("climate residential", TEXT)), results: WATER_RESULTS, balance: WATER_BALANCE,
+    // unfilled буває лише в чернетці; partial — частину витрат не визначено.
+    state: oneOf("passed", "caution", "partial", "unfilled"), status: TEXT, checks: WATER_CHECKS, display: record(same("QT Qmax qhr q qT qmin heat", nullable(TEXT))),
+    rows: list(pair), notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })), infos: list(TEXT), sources: list(TEXT)
+  });
+
+  // Залежності між збереженими числами водного балансу, методика 1.0. Ті самі правила, що в assets/water-consumption-core.js, але без таблиць норми:
+  // чи правильно взято число з таблиці, показує порівняння в калькуляторі. Тут файл із виправленим числом не повинен відкритися як справжній.
+  function checkWaterItem(item, where) {
+    const { inputs, balance: b, results: r, checks, state, display, rows } = item, at = where + ".balance", users = new Map(inputs.items.map((x) => [x.id, x]));
+    const number = (got, need, path) => { if (!(got === need || got !== null && need !== null && Math.abs(got - need) <= Math.max(1e-9, 1e-9 * Math.abs(need)))) wrong(path, "число не відповідає іншим збереженим числам"); };
+    const flow = (got, need, path) => { if ((got === null) !== (need === null)) wrong(path, "число не відповідає іншим збереженим числам"); if (got) for (const s of STREAMS) number(got[s], need[s], `${path}.${s}`); };
+    const each = (f) => Object.fromEntries(STREAMS.map((s) => [s, f(s)])), sum = (all, f = (x) => x) => all.reduce((total, x) => total + f(x), 0), truth = (got, need, path) => { if (got !== need) wrong(path, "не відповідає збереженим числам"); };
+    const minutes = (x) => x ? Number(x.slice(0, 2)) * 60 + Number(x.slice(3)) : null, wrap = (x) => { const y = ((x % DAY) + DAY) % DAY; return DAY - y < 1e-6 ? 0 : y; };
+    const active = (e, t) => e.start === null || wrap(t - e.start) < e.length - 1e-9;
+    const overlap = (e, from) => e.start === null ? Math.min(HOUR, e.length) : Math.min(HOUR, sum([-DAY, 0, DAY], (k) => Math.max(0, Math.min(from + HOUR, e.start + k + e.length) - Math.max(from, e.start + k))));
+    const { consumers, showers, steady } = b.entries, everyone = [...consumers, ...showers, ...steady];
+    unique(inputs.items.map((x) => x.id), where + ".inputs.items");
+    if (!inputs.items.length || canonicalJson(everyone.map((x) => x.id).sort()) !== canonicalJson([...users.keys()].sort())) wrong(at + ".entries", "перелік не відповідає введеним записам");
+    if (canonicalJson(item.data.sets.map((x) => x.id).sort()) !== canonicalJson(["DBN64-A1-A2", "DBN64-A3", "DBN64-A4", "DBN64-A5-A9", "DBN64-A5-A9-DOUBTS", "DBN64-T1"])) wrong(where + ".data.sets", "набори таблиць не відповідають методиці");
+    const { site } = inputs;
+    if (site && site.row === null && !site.manual) wrong(where + ".inputs.site", "для місця не визначено кліматичного району");
+    if (/^[IV]+/.exec(item.adopted.climate)?.[0] !== ["I", "II", "III", "IV"][inputs.climate - 1] || (item.adopted.residential === "за таблицею А.5") !== (inputs.residential === "A5")) wrong(where + ".adopted", "текст не відповідає введеним даним");
+
+    // Норма, об'єм, зміни й графік кожного запису.
+    everyone.forEach((e) => {
+      const x = users.get(e.id), path = `${at}.entries.${e.id}`, { norm, per } = e;
+      truth(x.kind, e.kind, path + ".kind");
+      if (norm) {
+        if (x.kind === "custom") { number(norm.base.tot, x.total, path + ".norm"); number(norm.base.hot, x.hot, path + ".norm"); number(norm.factor, x.factor ?? 1, path + ".norm"); }
+        else if (inputs.climate < "3" && norm.factor !== 1) wrong(path + ".norm.factor", "у цьому районі кліматичного коефіцієнта немає");
+        if (!(norm.factor >= 1)) wrong(path + ".norm.factor", "має бути не менше 1");
+        for (const s of ["tot", "hot"]) number(norm[s], norm.base[s] * norm.factor, `${path}.norm.${s}`);
+        if (per) flow(per, { tot: norm.tot, hot: norm.hot, cold: norm.tot - norm.hot }, path + ".per");
+      } else if (e.kind !== "fixtures" && e.kind !== "pool") wrong(path + ".norm", "немає обов'язкового поля");
+      if (e.kind === "fixtures") {
+        number(e.people, sum(Object.values(x.counts)), path + ".people"); number(e.n?.tot ?? null, e.people, path + ".n");
+        if (e.events.length !== 1 || e.Q) wrong(path + ".events", "не відповідає приладам");
+        const { rate } = e.events[0]; number(rate.tot, rate.hot + rate.cold, path + ".rate");
+      } else if (e.kind === "consumer" || e.kind === "custom") {
+        if (!per) wrong(path + ".per", "немає обов'язкового поля");
+        const { food } = x, own = food ? { people: Math.round(2.2 * food.seats * food.m * food.hours * food.psi), start: x.start, hours: food.hours } : { people: x.qty, start: x.start, hours: x.hours }, table = food ? food.hours : e.table ?? null;
+        const shifts = (x.shifts.length ? x.shifts : [own]).map((s) => ({ ...s, T: s.hours ?? table })), ready = shifts.filter((s) => s.T > 0);
+        if (shifts.some((s) => !(s.people > 0))) wrong(`${where}.inputs.items.${e.id}`, "бракує кількості споживачів");
+        number(e.people, sum(shifts, (s) => s.people), path + ".people"); flow(e.Q, each((s) => per[s] * e.people / 1000), path + ".Q"); truth(e.noT, ready.length < shifts.length, path + ".noT"); truth(e.basis, x.basis, path + ".basis");
+        flow(e.n, x.basis === "N" ? { tot: x.n.tot, hot: x.n.hot ?? x.n.tot, cold: x.n.cold ?? x.n.tot } : null, path + ".n"); truth(e.events.length, ready.length, path + ".events");
+        if (e.kind === "consumer") { truth(e.changedT, e.table !== null && shifts.some((s) => s.T !== e.table), path + ".changedT"); truth(e.assumedT, e.house !== null && (x.shifts.length ? x.shifts : [own]).every((s) => s.hours === null), path + ".assumedT"); }
+        ready.forEach((s, i) => { const y = e.events[i], p = `${path}.events[${i}]`; number(y.people, s.people, p); number(y.T, s.T, p); number(y.start, minutes(s.start), p); number(y.length, s.T * HOUR, p); flow(y.rate, each((k) => per[k] * s.people / 1000 / s.T), p + ".rate"); });
+      } else if (e.kind === "showers") {
+        number(e.n, x.installed, path + ".n"); truth(e.cycles.length, x.cycles.length, path + ".cycles"); truth(e.events.length, x.cycles.length, path + ".events"); truth(e.noT, x.cycles.some((c) => c.minutes === null), path + ".noT");
+        x.cycles.forEach((c, i) => {
+          const y = e.cycles[i], p = `${path}.cycles[${i}]`, T = c.minutes === null ? null : c.minutes / 60, V = each((s) => per[s] * c.used / 1000), by = (f) => T === null ? null : each(f), together = c.together ?? c.used;
+          number(y.used, c.used, p); number(y.together, together, p); number(y.minutes, c.minutes, p); truth(y.start, c.start, p); number(y.T, T, p); flow(y.V, V, p + ".V"); flow(y.hourly, by((s) => V[s] * Math.min(1, 1 / T)), p + ".hourly"); flow(y.rate, by((s) => V[s] / T), p + ".rate");
+          flow(y.mean, by((s) => V[s] / T / 3.6), p + ".mean"); flow(y.ls, each((s) => x.q0[s] === null ? null : x.q0[s] * together), p + ".ls"); number(e.events[i].start, minutes(c.start), p); number(e.events[i].length, T === null ? HOUR : c.minutes, p);
+        });
+        flow(e.Q, each((s) => sum(e.cycles, (c) => c.V[s])), path + ".Q"); truth(e.byBook, x.q0.tot === 0.2 && x.q0.hot === 0.14 && x.q0.cold === 0.14, path + ".byBook");
+      } else {
+        const water = e.kind === "watering", one = water ? norm.tot * x.area / 1000 : x.volume * x.percent / 100, times = water ? x.times : 1, length = water ? x.minutes : x.hours === null ? null : x.hours * HOUR, T = length === null ? null : length / 60;
+        const ls = x.ls ?? (T === null ? null : one / T / 3.6), starts = water ? x.starts : [x.start].filter(Boolean), given = T !== null && starts.length === times ? starts.map(minutes) : [null];
+        number(e.one, one, path + ".one"); number(e.times, times, path + ".times"); number(e.T, T, path + ".T"); flow(e.Q, { tot: one * times, hot: 0, cold: one * times }, path + ".Q"); flow(e.rate, T === null ? null : { tot: one / T, hot: 0, cold: one / T }, path + ".rate"); flow(e.ls, { tot: ls, hot: 0, cold: ls }, path + ".ls");
+        truth(e.daily, x.daily, path + ".daily"); truth(e.peak, x.peak, path + ".peak"); truth(e.noT, T === null, path + ".noT"); truth(e.ownLs, x.ls !== null, path + ".ownLs"); truth(e.events.length, given.length, path + ".events");
+        given.forEach((start, i) => { number(e.events[i].start, start, path + ".events"); number(e.events[i].length, length ?? HOUR, path + ".events"); });
+        if (!water) { if (!e.fill) wrong(path + ".fill", "немає обов'язкового поля"); number(e.fill.volume, x.volume, path + ".fill"); number(e.fill.hours, x.fillHours, path + ".fill"); number(e.fill.rate, x.fillHours ? x.volume / x.fillHours : null, path + ".fill"); }
+      }
+    });
+
+    // Комірка: число є сумою названих частин, а стан відповідає тому, чого бракує. Група поза таблицею має ті самі числа, що й у проміжках доби.
+    const outside = (x) => x === "low" || x === "high", unread = b.spans.flatMap((x) => x.groups.flatMap((g) => STREAMS.flatMap((s) => ["ls", "m3h"].map((unit) => ({ name: g.names.join(", "), s, unit, reason: g[unit][s].reason, edge: g[unit][s].edge ?? null, specific: g.specific[s], count: g.count[s] })))));
+    // Мінімальна буває справжнім нулем, хоч іншу частину доби й не визначено; решта нуль замість невідомого не показує.
+    const cell = (c, path) => {
+      if (c.value === null ? c.parts.length || !c.missing.length : !path.includes(".minimum") && c.parts.length === 0 && c.missing.length) wrong(path, "невизначене число має бути порожнім");
+      if (c.value !== null) number(c.value, sum(c.parts, (x) => x.value), path);
+      if ((["ok", "assumed"].includes(c.state)) !== !c.missing.length || (c.state === "partial") !== (c.missing.length > 0 && c.value !== null)) wrong(path + ".state", "стан не відповідає числу");
+      for (const m of c.missing) if (m.unit !== undefined && !unread.some((x) => path.endsWith("." + x.s) && ["name", "unit", "reason", "edge", "specific", "count"].every((key) => x[key] === m[key]))) wrong(path + ".missing", "не відповідає групам споживачів");
+    };
+    const cells = (x, path) => { for (const s of STREAMS) cell(x[s], `${path}.${s}`); }, known = (c) => c.value ?? 0;
+
+    // Добовий баланс: групи, Kd і суми.
+    const { daily, spans, heat, baths } = b, metered = consumers.filter((e) => e.kind !== "fixtures"), flows = steady.filter((e) => e.peak);
+    const groups = new Map(metered.map((e) => [e.pool, metered.filter((x) => x.pool === e.pool)]));
+    if (showers.length) groups.set("showers", showers);
+    for (const kind of ["watering", "pool"]) { const all = steady.filter((e) => e.kind === kind && e.daily); if (all.length) groups.set(kind, all); }
+    if (canonicalJson(daily.parts.map((x) => x.key).sort()) !== canonicalJson([...groups.keys()].sort())) wrong(at + ".daily.parts", "групи не відповідають записам");
+    for (const x of daily.parts) {
+      const path = `${at}.daily.parts.${x.key}`, all = groups.get(x.key), ready = all.filter((e) => !e.noT), plain = ["watering", "pool"].includes(x.key);
+      flow(x.Q, each((s) => sum(all, (e) => e.Q[s])), path + ".Q");
+      for (const s of STREAMS) {
+        const m = x.max[s], p = `${path}.max.${s}`;
+        number(m.Q, sum(plain ? all : ready, (e) => e.Q[s]), p + ".Q");
+        if (m.hour !== undefined) { const used = ready.filter((e) => e.Q[s] > 0); number(m.count, sum(used, (e) => x.basis === "N" ? e.n[s] : e.people), p + ".count"); if (x.basis === "U") number(m.hour, sum(used, (e) => sum(e.events, (y) => y.rate[s])), p + ".hour"); number(m.specific, m.hour * 1000 / m.count, p + ".specific"); }
+        else if (m.count !== undefined) { number(m.count, sum(ready, (e) => e.n), p + ".count"); number(m.specific, m.Q * 1000 / sum(ready, (e) => sum(e.cycles, (c) => c.used * c.T)), p + ".specific"); }
+        if (m.kd !== null) number(m.value, m.Q * m.kd, p); else if (plain) number(m.value, m.Q, p); else if (m.value !== null && (m.value !== 0 || m.Q !== 0)) wrong(p, "немає коефіцієнта Kd");
+        if (m.kd === null && m.Q > 0 && !plain && !m.missing.length) wrong(p, "не названо, чому немає Kd");
+      }
+    }
+    truth(daily.several, daily.parts.length > 1, at + ".daily.several"); cells(daily.average, at + ".daily.average"); cells(daily.maximum, at + ".daily.maximum");
+    for (const s of STREAMS) {
+      number(known(daily.average[s]), sum(daily.parts, (x) => x.Q[s]), `${at}.daily.average.${s}`); number(known(daily.maximum[s]), sum(daily.parts, (x) => x.max[s].value ?? 0), `${at}.daily.maximum.${s}`);
+      if (!daily.maximum[s].missing.length && daily.parts.some((x) => x.max[s].missing.length)) wrong(`${at}.daily.maximum.${s}.missing`, "неповний результат подано як повний");
+    }
+    if (consumers.length > metered.length && !daily.average.tot.missing.length) wrong(at + ".daily.average.tot.missing", "неповний результат подано як повний");
+
+    // Проміжки доби: хто працює, питома витрата, частини секундної.
+    const working = consumers.filter((e) => !e.noT), events = [...working, ...showers, ...flows].flatMap((e) => e.events).filter((e) => e.start !== null && e.length < DAY);
+    const cuts = [...events.flatMap((e) => [wrap(e.start), wrap(e.start + e.length)])].sort((x, y) => x - y).filter((x, i, all) => !i || x - all[i - 1] > 1e-6);
+    truth(b.scheduled, cuts.length > 0, at + ".scheduled"); truth(spans.length, cuts.length || 1, at + ".spans");
+    const wetAt = (t) => showers.flatMap((e) => e.cycles.filter((c, i) => active(e.events[i], t)));
+    spans.forEach((x, i) => {
+      const path = `${at}.spans[${i}]`, mid = (x.from + x.to) / 2, wet = wetAt(mid), on = flows.filter((e) => e.events.some((y) => active(y, mid)));
+      number(x.from, cuts[i] ?? 0, path + ".from"); number(x.to, i + 1 < spans.length ? cuts[i + 1] : (cuts[0] ?? 0) + DAY, path + ".to");
+      const members = new Map();
+      for (const e of working) { const live = e.events.filter((y) => active(y, mid)); if (live.length) members.set(e.pool, [...members.get(e.pool) ?? [], { e, people: sum(live, (y) => y.people), rate: each((s) => sum(live, (y) => y.rate[s])) }]); }
+      if (canonicalJson(x.groups.map((g) => g.key).sort()) !== canonicalJson([...members.keys()].sort())) wrong(path + ".groups", "групи не відповідають графіку");
+      for (const g of x.groups) for (const s of STREAMS) {
+        const all = members.get(g.key).filter((m) => m.rate[s] > 0), p = `${path}.groups.${g.key}.${s}`, ls = g.ls[s], hour = g.m3h[s], min = g.min[s];
+        number(g.q[s], sum(all, (m) => m.rate[s]), p); number(g.count[s], sum(all, (m) => g.basis === "N" ? m.e.n[s] : m.people), p + ".count"); number(g.specific[s], g.count[s] > 0 ? g.q[s] * 1000 / g.count[s] : null, p + ".specific");
+        for (const y of [ls, hour]) if ((y.value === null) !== (y.reason !== null)) wrong(p, "не названо, чому витрату не визначено");
+        if (hour.value !== null && hour.value < g.q[s] * (1 - 1e-8) || ls.value !== null && ls.value < g.q[s] / 3.6 * (1 - 1e-8)) wrong(p, "максимальна витрата менша за середню");
+        if (hour.value === null) number(min.value, null, p + ".min"); else if (g.q[s] > 0) { number(min.kmax ?? null, hour.value / g.q[s], p + ".kmax"); number(min.value, g.q[s] * (min.kmin ?? NaN), p + ".min"); } else number(min.value, 0, p + ".min");
+      }
+      for (const name of ["second", "average", "intensity", "minimum"]) { cells(x[name], `${path}.${name}`); for (const s of STREAMS) if (x[name][s].span?.from !== x.from || x[name][s].span.to !== x.to) wrong(`${path}.${name}.${s}.span`, "час не відповідає проміжку"); }
+      if (x.groups.some((g) => (g.house === null) !== (g.method === "А.5"))) wrong(path + ".groups.method", "таблиця не відповідає групі");
+      const spray = (all) => canonicalJson(all.map((c) => `${c.together}/${c.used}`).sort());
+      if (spray(x.showers) !== spray(wet) || x.flows.length !== on.length) wrong(path + ".showers", "перелік не відповідає графіку");
+      for (const s of STREAMS) {
+        const q = sum(x.groups, (g) => g.q[s]), unknown = x.groups.some((g) => g.ls[s].value === null) || wet.some((c) => c.ls[s] === null) || on.some((e) => e.ls[s] === null);
+        number(known(x.second[s]), sum(x.groups, (g) => g.ls[s].value ?? 0) + sum(wet, (c) => c.ls[s] ?? 0) + sum(on, (e) => e.ls[s] ?? 0), `${path}.second.${s}`); number(known(x.average[s]), q, `${path}.average.${s}`);
+        number(known(x.intensity[s]), q + sum(wet, (c) => c.rate?.[s] ?? 0) + sum(on, (e) => e.rate?.[s] ?? 0), `${path}.intensity.${s}`); number(known(x.minimum[s]), sum(x.groups, (g) => g.min[s].value ?? 0), `${path}.minimum.${s}`);
+        if (unknown && !x.second[s].missing.length) wrong(`${path}.second.${s}.missing`, "неповний результат подано як повний");
+      }
+    });
+
+    // Найбільше за добу. Для годинної перебираються 60 хвилин, що починаються або закінчуються разом із подією.
+    const pieces = (from) => spans.flatMap((x) => [-DAY, 0, DAY].map((k) => [x, Math.min(from + HOUR, x.to + k) - Math.max(from, x.from + k)])).filter(([, length]) => length > 1e-9);
+    const bathsIn = (s, from) => sum(showers.filter((e) => !e.noT), (e) => e.cycles.reduce((total, c, i) => total + c.V[s] * overlap(e.events[i], from) / e.events[i].length, 0));
+    const flowsIn = (s, from) => sum(flows.filter((e) => e.rate), (e) => e.rate[s] * sum(e.events, (y) => overlap(y, from)) / HOUR), windows = cuts.length ? [...cuts, ...cuts.map((x) => wrap(x - HOUR))] : [0];
+    const during = (s, from, pick) => (cuts.length ? sum(pieces(from), ([x, length]) => length / HOUR * sum(x.groups, (g) => pick(g, s))) : sum(spans[0].groups, (g) => pick(g, s))) + bathsIn(s, from) + flowsIn(s, from);
+    const inWindow = (s, pick) => Math.max(...windows.map((from) => during(s, from, pick)));
+    for (const [name, x] of [["peak.second", b.peak.second], ["peak.hour", b.peak.hour], ["average", b.average], ["intensity", b.intensity], ["volume", b.volume], ["minimum", b.minimum]]) cells(x, `${at}.${name}`);
+    for (const s of STREAMS) {
+      const top = (name) => Math.max(...spans.map((x) => known(x[name][s])));
+      number(known(b.peak.second[s]), top("second"), `${at}.peak.second.${s}`); number(known(b.average[s]), top("average"), `${at}.average.${s}`); number(known(b.intensity[s]), top("intensity"), `${at}.intensity.${s}`);
+      number(known(b.peak.hour[s]), inWindow(s, (g) => g.m3h[s].value ?? 0), `${at}.peak.hour.${s}`); number(known(b.volume[s]), inWindow(s, (g) => g.q[s]), `${at}.volume.${s}`);
+      if (spans.some((x) => x.second[s].missing.length) && !b.peak.second[s].missing.length || spans.some((x) => x.groups.some((g) => g.m3h[s].value === null)) && !b.peak.hour[s].missing.length) wrong(`${at}.peak.${s}.missing`, "неповний результат подано як повний");
+      // Час, указаний біля числа, має бути саме тим часом, коли воно виникає.
+      for (const [name, x, all] of [["peak.second", b.peak.second[s], "second"], ["average", b.average[s], "average"], ["intensity", b.intensity[s], "intensity"], ["minimum", b.minimum[s], "minimum"]]) if (x.span) { const own = spans.find((y) => y.from === x.span.from && y.to === x.span.to); if (!own) wrong(`${at}.${name}.${s}.span`, "такого проміжку немає"); number(known(own[all][s]), known(x), `${at}.${name}.${s}.span`); }
+      for (const [name, x, pick] of [["peak.hour", b.peak.hour[s], (g) => g.m3h[s].value ?? 0], ["volume", b.volume[s], (g) => g.q[s]]]) { number(x.span?.to ?? null, (x.span?.from ?? 0) + (cuts.length ? HOUR : DAY), `${at}.${name}.${s}.span`); number(known(x), during(s, x.span.from, pick), `${at}.${name}.${s}.span`); }
+      const live = spans.filter((x) => x.groups.length).map((x) => x.minimum[s]).filter((x) => x.value !== null), full = live.filter((x) => !x.missing.length), least = full.length ? full : live;
+      number(b.minimum[s].value, least.length ? Math.min(...least.map((x) => x.value)) : null, `${at}.minimum.${s}`);
+    }
+    truth(b.idle, working.length > 0 && spans.some((x) => !x.groups.length), at + ".idle"); truth(b.tanks, sum(showers, (e) => e.n) >= 10, at + ".tanks"); truth(baths !== null, showers.length > 0, at + ".baths");
+    if (baths) {
+      truth(baths.complete, showers.every((e) => !e.noT), at + ".baths.complete"); cells(baths.hour, at + ".baths.hour");
+      for (const s of STREAMS) { number(bathsIn(s, baths.hour[s].span?.from ?? 0), known(baths.hour[s]), `${at}.baths.hour.${s}.span`); number(known(baths.hour[s]), Math.max(...windows.map((from) => bathsIn(s, from))), `${at}.baths.hour.${s}`); number(baths.rate[s], Math.max(0, ...spans.map((x) => sum(wetAt((x.from + x.to) / 2), (c) => c.rate?.[s] ?? 0))), `${at}.baths.rate.${s}`); }
+    }
+
+    // Тепло: формули (5)–(7).
+    const { heat: h } = inputs, path = at + ".heat", standard = { winter: 5, summer: 15, lossK: 11, lossS: 7, lengthK: 0, lengthS: 0 }, set = Object.fromEntries(Object.keys(standard).map((k) => [k, h[k] ?? standard[k]]));
+    const fine = [set.winter, set.summer].every((x) => x >= 0 && x < 55) && [set.lossK, set.lossS, set.lengthK, set.lengthS].every((x) => x >= 0);
+    truth(heat.valid, fine, path + ".valid");
+    for (const k of ["winter", "summer"]) number(heat.t[k], set[k], `${path}.t.${k}`);
+    for (const k of ["lossK", "lossS", "lengthK", "lengthS"]) number(heat.loss[k], set[k], `${path}.loss.${k}`);
+    if (fine) {
+      const watts = set.lossK * set.lengthK + set.lossS * set.lengthS, power = (q, k) => q === null ? null : 1.16 * q * (55 - set[k]);
+      number(heat.watts, watts, path + ".watts"); number(heat.kw, watts / 1000, path + ".kw"); truth(heat.withLoss, watts > 0, path + ".withLoss"); truth(heat.showers !== null, baths !== null, path + ".showers");
+      for (const [name, x] of [["average", b.average.hot], ["hour", b.peak.hour.hot]]) { number(heat[name].q, x.value, `${path}.${name}.q`); truth(canonicalJson(heat[name].missing), canonicalJson(x.missing), `${path}.${name}.missing`); for (const k of ["winter", "summer"]) { const kw = power(x.value, k); number(heat[name].bare[k], kw, `${path}.${name}.bare.${k}`); number(heat[name].full[k], kw === null ? null : kw + watts / 1000, `${path}.${name}.full.${k}`); } }
+      if (baths) { number(heat.showers.volume, baths.hour.hot.value, path + ".showers.volume"); number(heat.showers.rate, baths.complete ? baths.rate.hot : null, path + ".showers.rate"); for (const k of ["winter", "summer"]) { number(heat.showers.byVolume[k], power(heat.showers.volume, k), path + ".showers.byVolume"); number(heat.showers.byRate[k], power(heat.showers.rate, k), path + ".showers.byRate"); } }
+    }
+
+    // Головні числа, показані тексти й стан.
+    const cellsOf = { QT: daily.average, Qmax: daily.maximum, qhr: b.peak.hour, q: b.peak.second, qT: b.average, qmin: b.minimum }, digits = { QT: 3, Qmax: 3, qhr: 2, q: 2, qT: 3, qmin: 4 };
+    const texts = (value, all, digit, place) => {
+      const got = (value ?? "").split(" / ");
+      if (got.length !== all.length) wrong(place, "текст не відповідає збереженим числам");
+      all.forEach(([x, lost], i) => { if (x === null ? got[i] !== UNKNOWN : got[i].includes("частково") !== lost) wrong(place, "текст не відповідає збереженим числам"); if (x !== null) checkNumbers(got[i], [shown(x, 0, 0.5 * 10 ** -digit)], place); });
+    };
+    for (const [id, x] of Object.entries(cellsOf)) {
+      for (const s of STREAMS) number(r[`${id}_${s}`], x[s].value, `${where}.results.${id}_${s}`);
+      texts(display[id], STREAMS.map((s) => [x[s].value, x[s].missing.length > 0]), digits[id], `${where}.display.${id}`);
+    }
+    for (const [id, name] of [["heatT", "average"], ["heatHr", "hour"]]) for (const k of ["winter", "summer"]) number(r[`${id}_${k}`], fine ? heat[name].full[k] : null, `${where}.results.${id}_${k}`);
+    if (fine) texts(display.heat, [[r.heatT_winter, false], [r.heatHr_winter, false]], 3, where + ".display.heat"); else checkText(display.heat, UNKNOWN, where + ".display.heat");
+    // Рядки перегляду: записи названо всі, числа ті самі, що в display.
+    const shownRows = new Set(rows.map(([, value]) => value));
+    if ([...Object.keys(cellsOf), "heat"].some((id) => !shownRows.has(display[id])) || everyone.some((e, i) => !rows.some(([name]) => name === `${i + 1}. ${e.name}`))) wrong(where + ".rows", "рядки не відповідають збереженим даним");
+
+    // Застереження: про все, чого бракує, має бути сказано, а зайвого «неповно» бути не може.
+    const lost = Object.values(cellsOf).slice(0, 4).flatMap((x) => STREAMS.flatMap((s) => x[s].missing)), reasons = new Set(lost.map((x) => x.reason)), ids = new Set(checks.map((x) => x.id.replace(/-\d+$/, "")));
+    unique(checks.map((x) => x.id), where + ".checks");
+    if ([...reasons].some((x) => !outside(x)) !== ids.has("missing") || !fine !== ids.has("heat")) wrong(where + ".checks", "застереження не відповідають збереженим числам");
+    for (const id of ["low", "high"]) {
+      const path = `${where}.checks.${id}`, own = checks.filter((x) => x.id.replace(/-\d+$/, "") === id), groups = new Set(lost.filter((x) => x.reason === id).map((x) => x.name));
+      if (own.length !== groups.size || own.some((x) => ![...groups].some((name) => x.detail.startsWith(name + ": ")))) wrong(path, "застереження не відповідають збереженим числам");
+      // Питомі витрати й довідкові числа застереження мають бути серед збережених для цієї групи.
+      for (const x of own) { const name = [...groups].find((y) => x.detail.startsWith(y + ": ")), all = unread.filter((y) => y.name === name), allowed = [4, 80, 5, ...all.flatMap((y) => [y.specific ?? 0, y.edge ?? 0])]; if (numbersIn(x.detail.slice(name.length)).some((v) => !allowed.some((y) => Math.abs(v - y) <= 0.0051))) wrong(path, "числа застереження не відповідають збереженим"); }
+    }
+    for (const x of checks) if (x.cls === "ok" || ["low", "high", "missing", "heat"].includes(x.id.replace(/-\d+$/, "")) !== (x.cls === "bad")) wrong(`${where}.checks.${x.id}`, "рівень застереження не відповідає його змісту");
+    if (state !== (checks.some((x) => x.cls === "bad") ? "partial" : checks.some((x) => x.cls === "warn") ? "caution" : "passed")) wrong(where + ".state", "стан не відповідає застереженням");
+  }
+  const WATER_RULES = { "1.0": checkWaterItem };
+  // Редакція водоспоживання має рівно один об'єкт із розрахунком: окремих записів для споживачів немає.
+  function checkWaterSnapshot(snapshot, path) {
+    const { items, summary, table } = snapshot, [item] = items, where = path + ".items[0]";
+    if (items.length !== 1) wrong(path + ".items", "має бути рівно один об'єкт");
+    if (!item.balance || item.state === "unfilled") wrong(where, "запис неповний");
+    checkPassport({ ...snapshot, items: [{ ...item, parameters: [], steps: [] }] }, path);
+    if (canonicalJson(snapshot.datasets.map((x) => x.id)) !== canonicalJson(item.data.sets.map((x) => x.id))) wrong(path + ".datasets", "набори таблиць не відповідають розрахунку");
+    if (Object.hasOwn(WATER_RULES, item.methodVersion)) WATER_RULES[item.methodVersion](item, where);
+    if (summary.warningCount !== Number(item.state !== "passed") || summary.partialCount !== Number(item.state === "partial")) wrong(path + ".summary", "лічильники не відповідають стану");
+    const { display: d, balance: b } = item, row = [item.title, d.QT, d.Qmax, d.qhr, d.q, d.qT, d.qmin, d.heat];
+    if (table.rows.length !== 1 || canonicalJson(table.rows[0].slice(0, row.length)) !== canonicalJson(row)) wrong(path + ".table", "таблиця не відповідає розрахунку");
+    const main = [["Qmax", b.daily.maximum.tot, "м³/добу", 3], ["qhr", b.peak.hour.tot, "м³/год", 2], ["q", b.peak.second.tot, "л/с", 2]];
+    if (summary.values.length !== main.length) wrong(path + ".summary.values", "підсумок не відповідає розрахунку");
+    main.forEach(([key, x, unit, digit], i) => {
+      const got = summary.values[i], none = x.value === null;
+      if (got.key !== key || got.label !== key + (!none && x.missing.length ? ", неповна" : "") || got.unit !== (none ? "" : unit) || none && got.text !== UNKNOWN) wrong(path + ".summary.values", "підсумок не відповідає розрахунку");
+      if (!none) checkNumbers(got.text, [shown(x.value, 0, 0.5 * 10 ** -digit)], path + ".summary.values." + key);
+    });
+  }
+
   // Схеми ділянок підключених калькуляторів. dataVersion — найновіша відома версія структури даних калькулятора.
   // versioned — версія записується в кожен знімок і чернетку. У водопроводу її немає: старіші вкладки відхилили б зайве поле.
   const CALCULATORS = {
@@ -389,6 +678,10 @@ const VKProjects = (() => {
     "sewer-hydraulics": {
       dataVersion: 1, versioned: true, item: SEWER_ITEM, inputs: SEWER_INPUTS, results: SEWER_RESULTS, checks: SEWER_CHECKS,
       snapshot: SEWER_SNAPSHOT, summary: { failedCount: COUNT, manualCheckCount: COUNT }, checkSnapshot: checkSewerSnapshot
+    },
+    "water-consumption": {
+      dataVersion: 1, versioned: true, item: WATER_ITEM, inputs: WATER_INPUTS, results: WATER_RESULTS, checks: WATER_CHECKS,
+      snapshot: SEWER_SNAPSHOT, summary: { partialCount: COUNT }, checkSnapshot: checkWaterSnapshot
     },
     "water-pressure": { dataVersion: 1, item: WATER_PRESSURE_ITEM, inputs: WATER_PRESSURE_INPUTS, results: WATER_PRESSURE_RESULTS, checks: WATER_PRESSURE_CHECKS }
   };
@@ -432,7 +725,7 @@ const VKProjects = (() => {
     return Object.fromEntries(Object.entries(fields).map(([key, type]) => [key, type(value[key], `${path}.${key}`, replaced)]));
   };
   const optional = (type) => (value, path, replaced) => value === undefined ? undefined : type(value, path, replaced);
-  const VIEW_SUMMARY = part({ itemCount: COUNT, warningCount: COUNT, failedCount: optional(COUNT), manualCheckCount: optional(COUNT), values: list(part(same("key label text unit", TEXT))) });
+  const VIEW_SUMMARY = part({ itemCount: COUNT, warningCount: COUNT, failedCount: optional(COUNT), manualCheckCount: optional(COUNT), partialCount: optional(COUNT), values: list(part(same("key label text unit", TEXT))) });
   const VIEW = part({
     calcVersion: TEXT, methodVersion: TEXT, datasets: list(part({ id: TEXT, sourceVersion: nullable(TEXT), embedded: BOOL })), summary: VIEW_SUMMARY,
     table: part({ columns: list(part(same("title unit", TEXT))), rows: list(list(TEXT)) }),

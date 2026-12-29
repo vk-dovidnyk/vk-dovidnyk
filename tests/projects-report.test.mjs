@@ -17,7 +17,7 @@ const ORIGIN = "https://projects.test", PAGE = ORIGIN + "/projects.html";
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
 const LONG = "Щ".repeat(120);
 const snapshots = (name) => JSON.parse(read(`tests/data/projects/${name}.vk-project.json`)).payload.revisions.map((x) => x.snapshot);
-const [one, two] = snapshots("zrazok-v1"), [sewer] = snapshots("zrazok-kanalizatsiia-v1"), [roof] = snapshots("zrazok-pokrivlia-v1");
+const [one, two] = snapshots("zrazok-v1"), [sewer] = snapshots("zrazok-kanalizatsiia-v1"), [roof] = snapshots("zrazok-pokrivlia-v1"), waters = snapshots("zrazok-vodospozhyvannia-v1");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 let browser, context, requests, errors;
 
@@ -274,6 +274,48 @@ test("дощовий стік з покрівлі: зони, дощ, хід ро
   assert.deepEqual(outside, []);
 });
 
+test("водоспоживання: увесь баланс зі знімка, неповний результат названо неповним", async () => {
+  const page = await project([calc("Баланс", waters[2], { object: "Корпус 1", system: "В1" })], { name: "Комплекс" }), [item] = waters[2].items;
+  await report(page);
+  assert.deepEqual(await kinds(page), [["книжкова", "Звіт проєкту: Комплекс"], ["альбомна", "1. Баланс: зведена відомість"], ["книжкова", "1. Баланс: пояснювальна записка"]]);
+  const [cover, sheet, note] = await Promise.all([0, 1, 2].map((i) => textOf(page, `#projectReport .vkr-page >> nth=${i}`)));
+  has(cover, "результат неповний"); has(cover, "Qmax, неповна = ");
+  for (const [name, text] of [["відомість", sheet], ["записка", note]]) {
+    for (const x of item.balance.entries.consumers.concat(item.balance.entries.showers, item.balance.entries.steady)) has(text, x.name, name);
+    for (const key of ["QT", "Qmax", "q", "qhr", "qT", "qmin"]) for (const x of item.display[key].match(/\d+(?:,\d+)?/g)) has(text, x, `${name}, ${key}`);
+    for (const x of item.checks.filter((y) => y.cls !== "info")) has(text, x.detail, name);
+    has(text, "Результат неповний"); has(text, "Калькулятор не рахує окремих ділянок мережі, діаметрів, втрат тиску, циркуляції, баків і водонагрівачів.");
+    has(text, "06:00–14:00"); has(text, "душова сітка", name);
+    assert.doesNotMatch(text, /undefined|\bnull\b|NaN|\[object|відповідає нормам|вимоги ДБН виконано|у межах реалізованих перевірок/);
+  }
+  for (const x of [...item.checks.map((y) => y.detail), ...item.sources, ...waters[2].datasets.map((y) => y.id), "Методика 1.0", "(1)", "(7)", "0,2 × 10 = 2 л/с", "не вимога ДБН"]) has(note, x, "записка");
+  await done(page);
+  // Два інші види й дві інші редакції: без неповноти слова «неповний» немає.
+  const short = await project([calc("Баланс", waters[1])], { name: "Види" });
+  for (const [mode, count, expected] of [["table", 1, "альбомна"], ["note", 2, "книжкова"]]) {
+    await report(short, mode, count);
+    assert.deepEqual((await kinds(short)).map(([x]) => x), ["книжкова", expected]);
+    const text = await textOf(short);
+    for (const x of waters[1].items[0].display.Qmax.match(/\d+(?:,\d+)?/g)) has(text, x);
+    assert.doesNotMatch(text, /[Нн]еповн/);
+    has(text, "не виявлено зауважень у межах реалізованих перевірок");
+    await done(short);
+  }
+  // Місце проєкту змінили після збереження: титул називає обидва, числа лишаються.
+  const site = { code: "UA21100230010016545", name: "Ужгород", zone: "IIIБ", row: "3", engineer: true, manual: false, point: null, basis: "карта", standard: "ДСТУ-Н Б В.1.1-27:2010", dataset: "CLIM", from: "project" };
+  const at = (code, name) => ({ code, name, category: "", region: "", raion: "", hromada: "", lat: 48.6191, lon: 22.2716, point: null, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] });
+  const { itemOf, snapshotOf } = await import("./lib/projects-water.mjs"), own = snapshotOf(itemOf(waters[1].items[0].inputs.items, { climate: "3", site }));
+  for (const [code, name, moved] of [["UA21100230010016545", "Ужгород", false], ["UA32060050010081797", "Бровари", true]]) {
+    const placed = await project([calc("Баланс", own)], { name });
+    await placed.evaluate(async ([name, site]) => { const s = await VKProjects.open(); const { id } = (await s.listProjects()).find((x) => x.name === name), { project } = await s.getProject(id); await s.setSite(id, project.metaVersion, { site }); s.close(); }, [name, at(code, name)]);
+    await placed.reload();
+    await report(placed);
+    const text = await textOf(placed, "#projectReport .vkr-page >> nth=0");
+    assert.equal(/Місце змінилося\. «Баланс»: норми взято для «Ужгород», район IIIБ, а в картці проєкту тепер вказано «Бровари»\. Числа розрахунку відповідають попередньому місцю\./.test(text), moved, `${name}: ${text}`);
+    await done(placed);
+  }
+});
+
 test("три види звіту й вибір розрахунків у змішаному проєкті", async () => {
   const page = await project([calc("Вода", one, { object: "Квартал 1", system: "В1" }), calc("Стоки", sewer, { object: "Квартал 1", system: "К1" })]);
   await report(page, "full");
@@ -402,7 +444,7 @@ test("режим друку: на аркуші лише звіт, ніщо не 
   const water = structuredClone(two), drain = structuredClone(sewer);
   water.items[0].title = drain.items[0].title = LONG;
   water.table.rows[0][0] = drain.table.rows[0][0] = LONG;
-  const page = await project([calc(LONG, water, { object: LONG, system: LONG }), calc("Стоки", drain)], { name: LONG, client: LONG, note: LONG });
+  const page = await project([calc(LONG, water, { object: LONG, system: LONG }), calc("Стоки", drain), calc("Баланс", waters[2])], { name: LONG, client: LONG, note: LONG });
   await report(page);
   await page.emulateMedia({ media: "print" });
   // Ширина поля друку: 178 мм для книжкових сторінок і 273 мм для альбомних.
@@ -412,8 +454,8 @@ test("режим друку: на аркуші лише звіт, ніщо не 
     assert.deepEqual(outside, [], selector);
   }
   assert.deepEqual(await page.evaluate(() => [...document.body.children].filter((x) => getComputedStyle(x).display !== "none").map((x) => x.id)), ["projectReport"]);
-  // Слова в заголовках таблиць не ламаються посередині: рядків не більше, ніж слів.
-  assert.deepEqual(await page.locator("#projectReport th").evaluateAll((all) => all.filter((x) => { const range = document.createRange(); range.selectNodeContents(x); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > x.textContent.split(/[\s\u00a0,]+/).length; }).map((x) => x.textContent)), []);
+  // Слова в заголовках таблиць не ламаються посередині: рядків не більше, ніж слів. Індекси вище й нижче рядка окремими рядками не є.
+  assert.deepEqual(await page.locator("#projectReport th").evaluateAll((all) => all.filter((x) => { const range = document.createRange(), tops = [...x.childNodes].filter((y) => !/^SU[BP]$/.test(y.nodeName)).flatMap((y) => { range.selectNodeContents(y); return [...range.getClientRects()]; }).map((r) => Math.round(r.top)); return new Set(tops).size > x.textContent.split(/[\s\u00a0,]+/).length; }).map((x) => x.textContent)), []);
 });
 
 // Розміри сторінок записано в PDF відкрито, тому окремої бібліотеки для читання не треба.

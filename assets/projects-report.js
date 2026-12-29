@@ -161,7 +161,53 @@ const VKProjectReport = (() => {
       return [...notices, open && `Для ${open} з ${items.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).`, methods.at(-1).limitations[0], "Порівняння з паспортною продуктивністю воронок не підтверджує працездатності всієї системи.",
         "За п. 22.1.5 в одному розжолобку плоскої покрівлі має бути не менше двох воронок, винятки названо в самому пункті. За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі."].filter(Boolean); }
   };
-  const CALCULATORS = { "water-pressure": WATER, "sewer-hydraulics": SEWER, "roof-runoff": ROOF };
+
+  /* ---------- Водоспоживання: один запис — увесь об'єкт ----------
+     Таблиці й хід розрахунку складає assets/water-consumption-report.js зі збережених повних чисел, тими самими функціями, що й друк у калькуляторі.
+     Нічого не перераховується, таблиць норми не потрібно. */
+
+  // Розмітка цих функцій містить лише <b>, <sub>, <sup>, <br>. Переносимо тільки їх, без атрибутів; решта стає текстом.
+  const TAGS = new Set(["B", "SUB", "SUP", "BR"]);
+  const fromHtml = (html) => { const copy = (node) => node.nodeType === 3 ? node.data : node.nodeType !== 1 ? null : TAGS.has(node.tagName) ? el(node.tagName.toLowerCase(), "", [...node.childNodes].map(copy)) : [...node.childNodes].map(copy); return [...new DOMParser().parseFromString(String(html), "text/html").body.childNodes].map(copy); };
+  const htmlTable = (className, heads, rows) => table(className, heads.map(fromHtml), rows.map((r) => r.map(fromHtml)));
+  const waterShot = ({ calculation, snapshot }) => WaterReport.unpack(snapshot.items[0], calculation.object);
+  const waterFlows = ({ result: r }) => htmlTable("flows", WaterReport.HEADS, WaterReport.resultRows(r, [...WaterReport.dailyRows(r), ...WaterReport.flowRows(r)]));
+  const waterHeat = ({ result: { heat } }) => heat.valid ? htmlTable("flows4", WaterReport.heatHeads(heat), WaterReport.heatRows(heat)) : p("Не пораховано: перевірте температури й довжини труб.");
+  const waterShowers = ({ result: r }) => (WaterReport.showerTable(r) ?? []).map((x) => [p(bold(x.name), `: ${x.about}.`), table("flows", ["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [...WaterReport.showerRows(x.one).map(([name, ...rest]) => [`Одна сітка. ${name}`, ...rest]), ...WaterReport.showerRows(x.all).map(([name, ...rest]) => [`Усі сітки, ${x.count}. ${name}`, ...rest])])]);
+  const waterMain = ({ summary }) => `Максимальні загальні витрати: ${summary.values.map((x) => `${{ Qmax: "добова", qhr: "годинна", q: "секундна" }[x.key]} ${withUnit(x.text, x.unit)}${x.label.includes("неповна") ? " (частково)" : ""}`).join(", ")}.`;
+  const waterBad = ({ state }) => state === "partial";
+  const WATER_USE = {
+    name: "Водоспоживання", unit: { forms: ["об’єкт", "об’єкти", "об’єктів"], title: "Об’єкт", count: "Об’єктів", all: "увесь водний баланс" },
+    whole: () => true, checks: ({ checks }) => checks, remark: ({ notes }) => notes, methods: SEWER.methods, bad: waterBad,
+    sources: ({ items: [item] }) => item.sources, own: SEWER.own,
+    lead: (snapshot) => [`Кліматичний район: ${snapshot.items[0].adopted.climate} Житло: ${snapshot.items[0].adopted.residential}.`, `${waterMain(snapshot)}${waterBad(snapshot.items[0]) ? " Результат неповний: чого не враховано, названо в застереженнях." : ""}`],
+    facts: ({ items: [{ inputs: { site }, adopted, data }] }) => [["Кліматичний район", adopted.climate], ["Місце, для якого взято норми", site && [site.name, `код КАТОТТГ ${site.code}`, site.point && `точка будівництва ${VKProjects.coordinates(site.point)}`].filter(Boolean).join(", ")],
+      ["Житло", adopted.residential], ["Набір даних", `версія ${data.version}`]],
+    // Зведена сторінка: усі споживачі з графіком, витрати, склад добового балансу, проміжки доби, душові, тепло й застереження.
+    sheet(entry) {
+      const shot = waterShot(entry), { result: r } = shot, [item] = entry.snapshot.items, notes = item.checks.filter((x) => x.cls !== "info");
+      return [section("Вихідні дані", htmlTable("sheet", WaterReport.ENTRY_HEADS, WaterReport.entryRows(shot).map((x) => x.cells))), section("Добові, годинні та секундні витрати", waterFlows(shot)),
+        section("Склад добового балансу", htmlTable("sheet", WaterReport.PART_HEADS, WaterReport.partRows(r))), r.scheduled && section("Проміжки доби", htmlTable("sheet", WaterReport.SPAN_HEADS, WaterReport.spanRows(r))),
+        r.entries.showers.length > 0 && section("Групові душові", waterShowers(shot)), section("Теплове навантаження ГВП", waterHeat(shot)),
+        section("Застереження", notes.length ? el("ul", "", notes.map((x) => el("li", "", el("span", `mark ${x.cls}`, `${x.title}. ${x.label}. `), x.detail))) : p("Не виявлено зауважень у межах реалізованих перевірок."), p("Припущення й пояснення наведено в пояснювальній записці."))];
+    },
+    block(entry) {
+      const shot = waterShot(entry), { result: r } = shot, h = r.heat, f = WaterReport.fmt, [item] = entry.snapshot.items;
+      return [section("Вихідні дані та прийняті параметри", htmlTable("entries", ["№", "Споживач", "Кількість за добу", "Од. вим.", "Дані, зміни й графік"], WaterReport.entryRows(shot).map(({ cells: c }) => [c[0], c[1], c[2], c[3], c[11]])),
+        p(`Теплове навантаження: холодна вода ${f(h.t.winter)} °С в опалювальний і ${f(h.t.summer)} °С у неопалювальний період; труби в підвалах, техпідпіллях і на горищах ${f(h.loss.lengthK)} м по ${f(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${f(h.loss.lengthS)} м по ${f(h.loss.lossS)} Вт/м.`)),
+        section("Хід розрахунку", WaterReport.steps(shot).map(([title, rows]) => [p(bold(title)), rows.map((x) => el("p", "formula", fromHtml(x)))])),
+        section("Результати", waterFlows(shot), waterShowers(shot), p(bold("Теплове навантаження ГВП")), waterHeat(shot)),
+        section("Перевірки та застереження", checksTable(item.checks)), el("p", `outcome${waterBad(item) ? " bad" : ""}`, bold("Результат: "), waterMain(entry.snapshot), " ", item.status)];
+    },
+    // Місце в картці могли змінити після збереження: на титулі одне, у розрахунку норми для іншого.
+    moved: ({ calculation, snapshot }, project) => {
+      const { site } = snapshot.items[0].inputs, own = project.objectSites?.find((x) => x.object === calculation.object)?.site, now = own ?? project.site, point = (x) => x && `${x.lat};${x.lon}`, choice = now?.decisions.find((x) => x.id === "arch-climate");
+      if (!site || !now || site.code === now.code && point(site.point) === point(now.point) && (!choice || choice.value === site.zone)) return "";
+      return `Місце змінилося. «${calculation.title}»: норми взято для «${site.name}»${site.zone ? `, район ${site.zone}` : ""}${site.point ? `, точка ${VKProjects.coordinates(site.point)}` : ""}, а ${own ? "для об’єкта" : "в картці проєкту"} тепер вказано «${VKProjects.siteText(now)}»${choice ? `, ${choice.text}` : ""}${now.point ? `, точка ${VKProjects.coordinates(now.point)}` : ""}. Числа розрахунку відповідають попередньому місцю.`;
+    },
+    limits: ({ methods }) => methods.at(-1).limitations[0], closing: ({ methods }) => [methods.at(-1).limitations[0]]
+  };
+  const CALCULATORS = { "water-pressure": WATER, "sewer-hydraulics": SEWER, "roof-runoff": ROOF, "water-consumption": WATER_USE };
 
   /* ---------- Частини звіту ---------- */
 
@@ -211,12 +257,14 @@ const VKProjectReport = (() => {
       el("p", `outcome${kit.bad(item) ? " bad" : ""}`, bold("Результат: "), ended(kit.result(item)), " ", item.status && ended(item.status)));
   }
 
-  const counts = ({ summary }) => summary.undefinedCount !== undefined
+  const counts = ({ summary }) => summary.partialCount !== undefined ? [["результат неповний", summary.partialCount], ["є застереження", summary.warningCount - summary.partialCount]]
+    : summary.undefinedCount !== undefined
     ? [["витрату не визначено", summary.undefinedCount], ["не виконано вимоги", summary.failedCount], ["перевірити вручну", summary.manualCheckCount - summary.undefinedCount], ["є застереження", summary.warningCount - summary.failedCount - summary.manualCheckCount]]
     : summary.failedCount !== undefined
     ? [["не виконано вимоги", summary.failedCount], ["перевірити вручну", summary.manualCheckCount], ["є застереження", summary.warningCount - summary.failedCount - summary.manualCheckCount]]
     : [["є застереження", summary.warningCount]];
-  const countText = (snapshot) => { const list = counts(snapshot).filter(([, n]) => n > 0).map(([name, n]) => `${name}: ${n}`); return list.length ? list.join("; ") : "не виявлено зауважень у межах реалізованих перевірок"; };
+  // Водний баланс завжди один, тому кількість біля зауваження зайва.
+  const countText = (snapshot) => { const list = counts(snapshot).filter(([, n]) => n > 0).map(([name, n]) => (snapshot.summary.partialCount === undefined ? `${name}: ${n}` : name)); return list.length ? list.join("; ") : "не виявлено зауважень у межах реалізованих перевірок"; };
   // Безумовного «відповідає нормам» звіт не пише ніколи: виконано лише те, що перевірено.
   const CAUTION = "Висновок стосується лише наведених перевірок. Результати потребують інженерної перевірки: остаточне рішення приймає проєктувальник з урахуванням умов об’єкта та чинних норм.";
 
@@ -226,9 +274,9 @@ const VKProjectReport = (() => {
   function tablePage(entry, no, created) {
     const { calculation, snapshot } = entry, { columns, rows } = snapshot.table, kit = CALCULATORS[snapshot.calculatorId];
     return page("wide-page", `${no}. ${calculation.title}: зведена відомість`, metaOf(entry, created),
-      p([`${kit.name}. `, labels(calculation) && `${labels(calculation)[0].toUpperCase()}${labels(calculation).slice(1)}. `, `У відомості наведено ${unitOf(snapshot).all}: ${rows.length}. Зауваження: ${countText(snapshot)}.`]),
+      p([`${kit.name}. `, labels(calculation) && `${labels(calculation)[0].toUpperCase()}${labels(calculation).slice(1)}. `, `${kit.sheet ? `Наведено ${unitOf(snapshot).all}` : `У відомості наведено ${unitOf(snapshot).all}: ${rows.length}`}. Зауваження: ${countText(snapshot)}.`]),
       ...(kit.lead?.(snapshot) ?? []).map((x) => p(x)),
-      table("sheet", ["№", ...columns.map((x) => x.unit ? `${x.title}, ${x.unit}` : x.title)], rows.map((x, i) => [String(i + 1), ...x])), kit.limits && p(kit.limits(snapshot)));
+      ...(kit.sheet ? kit.sheet(entry) : [table("sheet", ["№", ...columns.map((x) => x.unit ? `${x.title}, ${x.unit}` : x.title)], rows.map((x, i) => [String(i + 1), ...x]))]), kit.limits && p(kit.limits(snapshot)));
   }
 
   function notePage(entry, no, created) {
@@ -243,10 +291,10 @@ const VKProjectReport = (() => {
     const sources = kit.sources(snapshot).map((x) => typeof x === "string" ? el("li", "", x) : el("li", "", x.text, x.url && el("div", "sub", x.url)));
     return page("note-page", `${no}. ${calculation.title}: пояснювальна записка`, metaOf(entry, created),
       section("Загальні відомості", pairs([["Розрахунок", kit.name], ["Об’єкт", calculation.object], ["Система", calculation.system], ["Редакція", `${revision.number} від ${when(revision.createdAt)}`], ["Коментар до редакції", revision.comment], [unitOf(snapshot).count, String(items.length)], ...(kit.facts?.(snapshot) ?? [])]),
-        versions.length > 0 && p(`${kit.unit ? "Частину зон" : "Частину ділянок"} пораховано раніше, у версіях калькулятора: ${versions.join(", ")}. Версію вказано біля кожної ${kit.unit ? "зони" : "ділянки"}.`),
+        versions.length > 0 && p(kit.block ? `Розрахунок виконано у версії калькулятора ${versions.join(", ")}.` : `${kit.unit ? "Частину зон" : "Частину ділянок"} пораховано раніше, у версіях калькулятора: ${versions.join(", ")}. Версію вказано біля кожної ${kit.unit ? "зони" : "ділянки"}.`),
         partial.length > 0 && el("p", "warn", `Записка неповна: ділянки ${partial.join(", ")} збережено старішою версією без частини даних. Їх показано лише в тому обсязі, який є.`)),
       section("Методика та розрахункові залежності", methods.length ? methods : p("Методики в збереженому записі немає: усі ділянки неповні.")),
-      ...items.map((x, i) => itemBlock(x, i, snapshot, kit)),
+      ...(kit.block ? kit.block(entry) : items.map((x, i) => itemBlock(x, i, snapshot, kit))),
       section("Нормативні та довідкові джерела", sources.length ? el("ul", "", sources) : p("У записах не збережено."), kit.own && p(kit.own(snapshot)),
         datasets.length > 0 && p(bold(datasets.every((x) => x.embedded) ? "Набори даних, вбудовані в калькулятор на час розрахунку: " : "Набори даних, використані в розрахунку: "), datasets.map((x) => `${x.id} (${x.sourceVersion ?? "версія джерела невідома"})`).join("; "), ".")),
       section("Висновок", el("div", "conclusion", p(`Розраховано: ${units(items.length, snapshot)}. Зауваження: ${countText(snapshot)}.`), kit.lead && p(bold(kit.lead(snapshot)[1])),
@@ -293,7 +341,7 @@ const VKProjectReport = (() => {
   /* ---------- Друк ---------- */
 
   // Ширини колонок у відсотках: слова не ламаються посередині. Зведену відомість браузер розкладає сам.
-  const WIDTHS = { contents: [4, 15, 13, 18, 12, 21, 17], inputs: [12, 33, 16, 39], twin: [21, 29, 21, 29], plain: [35, 65], steps: [30, 48, 22], checks: [13, 14, 16, 11, 32, 14], plain4: [16, 28, 36, 20] };
+  const WIDTHS = { contents: [4, 15, 13, 18, 12, 21, 17], inputs: [12, 33, 16, 39], twin: [21, 29, 21, 29], plain: [35, 65], steps: [30, 48, 22], checks: [13, 14, 16, 11, 32, 14], plain4: [16, 28, 36, 20], flows: [30, 15, 15, 15, 25], flows4: [34, 20, 20, 26], entries: [4, 28, 11, 12, 45] };
   const STYLE = `
 @page{size:A4 portrait;margin:14mm 16mm 16mm;@bottom-left{content:"ВК / ЗВК Довідник · vk-dovidnyk.github.io/vk-dovidnyk";font:7pt Arial,sans-serif;color:#687987}@bottom-right{content:"Сторінка " counter(page) " з " counter(pages);font:7pt Arial,sans-serif;color:#687987}}
 @page vknote{size:A4 portrait;margin:14mm 16mm 16mm}

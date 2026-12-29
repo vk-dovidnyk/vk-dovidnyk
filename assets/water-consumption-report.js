@@ -54,6 +54,24 @@ const WaterReport = (() => {
     return shot;
   }
 
+  /* ---------- Збереження у «Проєкти» ---------- */
+
+  // Повні числа розрахунку для збереженої редакції. Введене лежить у знімку окремо, тому тут лише його ID.
+  function pack({ result }) {
+    const { windows, stopped, errors, versions, ...rest } = JSON.parse(JSON.stringify(result));
+    const entry = ({ item, events, ...e }) => ({ id: item.id, ...e, events: events.map(({ cycle, ...x }) => x) });
+    rest.entries = Object.fromEntries(Object.entries(rest.entries).map(([kind, x]) => [kind, x.map(entry)]));
+    return rest;
+  }
+  // Збережений запис → знімок для екрана й друку. Нічого не перераховує: числа й застереження ті, що записано.
+  function unpack(item, object = "") {
+    const { inputs, balance, adopted, data, checks } = item, byId = new Map(inputs.items.map((x) => [x.id, x]));
+    const entries = Object.fromEntries(Object.entries(balance.entries).map(([kind, x]) => [kind, x.map((e) => ({ ...e, item: byId.get(e.id) }))]));
+    return { calculatorId: "water-consumption", object, climate: { row: inputs.climate, text: adopted.climate }, place: inputs.site, datasets: data.sets, versions: { calculator: item.calcVersion, method: item.methodVersion, data: data.version },
+      input: { climate: { row: inputs.climate }, residential: inputs.residential, heat: inputs.heat, items: inputs.items }, result: { stopped: null, errors: [], ...balance, entries },
+      notes: checks.map((x) => ({ level: x.cls, key: x.id.replace(/-\d+$/, ""), title: x.label, text: x.detail })) };
+  }
+
   /* ---------- Застереження ---------- */
 
   // Групи, з яких складено показані максимуми: [{ group, stream, unit }].
@@ -71,8 +89,9 @@ const WaterReport = (() => {
     for (const [what, x] of cells) for (const s of S) for (const m of x[s].missing) if (!["input", "low", "high"].includes(m.reason)) { const k = `${m.name}: ${reason(m)}`; open.set(k, uniq([...open.get(k) ?? [], what])); }
     for (const [k, where] of open) note("bad", "missing", "Не враховано", `${k}. Через це неповна або не визначена: ${where.join(", ")}.`);
     // За межами А.5: число крайнього стовпця лише тут, у підсумок воно не входить.
-    const out5 = new Map();
-    for (const { g, s, unit } of active) { const c = g[unit][s]; if (c.reason === "low" || c.reason === "high") { const k = `${c.reason}|${g.names.join(", ")}`; const x = out5.get(k) ?? { reason: c.reason, names: g.names.join(", "), rows: new Map() }; const row = x.rows.get(s) ?? { q: g.specific[s] }; row[unit] = Math.max(row[unit] ?? 0, c.edge ?? 0); x.rows.set(s, row); out5.set(k, x); } }
+    // Перелік збирається з усієї доби, як і позначка «частково»: справжній максимум міг припасти на проміжок, де групу не визначено.
+    const out5 = new Map(), whole = r.spans.flatMap((x) => x.groups.flatMap((g) => S.flatMap((s) => ["ls", "m3h"].map((unit) => ({ g, s, unit })))));
+    for (const { g, s, unit } of [...active, ...whole]) { const c = g[unit][s]; if (c.reason === "low" || c.reason === "high") { const k = `${c.reason}|${g.names.join(", ")}`; const x = out5.get(k) ?? { reason: c.reason, names: g.names.join(", "), rows: new Map() }; const row = x.rows.get(s) ?? { q: g.specific[s] }; row[unit] = Math.max(row[unit] ?? 0, c.edge ?? 0); x.rows.set(s, row); out5.set(k, x); } }
     for (const x of out5.values()) note("bad", x.reason, "Поза межами таблиці А.5: нормою не підтверджено", `${x.names}: питома витрата ${x.reason === "low" ? "менша за 4 л/год" : "більша за 80 л/год"} (${S.filter((s) => x.rows.has(s)).map((s) => `${STREAM[s]} ${fmt(x.rows.get(s).q, 2)} л/год`).join(", ")}). Максимальну витрату цієї групи не визначено й у підсумок не включено. Лише довідково, за крайнім стовпцем ${x.reason === "low" ? "4 л/год (може бути завищено)" : "80 л/год (може бути занижено)"}: ${S.filter((s) => x.rows.has(s)).map((s) => `${STREAM[s]} ${[["ls", "л/с"], ["m3h", "м³/год"]].filter(([u]) => x.rows.get(s)[u]).map(([u, t]) => `${fmt(x.rows.get(s)[u], 2)} ${t}`).join(" і ")}`).join("; ")}.${x.reason === "low" ? " Якщо відома кількість водорозбірних приладів, введіть N: питома витрата на прилад буде більшою." : ""}`);
     // Частковий максимум не менший за об'єм, який за середніми нормами проходить за ту саму годину.
     const hour = r.peak.hour.tot, volume = r.volume.tot;
@@ -205,7 +224,7 @@ const WaterReport = (() => {
     const { entries } = shot.result, x = [`ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1, актуалізований текст: пп. 5.1–5.3, 15.2, формули (1)–(7), таблиця 1, таблиці А.1–А.9. Державний реєстр: ${NUMBER}.`];
     if (entries.showers.length) x.push("Староверов И. Г., Шиллер Ю. И. (ред.). Внутренние санитарно-технические устройства. Ч. 2: Водопровод и канализация. М.: Стройиздат, 1990: табл. 2.1 і 2.2 (витрати душової сітки), с. 15 (45 хв, усі сітки одночасно). Довідкове джерело, не чинна норма.");
     if (shot.result.heat.valid && (entries.consumers.length || entries.showers.length)) x.push("ДБН В.2.5-39:2008, додаток К: температура холодної води 5 і 15 °С, довідково.");
-    if (shot.place?.document) x.push(`${shot.place.document}: архітектурно-будівельний кліматичний район.`);
+    if (shot.place?.standard) x.push(`${shot.place.standard}: архітектурно-будівельний кліматичний район.`);
     for (const e of entries.consumers) if (e.kind === "custom") x.push(`«${e.name}»: ${e.item.source.trim()} (вказав користувач).`);
     return x;
   }
@@ -269,5 +288,5 @@ const WaterReport = (() => {
   }
   const html = (shot, mode, book) => (shot.result.stopped || !Object.values(shot.result.entries).flat().length ? `<section class="page">${head(shot, "Звіт ще не сформовано")}${shot.result.stopped ? notesHtml(shot) : "<p>Додайте споживачів.</p>"}</section>` : `${mode === "note" ? "" : tablePage(shot)}${mode === "table" ? "" : notePage(shot, book)}`);
 
-  return { snapshot, notes, steps, describe, reason, lost, fmt, sig, clock, period, esc, NAMES, STATE, STREAM, sym, label, value, under, flowRows, dailyRows, showerTable, heatRows, heatHeads, entryRows, method, showerRows, ENTRY_HEADS, HEADS, partRows, PART_HEADS, spanRows, SPAN_HEADS, sources, html, LEVEL };
+  return { snapshot, pack, unpack, notes, steps, describe, reason, lost, fmt, sig, clock, period, esc, NAMES, STATE, STREAM, sym, label, value, under, flowRows, dailyRows, showerTable, heatRows, heatHeads, entryRows, method, showerRows, ENTRY_HEADS, HEADS, resultRows, partRows, PART_HEADS, spanRows, SPAN_HEADS, sources, html, LEVEL };
 })();

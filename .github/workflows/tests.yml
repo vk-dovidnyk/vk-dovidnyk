@@ -49,6 +49,8 @@ jobs:
         run: node --test tests/projects-sewer-hydraulics.test.mjs
       - name: Дощовий стік з покрівлі у проєктах
         run: node --test tests/projects-roof-runoff.test.mjs
+      - name: Водоспоживання у проєктах
+        run: node --test tests/projects-water-consumption-dbn-64.test.mjs
       - name: Сторінка «Проєкти»
         run: node --test tests/projects-page.test.mjs
       - name: PDF-звіт проєкту
@@ -106,3 +108,9 @@ jobs:
       - name: Водоспоживання у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/water-consumption.test.mjs
+      - name: Водоспоживання у проєктах у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs
+      - name: Водоспоживання у проєктах у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs
