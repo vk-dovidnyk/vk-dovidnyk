@@ -134,13 +134,14 @@ const VKProjectReport = (() => {
     if (!known) return "Витрату не визначено: K для жодної зони не вдалося зчитати з графіка.";
     return known === items.length ? `${items.length > 1 ? "Витрата з усієї покрівлі" : "Розрахункова витрата з покрівлі"}: ${q.text} л/с, розрахункова площа ${area.text} м².` : `Витрату визначено лише для ${known} з ${items.length} зон, їхня сума ${q.text} л/с. Це не повна витрата з покрівлі.`;
   };
+  const ROOF_ORIGIN = ["Місце, для якого взято дощ", "Як визначено параметри дощу"];
   const ROOF = {
     name: "Дощовий стік з покрівлі", unit: { forms: ["зона", "зони", "зон"], title: "Зона", count: "Водозбірних зон", all: "всі зони редакції" },
-    noChecks: "Застережень до даних і K цієї зони немає.", whole: () => true, checks: ({ checks }) => checks, remark: ({ notes }) => notes, methods: SEWER.methods, own: SEWER.own, sources: SEWER.sources,
+    noChecks: "Не виявлено зауважень у межах реалізованих перевірок.", whole: () => true, checks: ({ checks }) => checks, remark: ({ notes }) => notes, methods: SEWER.methods, own: SEWER.own, sources: SEWER.sources,
     lead: (snapshot) => [`Параметри дощу: ${rainOf(snapshot).join("; ")}.`, roofTotal(snapshot)],
     facts: (snapshot) => { const { rain } = snapshot.items[0].inputs, [place, values] = rainOf(snapshot);
       return [["Населений пункт", place], ["Параметри дощу", values], ["Усі показники n", rain.mode === "table" && [rain.n1, rain.n2, rain.n3, rain.n4].map((x, i) => `n${"₁₂₃₄"[i]} = ${number(x)}`).join(", ")],
-        ["Дата звірки таблиці з нормою", rain.verified && day(rain.verified)], ["Джерело параметрів дощу", rain.mode === "manual" && (rain.source || "не вказано")], ["Як вибрано пункт", rain.note]]; },
+        ["Дата звірки таблиці з нормою", rain.verified && day(rain.verified)], ["Джерело параметрів дощу", rain.mode === "manual" && (rain.source || "не вказано")], ...snapshot.items[0].rows.filter(([name]) => ROOF_ORIGIN.includes(name)), ["Рішення про пункт", rain.note]]; },
     inputs: (item, { references }) => ({
       choices: [["Умови покрівлі", item.adopted.conditions], ["Категорія за таблицею 18", item.adopted.category]], columns: ["Позначення", "Параметр", "Значення", "Звідки"],
       rows: item.parameters.map((x) => { const source = references.find((r) => r.id === x.reference); return [x.symbol, x.note ? `${x.name}. ${x.note}` : x.name, withUnit(x.text, x.unit), x.origin === "input" ? ORIGINS.input : [source.title, source.clause].filter(Boolean).join(", ")]; })
@@ -148,9 +149,16 @@ const VKProjectReport = (() => {
     steps: ({ steps }) => steps.map((x) => [x.title, x.substitution, x.result]),
     result: ({ display: d, results: r, reading }) => r.Q === null ? `витрату не визначено. ${reading.text}` : `витрата Q = ${d.Q} л/с, K = ${d.K} (${reading.text})` + (r.load === null ? "" : `, на одну воронку ${number(r.load, 4)} л/с за рівномірного розподілу`),
     bad: ({ state }) => state === "failed" || state === "undefined",
-    // Те, чого розрахунок не доводить, звіт називає прямо.
-    closing: ({ items, notices }) => { const open = items.filter((x) => !["ok", "bad"].includes(x.inlets)).length;
-      return [...notices, open && `Для ${open} з ${items.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).`, "Це розрахункова витрата, а не перевірка всього внутрішнього водостоку. Стояки, відвідні трубопроводи й тиск при засміченні цей розрахунок не охоплює.",
+    // Місце в картці могли змінити після збереження: на титулі одне, у розрахунку дощ для іншого.
+    moved: ({ calculation, snapshot }, project) => {
+      const { origin } = snapshot.items[0].inputs.rain, own = project.objectSites?.find((x) => x.object === calculation.object)?.site, site = own ?? project.site, point = (x) => x && `${x.lat};${x.lon}`;
+      return origin?.code && site && (origin.code !== site.code || point(origin.point) !== point(site.point))
+        ? `Місце змінилося. «${calculation.title}»: параметри дощу взято для «${origin.name}»${origin.point ? `, точка ${VKProjects.coordinates(origin.point)}` : ""}, а ${own ? "для об’єкта" : "в картці проєкту"} тепер вказано «${VKProjects.siteText(site)}»${site.point ? `, точка ${VKProjects.coordinates(site.point)}` : ""}. Числа розрахунку відповідають попередньому місцю.` : "";
+    },
+    // Те, чого розрахунок не доводить, звіт називає прямо: перелік лежить у паспорті методики самої редакції.
+    limits: ({ methods }) => methods.at(-1).limitations[0],
+    closing: ({ items, notices, methods }) => { const open = items.filter((x) => !["ok", "bad"].includes(x.inlets)).length;
+      return [...notices, open && `Для ${open} з ${items.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).`, methods.at(-1).limitations[0], "Порівняння з паспортною продуктивністю воронок не підтверджує працездатності всієї системи.",
         "За п. 22.1.5 в одному розжолобку плоскої покрівлі має бути не менше двох воронок, винятки названо в самому пункті. За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі."].filter(Boolean); }
   };
   const CALCULATORS = { "water-pressure": WATER, "sewer-hydraulics": SEWER, "roof-runoff": ROOF };
@@ -208,7 +216,7 @@ const VKProjectReport = (() => {
     : summary.failedCount !== undefined
     ? [["не виконано вимоги", summary.failedCount], ["перевірити вручну", summary.manualCheckCount], ["є застереження", summary.warningCount - summary.failedCount - summary.manualCheckCount]]
     : [["є застереження", summary.warningCount]];
-  const countText = (snapshot) => { const list = counts(snapshot).filter(([, n]) => n > 0).map(([name, n]) => `${name}: ${n}`); return list.length ? list.join("; ") : "зауважень немає"; };
+  const countText = (snapshot) => { const list = counts(snapshot).filter(([, n]) => n > 0).map(([name, n]) => `${name}: ${n}`); return list.length ? list.join("; ") : "не виявлено зауважень у межах реалізованих перевірок"; };
   // Безумовного «відповідає нормам» звіт не пише ніколи: виконано лише те, що перевірено.
   const CAUTION = "Висновок стосується лише наведених перевірок. Результати потребують інженерної перевірки: остаточне рішення приймає проєктувальник з урахуванням умов об’єкта та чинних норм.";
 
@@ -220,7 +228,7 @@ const VKProjectReport = (() => {
     return page("wide-page", `${no}. ${calculation.title}: зведена відомість`, metaOf(entry, created),
       p([`${kit.name}. `, labels(calculation) && `${labels(calculation)[0].toUpperCase()}${labels(calculation).slice(1)}. `, `У відомості наведено ${unitOf(snapshot).all}: ${rows.length}. Зауваження: ${countText(snapshot)}.`]),
       ...(kit.lead?.(snapshot) ?? []).map((x) => p(x)),
-      table("sheet", ["№", ...columns.map((x) => x.unit ? `${x.title}, ${x.unit}` : x.title)], rows.map((x, i) => [String(i + 1), ...x])));
+      table("sheet", ["№", ...columns.map((x) => x.unit ? `${x.title}, ${x.unit}` : x.title)], rows.map((x, i) => [String(i + 1), ...x])), kit.limits && p(kit.limits(snapshot)));
   }
 
   function notePage(entry, no, created) {
@@ -264,7 +272,8 @@ const VKProjectReport = (() => {
         ["Адреса чи ділянка", project.place], ["Виконавець", project.author], ["Примітка", project.note]]),
       section("Склад звіту", table("contents", ["№", "Розрахунок", "Об’єкт", "Назва", "Редакція", "Головний результат", "Зауваження"], rows)),
       section("Як читати звіт", p("Звіт складено зі збережених редакцій розрахунків. Під час формування числа не перераховувалися: вони такі, якими були на дату редакції."),
-        ...lacking.map((x) => el("p", "warn", `Звіт неповний. «${x.title}», ділянки ${x.items.join(", ")}: збережено без частини даних.`)), p(CAUTION)));
+        ...lacking.map((x) => el("p", "warn", `Звіт неповний. «${x.title}», ділянки ${x.items.join(", ")}: збережено без частини даних.`)),
+        ...entries.map((x) => CALCULATORS[x.snapshot.calculatorId].moved?.(x, project)).filter(Boolean).map((x) => el("p", "warn", x)), p(CAUTION)));
   }
 
   function create({ project, entries, mode = "full", createdAt = new Date().toISOString() }) {

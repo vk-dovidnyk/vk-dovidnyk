@@ -223,8 +223,26 @@ test("дощовий стік з покрівлі: зони, дощ, хід ро
   has(note, roof.items[4].reading.text);
   has(note, "Для 3 з 5 зон пропускну здатність воронок не перевірено"); has(note, "Це розрахункова витрата, а не перевірка всього внутрішнього водостоку."); has(note, "DBN64-FIG1");
   has(note, "Потребують зміни рішення або обґрунтування: Навіс, Довгий скат."); has(note, "Частину вимог треба перевірити вручну: Прибудова.");
+  // Чого розрахунок не перевіряє, сказано і в записці, і під таблицею.
+  for (const x of ["геометрію водозбірної площі та фактичні напрямки стоку", "розташування й фактичне навантаження кожної воронки", "гідравліку жолобів", "пропускну здатність стояків і відвідних трубопроводів", "роботу водостоку при засміченні", "аварійне водовідведення як повноцінну систему"]) { has(note, x); has(sheet, x); }
+  has(note, "Порівняння з паспортною продуктивністю воронок не підтверджує працездатності всієї системи.");
+  has(note, "Паспортна продуктивність за прийнятим розподілом — достатня"); has(note, "за умови рівномірного розподілу витрати");
+  has(sheet, "Не виявлено зауважень у межах реалізованих перевірок"); has(note, "Витрату пораховано. Не виявлено зауважень у межах реалізованих перевірок.");
+  assert.doesNotMatch(note + sheet + cover, /[Зз]ауважень немає|Застережень до даних|У межах паспорта/);
   assert.doesNotMatch(note, /вимоги ДБН виконано|відповідає (нормам|ДБН)|\bnull\b|undefined|NaN/);
   await done(page);
+
+  // Після збереження місце проєкту змінили: титул називає обидва місця, числа лишаються.
+  const at = (code, name) => ({ code, name, category: "", region: "", raion: "", hromada: "", lat: 48.6191, lon: 22.2716, point: null, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] }), rainAt = { ...roof.items[0].inputs.rain, origin: { name: "Ужгород", code: "UA21100230010016545", point: null, place: "project", choice: "confirmed" } };
+  const own = { ...roof, items: roof.items.map((x) => ({ ...x, inputs: { ...x.inputs, rain: rainAt } })) }, warning = "Місце змінилося. «Дах»: параметри дощу взято для «Ужгород», а в картці проєкту тепер вказано «Бровари». Числа розрахунку відповідають попередньому місцю.";
+  for (const [code, name, expected] of [["UA21100230010016545", "Ужгород", false], ["UA32060050010081797", "Бровари", true]]) {
+    const placed = await project([calc("Дах", own)], { name });
+    await placed.evaluate(async ([name, site]) => { const s = await VKProjects.open(); const { id } = (await s.listProjects()).find((x) => x.name === name), { project } = await s.getProject(id); await s.setSite(id, project.metaVersion, { site }); s.close(); }, [name, at(code, name)]);
+    await placed.reload();
+    await report(placed);
+    assert.equal(plain(await placed.locator("#projectReport .vkr-page").first().textContent()).includes(warning), expected, name);
+    await done(placed);
+  }
 
   // 24 зони, ручний дощ, однакові зони: дивимося, що нічого не губиться й не виходить за край аркуша.
   const rain = { ...roof.items[0].inputs.rain, mode: "manual", name: "Селище", currentName: "", region: "", dataset: "", verified: "", source: "Лист гідрометеоцентру", q20Text: "104", nText: "0,69", gamma: null, mr: null, n1: null, n2: null, n4: null };

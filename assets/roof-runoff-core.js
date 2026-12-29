@@ -106,6 +106,10 @@ const RoofRunoff = (() => {
   }
   // ЯДРО: кінець
 
+  // Позитивний підсумок порівняння воронок і те, чого розрахунок не доводить: однаково на екрані та в обох PDF.
+  const INLETS_OK = "Паспортна продуктивність за прийнятим розподілом — достатня", NO_REMARKS = "Не виявлено зауважень у межах реалізованих перевірок";
+  const NOT_CHECKED = ["геометрію водозбірної площі та фактичні напрямки стоку", "розташування й фактичне навантаження кожної воронки", "гідравліку жолобів", "пропускну здатність стояків і відвідних трубопроводів", "роботу водостоку при засміченні", "аварійне водовідведення як повноцінну систему", "зовнішню дощову мережу"];
+
   /* ---------- Показ чисел ---------- */
 
   const fmt = (x, digits = 2) => x.toLocaleString("uk-UA", { maximumFractionDigits: digits }).replace("-", "−");
@@ -146,7 +150,7 @@ const RoofRunoff = (() => {
     if (manual) add("rain-manual", "warn", "Параметри дощу введено вручну, це не дані таблиці А.1. Підтвердьте їх джерелом.");
     const { count, capacity } = input, check = result.inlets;
     if (count === 1) add("inlet-single", "warn", "Одна воронка. За п. 22.1.5 в одному розжолобку плоскої покрівлі треба не менше двох. Виняток: одна воронка на секцію житлового або громадського будинку, якщо вона пропускає всю розрахункову витрату.");
-    if (check.state === "ok") add("inlets", "ok", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, за паспортом до ${fmt(capacity)} л/с. Рівномірність є припущенням, фактичного розподілу не перевірено.`);
+    if (check.state === "ok") add("inlets", "ok", `Порівняно лише розрахункове навантаження з уведеною паспортною продуктивністю за умови рівномірного розподілу витрати: на одну воронку ${fmt(check.load)} л/с, за паспортом до ${fmt(capacity)} л/с. Фактичного розподілу не перевірено.`);
     if (check.state === "bad") add("inlets", "bad", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, а за паспортом до ${fmt(capacity)} л/с. Потрібно щонайменше ${check.needed}.`);
     if (check.state === "no-count") add("inlets", "warn", `Кількість воронок не введено. За паспортною продуктивністю ${fmt(capacity)} л/с потрібно щонайменше ${check.needed}, якщо витрата розподілиться рівномірно.`);
     if (check.state === "no-passport") add("inlets", "warn", `Воронки не перевірено: потрібні паспортні дані. На одну припадає ${fmt(check.load)} л/с, якщо витрата розподілиться рівномірно.`);
@@ -197,5 +201,5 @@ const RoofRunoff = (() => {
       + `<text class="axis" x="${g.left - 6}" y="${g.top - 9}" text-anchor="end">B</text><text class="axis" x="${g.left + g.w + 6}" y="${g.top - 9}">K</text><text class="axis" x="${g.left + g.w}" y="${g.top + g.h + 32}" text-anchor="end">n</text>${marks}<g class="cross"></g></svg>`;
   }
 
-  return Object.freeze({ METHOD_VERSION, CURVES, VERTICALS, N_MIN, N_MAX, B_MAX, WALL_SHARE, RETURN_PERIOD, RISK, RISERS, findK, calculate, checkInlets, catchment, parameterB, intensity, runoff, notesOf, whyNoK, howK, nearLines, fmt, sig, k1, k2, graph, layout });
+  return Object.freeze({ METHOD_VERSION, INLETS_OK, NO_REMARKS, NOT_CHECKED, CURVES, VERTICALS, N_MIN, N_MAX, B_MAX, WALL_SHARE, RETURN_PERIOD, RISK, RISERS, findK, calculate, checkInlets, catchment, parameterB, intensity, runoff, notesOf, whyNoK, howK, nearLines, fmt, sig, k1, k2, graph, layout });
 })();

@@ -167,9 +167,16 @@ const VKProjects = (() => {
     items.forEach((x, i) => { if (x.complete && !(x.solution && x.calculatedAt)) wrong(`${path}.items[${i}]`, "запис неповний"); });
   }
 
+  // Пункт за КАТОТТГ і точка на карті: у місці будівництва та в походженні параметрів дощу.
+  const between = (min, max) => check((v) => typeof v === "number" && v >= min && v <= max, `має бути число від ${min} до ${max}`);
+  const LAT = between(40, 56), LON = between(18, 44);
+  const KATOTTG = check((v) => typeof v === "string" && /^UA\d{17}$/.test(v), "має бути код КАТОТТГ"), POINT = record({ lat: LAT, lon: LON });
+
   // Дощовий стік з покрівлі: ділянка тут — водозбірна зона. Опис: docs/roof-runoff/PROJECTS_SPEC.md.
   // Дощ лежить у кожній зоні, тому заміна міста створює нову редакцію, а порівняння рахує кожну зону окремо.
-  const ROOF_RAIN = record({ mode: oneOf("table", "manual"), ...same("name currentName region note source dataset verified q20Text nText", TEXT), ...same("gamma q20 mr n1 n2 n3 n4", nullable(NUMBER)) });
+  // origin — для якого місця взято дощ і хто визначив запис таблиці А.1. Запис самодостатній: зміна місця в картці проєкту його не змінює.
+  const ROOF_ORIGIN = record({ name: NAME, code: nullable(KATOTTG), point: nullable(POINT), place: oneOf("project", "object", "own"), choice: oneOf("confirmed", "engineer", "manual") });
+  const ROOF_RAIN = record({ origin: mayMiss(ROOF_ORIGIN), mode: oneOf("table", "manual"), ...same("name currentName region note source dataset verified q20Text nText", TEXT), ...same("gamma q20 mr n1 n2 n3 n4", nullable(NUMBER)) });
   const ROOF_INPUTS = record({ name: NAME, ...same("roofArea walls wallArea length slope risk inletCount inletCapacity inletNote", TEXT), rain: ROOF_RAIN });
   const ROOF_RESULTS = nullable(record(same("F B kr Kexact K r Q load needed", nullable(NUMBER))));
   const ROOF_CHECKS = list(record({ ...same("id label title detail source", TEXT), cls: LEVEL, references: list(TEXT) }));
@@ -184,15 +191,44 @@ const VKProjects = (() => {
     display: record(same("roofArea wallArea F length slope kr B K r Q", nullable(TEXT))),
     rows: list(pair), notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })), infos: list(TEXT), sources: list(TEXT)
   });
-  // Незаповнена зона, різний дощ у зонах або витрата без K не потрапляють у редакцію.
+  // Залежності між збереженими числами за версіями методики. Це ті самі формули, що в assets/roof-runoff-core.js: сторінка «Проєкти» ядра не завантажує,
+  // а файл із виправленим числом не повинен відкритися як справжній. K за графіком тут не перечитується, це робить порівняння в калькуляторі.
+  // Кожне число звіряється із сусідніми збереженими, тому помилка показує саме те, що не сходиться. Для новішої методики, якої ця версія сайту не знає, звірки немає.
+  const near = (a, b) => a === null || b === null ? a === b : Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+  const ROOF_RULES = {
+    "1.0": (x, r) => ({
+      F: x.roofArea + 0.3 * x.wallArea, B: 100 * x.length ** 2 / (x.slope * x.q20 ** 1.5), kr: x.kr,
+      K: r.Kexact === null ? null : Math.round(r.Kexact * 100 + 1e-9) / 100, r: r.K === null ? null : r.K * x.q20 / 10000, Q: r.r === null ? null : x.kr * r.F * r.r,
+      load: r.Q === null || !x.inletCount ? null : r.Q / x.inletCount, needed: r.Q === null || !x.inletCapacity ? null : Math.max(1, Math.ceil(r.Q / x.inletCapacity - 1e-9))
+    })
+  };
+  // Введене текстом: кома або крапка, пробіли між тисячами. Порожнє поле — null.
+  const typed = (value) => { const s = value.replace(/[\s\u00a0\u202f]/g, ""); return s === "" ? null : /^\d+(?:[.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : NaN; };
+  function checkRoofNumbers({ inputs, parameters, results: r, inlets, state, methodVersion }, where) {
+    const rule = Object.hasOwn(ROOF_RULES, methodVersion) ? ROOF_RULES[methodVersion] : null;
+    if (!rule) return;
+    const { rain } = inputs, x = { wallArea: inputs.walls === "yes" ? typed(inputs.wallArea) : 0, q20: rain.q20, n: rain.n3, kr: parameters.find((p) => p.id === "kr")?.value ?? null };
+    for (const key of ["roofArea", "length", "slope", "inletCount", "inletCapacity"]) x[key] = typed(inputs[key]);
+    if (!["roofArea", "length", "slope", "q20", "n", "kr"].every((key) => x[key] > 0) || !(x.wallArea >= 0)) wrong(where + ".inputs", "бракує вихідних даних");
+    // Параметри для звіту — це ті самі введені числа.
+    parameters.forEach((p) => { if (!Object.hasOwn(x, p.id) || !near(p.value, x[p.id])) wrong(`${where}.parameters.${p.id}`, "не відповідає введеним даним"); });
+    for (const [key, value] of Object.entries(rule(x, r))) if (!near(r[key], value)) wrong(`${where}.results.${key}`, "число не відповідає іншим збереженим числам");
+    const { inletCount: count, inletCapacity: capacity } = x;
+    const expected = count === null && capacity === null ? "none" : r.Q === null ? "no-flow" : capacity === null ? "no-passport" : count === null ? "no-count" : r.load <= capacity * (1 + 1e-9) ? "ok" : "bad";
+    if (inlets !== expected || r.Q !== null && ((state === "failed") !== (inlets === "bad") || (state === "manual") !== ["no-passport", "no-count"].includes(inlets))) wrong(where + ".inlets", "висновок про воронки не відповідає числам");
+  }
+  // Незаповнена зона, різний дощ у зонах, витрата без K або число, яке не випливає з інших, не потрапляють у редакцію.
   function checkRoofSnapshot(snapshot, path) {
     const { items, summary } = snapshot, count = (state) => items.filter((x) => x.state === state).length, undefinedCount = count("undefined");
     checkPassport(snapshot, path);
-    items.forEach(({ results: r, state, inputs }, i) => {
-      const where = `${path}.items[${i}]`;
+    items.forEach((item, i) => {
+      const { results: r, state, inputs } = item, where = `${path}.items[${i}]`;
       if (!r || state === "unfilled" || !(inputs.rain.q20 > 0 && inputs.rain.n3 > 0)) wrong(where, "запис неповний");
       if ((r.K === null) !== (r.Q === null) || (r.Q === null) !== (state === "undefined")) wrong(where + ".results", "витрата не відповідає коефіцієнту K");
       if (canonicalJson(inputs.rain) !== canonicalJson(items[0].inputs.rain)) wrong(where + ".inputs.rain", "дощ має бути однаковий для всіх зон");
+      const { origin, mode } = inputs.rain;
+      if (origin && ((origin.choice === "manual") !== (mode === "manual") || origin.place !== "own" && origin.code === null || origin.point && origin.code === null)) wrong(where + ".inputs.rain.origin", "походження не відповідає параметрам дощу");
+      checkRoofNumbers(item, where);
     });
     if (summary.warningCount !== items.length - count("passed") || summary.failedCount !== count("failed") || summary.undefinedCount !== undefinedCount || summary.manualCheckCount !== count("manual") + undefinedCount) wrong(path + ".summary", "лічильники не відповідають станам зон");
   }
@@ -274,12 +310,10 @@ const VKProjects = (() => {
   }
   // Місце будівництва: пункт за КАТОТТГ і окремо точка самого будівництва, якщо її показано на карті.
   // decisions — характеристики, для яких норма не дає одного значення: що вибрав інженер. Самих нормативних чисел тут немає.
-  const between = (min, max) => check((v) => typeof v === "number" && v >= min && v <= max, `має бути число від ${min} до ${max}`);
-  const LAT = between(40, 56), LON = between(18, 44);
   const SITE = (value, path, replaced) => {
     const site = record({
-      code: check((v) => typeof v === "string" && /^UA\d{17}$/.test(v), "має бути код КАТОТТГ"), name: REQUIRED_NAME, ...same("category region raion hromada", NAME),
-      lat: nullable(LAT), lon: nullable(LON), point: nullable(record({ lat: LAT, lon: LON })), ...same("dataset verified", NAME),
+      code: KATOTTG, name: REQUIRED_NAME, ...same("category region raion hromada", NAME),
+      lat: nullable(LAT), lon: nullable(LON), point: nullable(POINT), ...same("dataset verified", NAME),
       decisions: list(record({ id: REQUIRED_NAME, value: REQUIRED_NAME, text: NAME }), 50)
     })(value, path, replaced);
     unique(site.decisions.map((x) => x.id), path + ".decisions");

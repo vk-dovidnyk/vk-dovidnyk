@@ -309,7 +309,9 @@ test("новіша версія калькулятора: порівняння �
   const id = await saveNew(page), [[, , before]] = await revisions(page, id);
   patch = NEWER;
   assert.match(await comparison(await openCalculation(id)), /Розбіжностей у числах і висновках не знайдено\. Без змін: 2 зони/);
-  patchCore = (x) => { const y = x.replace("const runoff = (kr, F, r) => kr * F * r;", "const runoff = (kr, F, r) => 1.01 * kr * F * r;"); assert.notEqual(x, y); return y; };
+  // Нові координати графіка дають інше K; решта формул методики 1.0 та сама.
+  const change = (from, to) => (x) => { const y = x.replace(from, to); assert.notEqual(x, y); return y; }, ks = await page.evaluate(() => adapter.createSnapshot().items.map((x) => x.results.K));
+  patchCore = change("value: Math.round(exact * 100 + 1e-9) / 100, exact,", "value: Math.round(exact * 100 + 5 + 1e-9) / 100, exact: exact + 0.05,");
   const project = await openCalculation(id), text = await comparison(project);
   assert.match(text, /відрізняються: 2 зони\. Зона 1 «Дах».*Витрата Q, л\/с.*Причину не вказано/);
   assert.match(await bar(project), /Незбережених змін немає/);
@@ -318,7 +320,15 @@ test("новіша версія калькулятора: порівняння �
   await saveRevision(project);
   const [[, , after], [, , old]] = await revisions(project, id);
   assert.deepEqual(old, before);
-  after.forEach((q, i) => assert.ok(Math.abs(q / before[i] - 1.01) < 1e-9));
+  after.forEach((q, i) => assert.ok(Math.abs(q / before[i] - (ks[i] + 0.05) / ks[i]) < 1e-9));
+  // Змінена формула без нової версії методики: запис відхиляється, збережене лишається.
+  patchCore = change("const runoff = (kr, F, r) => kr * F * r;", "const runoff = (kr, F, r) => 1.01 * kr * F * r;");
+  const wrong = await openCalculation(id);
+  await wrong.fill("#roofArea", "1500");
+  await barButton(wrong, "Зберегти зміни").click();
+  await wrong.click("#saveSubmit");
+  await wrong.waitForFunction(() => /число не відповідає іншим збереженим числам/.test(document.getElementById("saveDialog").textContent));
+  assert.equal((await revisions(wrong, id)).length, 2);
 });
 
 /* ---------- Місце будівництва ---------- */
@@ -445,6 +455,116 @@ test("пошкоджений або новіший запис не прийма�
   const file = JSON.parse(read("tests/data/projects/zrazok-pokrivlia-v1.vk-project.json"));
   file.payload.revisions[0].snapshot.adapterDataVersion = 2;
   assert.equal(await store(page, "async (s, text) => s.importFile(new Blob([text])).then(() => '', (e) => e.code)", JSON.stringify(file)), "newer-version");
+});
+
+test("кожне збережене число сходиться з іншими: змінене окремо не записується й не відкривається з файла", async () => {
+  const page = await open(PROJECTS), sample = JSON.parse(read("tests/data/projects/zrazok-pokrivlia-v1.vk-project.json")), { items } = sample.payload.revisions[0].snapshot;
+  const full = items.findIndex((x) => x.results.load !== null && x.results.needed !== null), open0 = items.findIndex((x) => x.results.K === null), noPassport = items.findIndex((x) => x.inlets === "no-passport"), noInlets = items.findIndex((x) => x.inlets === "none");
+  assert.ok([full, open0, noPassport, noInlets].every((x) => x >= 0));
+  // Контрольну суму файла перераховано: відхилити має саме перевірка чисел.
+  const attempt = (change) => page.evaluate(async ([file, change]) => {
+    const { snapshot } = file.payload.revisions[0], s = await VKProjects.open(), attempt = (work) => work.then(() => "записано", (e) => e.message);
+    Function("x", change)(snapshot);
+    file.checksum.value = await VKProjects.sha256(VKProjects.canonicalJson(file.payload));
+    try { return [await attempt(s.createCalculation({ newProject: { name: "Проба" }, title: "А", snapshot })), await attempt(s.importFile(new Blob([JSON.stringify(file)]), { repeat: true }))]; } finally { s.close(); }
+  }, [sample, change]);
+  const refused = async (change, reason) => { for (const message of await attempt(change)) assert.match(message, reason, change); };
+  assert.deepEqual(await attempt(""), ["записано", "записано"]);
+  const at = `x.items[${full}].results`;
+  for (const key of ["F", "B", "kr", "r", "Q", "load"]) await refused(`${at}.${key} *= 1.001`, /число не відповідає іншим збереженим числам/);
+  await refused(`${at}.K += 0.01`, /results\.K \(число не відповідає/);
+  await refused(`${at}.Kexact += 0.01`, /results\.K \(число не відповідає/);
+  await refused(`${at}.needed += 1`, /results\.needed \(число не відповідає/);
+  // Немає там, де має бути, і є там, де не може бути.
+  for (const key of ["Kexact", "r", "load", "needed"]) await refused(`${at}.${key} = null`, /число не відповідає іншим збереженим числам/);
+  for (const key of ["Kexact", "r", "load", "needed"]) await refused(`x.items[${open0}].results.${key} = 1`, /число не відповідає іншим збереженим числам/);
+  await refused(`x.items[${noPassport}].results.needed = 1`, /results\.needed/);
+  await refused(`x.items[${noInlets}].results.load = 1`, /results\.load/);
+  // Введене, параметри звіту й висновок про воронки теж мають відповідати числам.
+  await refused(`x.items[${full}].inputs.roofArea = "2500"`, /не відповідає введеним даним/);
+  await refused(`x.items[${full}].parameters.find((y) => y.id === "slope").value *= 2`, /не відповідає введеним даним/);
+  await refused(`x.items[${full}].inlets = "none"`, /висновок про воронки/);
+  // Похибка в останніх знаках не є розбіжністю.
+  assert.deepEqual(await attempt(`for (const key of ["F", "B", "r", "Q", "load"]) ${at}[key] *= 1 + 1e-12`), ["записано", "записано"]);
+});
+
+test("походження дощу: місце, точка, джерело й спосіб вибору лежать у кожній зоні; без походження запис теж відкривається", async () => {
+  const page = await open(), origin = () => page.evaluate(() => { const all = adapter.createSnapshot().items.map((x) => x.inputs.rain.origin ?? null); if (new Set(all.map((x) => JSON.stringify(x))).size !== 1) throw new Error("різне"); return all[0]; });
+  await city(page, "Київ");
+  await zone(page);
+  await page.click("#addZone");
+  await zone(page, { zoneName: "Б" });
+  assert.deepEqual(await origin(), { name: "", code: null, point: null, place: "own", choice: "engineer" });
+  // Приклад не має походження: його ніхто не вибирав.
+  await page.click("#example");
+  assert.equal(await origin(), null);
+  await saveNew(page, { project: "Без походження" });
+  // Карта: точка будівництва й рішення інженера.
+  await page.goto("about:blank");
+  await page.goto(`${PAGE}#${new URLSearchParams({ place: UZHHOROD.code, point: "48.6,22.3" })}`);
+  await page.waitForSelector("#placeNote button");
+  await page.locator("#placeNote button").click();
+  const own = { name: "Ужгород, Закарпатська область", code: UZHHOROD.code, point: { lat: 48.6, lon: 22.3 }, place: "own", choice: "confirmed" }, got = await origin();
+  assert.deepEqual({ ...got, name: "" }, { ...own, name: "" });
+  assert.match(got.name, /^Ужгород/);
+  // Після оновлення сторінки походження лишається.
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("city").value === "Ужгород");
+  assert.deepEqual(await origin(), got);
+  // Ручне введення.
+  await page.click("#rainMode");
+  await page.waitForSelector("#placeNote:not([hidden])");
+  for (const [id, value] of [["manualName", "Ужгород"], ["manualQ20", "100"], ["manualN", "0,7"], ["manualSource", "лист"]]) await page.fill("#" + id, value);
+  assert.deepEqual(await origin(), { ...got, choice: "manual" });
+  assert.match(await flat(page, "#placeNote"), /Параметри дощу для нього введено вручну/);
+  const id = await saveNew(page, { project: "Ручний" }), saved = await store(page, "async (s, id) => s.getSnapshot((await s.getCalculation(id)).revision.id)", id);
+  assert.ok(saved.items.length === 2 && saved.items.every((x) => x.rows.some(([name, value]) => name === "Місце, для якого взято дощ" && /^Ужгород, .*код КАТОТТГ UA21100230010016545, точка будівництва 48,6000; 22,3000, вибрано самостійно$/.test(value)) && x.rows.some(([, value]) => value === "значення введено вручну")));
+  // Суперечливе або зіпсоване походження не записується.
+  for (const change of ["choice = 'confirmed'", "code = null", "place = 'інше'", "code = 'UA1'", "point = { lat: 5, lon: 5 }", "зайве = 1"]) assert.match(await page.evaluate(async (change) => {
+    const snapshot = structuredClone(adapter.createSnapshot()), s = await VKProjects.open();
+    for (const x of snapshot.items) Function("o", "o." + change)(x.inputs.rain.origin);
+    try { await s.createCalculation({ newProject: { name: "Проба" }, title: "А", snapshot }); return "записано"; } catch (e) { return e.message; } finally { s.close(); }
+  }, change), /inputs\.rain\.origin/, change);
+});
+
+test("місце проєкту змінилося: стара редакція має старий дощ і попередження, новий пункт лише після дії", async () => {
+  const projects = await open(PROJECTS), project = await store(projects, "async (s, site) => { const { project } = await s.createProject({ name: 'Склад' }); await s.setSite(project.id, project.metaVersion, { site }); return project.id; }", UZHHOROD);
+  const page = await open(`${PAGE}#${new URLSearchParams({ place: UZHHOROD.code, project })}`);
+  await page.waitForFunction(() => document.getElementById("city").value === "Ужгород");
+  await zone(page);
+  const id = await saveNew(page, { project: "Склад", existing: true }), last = (p) => store(p, "async (s, id) => s.getSnapshot((await s.getCalculation(id)).revision.id)", id), before = await last(page), { rain } = before.items[0].inputs;
+  assert.deepEqual([rain.origin.code, rain.origin.place, rain.origin.choice], [UZHHOROD.code, "project", "confirmed"]);
+  const move = (site, object = null) => store(page, "async (s, [id, site, object]) => { const { project } = await s.getProject(id); await s.setSite(id, project.metaVersion, { site, ...(object && { object }) }); }", [project, site, object]);
+  const same = await openCalculation(id);
+  await same.waitForSelector("#placeNote:not([hidden])");
+  assert.match(await flat(same, "#placeNote"), /^Місце будівництва: Ужгород, .*Параметри дощу взято для цього місця\.$/);
+
+  await move(BROVARY);
+  const calculation = await openCalculation(id);
+  await calculation.waitForSelector("#placeNote:not([hidden])");
+  assert.match(await flat(calculation, "#placeNote"), /^Місце змінилося\. Параметри дощу в розрахунку взято для «Ужгород.*», а тепер у проєкті «Бровари.*»\. Збережений дощ не змінено\. Місця будівництва «Бровари.*» у таблиці А\.1 немає\. Нижче найближчі/);
+  assert.ok(await calculation.locator("#placeNote").evaluate((x) => x.classList.contains("moved")));
+  assert.equal(await calculation.inputValue("#city"), "Ужгород");
+  assert.match(await bar(calculation), /Незбережених змін немає/);
+  assert.deepEqual(await calculation.evaluate(() => adapter.createSnapshot().items), before.items);
+  assert.deepEqual(await last(calculation), before);
+
+  // Новий пункт вибирає людина; рішення й нове місце потрапляють у нову редакцію, стара лишається.
+  await calculation.locator("#placeNote button").first().click();
+  assert.doesNotMatch(await flat(calculation, "#placeNote"), /Місце змінилося/);
+  assert.match(await bar(calculation), /Є незбережені зміни/);
+  await saveRevision(calculation, "Нове місце");
+  const after = await last(calculation), now = after.items[0].inputs.rain;
+  assert.equal(now.name, "Бориспіль");
+  assert.match(now.note, /Пункт вибрав інженер для місця будівництва «Бровари/);
+  assert.deepEqual([now.origin.code, now.origin.place, now.origin.choice], [BROVARY.code, "project", "engineer"]);
+  assert.deepEqual(await store(calculation, "async (s, id) => s.getSnapshot((await s.listRevisions(id)).at(-1).id)", id), before);
+
+  // Та сама назва, але інша точка: числа ті самі, а місце треба записати.
+  await move({ ...BROVARY, point: { lat: 50.52, lon: 30.81 } });
+  const point = await openCalculation(id);
+  await point.waitForSelector("#placeNote:not([hidden])");
+  assert.match(await flat(point, "#placeNote"), /^Місце змінилося\. .*«Бровари.*» з іншою точкою будівництва, а тепер у проєкті/);
 });
 
 test("код у назвах і примітках показується як текст", async () => {
