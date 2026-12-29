@@ -470,8 +470,9 @@ async function load() {
     const texts = await Promise.all(Object.entries(FILES).map(async ([key, url]) => { const x = await fetch(url); if (!x.ok) throw new Error(`HTTP ${x.status}`); return [key, await x.text()]; }));
     const files = Object.fromEntries(texts);
     files.tables = await unpack(files.tables.trim());
-    data = W.createData(files);
-    sets = await Promise.all(Object.entries(W.DATASETS).map(async ([key, x]) => ({ ...x, sha256: await fingerprint(texts.find(([k]) => k === key)[1]) })));
+    const tables = W.createData(files), marks = await Promise.all(Object.entries(W.DATASETS).map(async ([key, x]) => ({ ...x, sha256: await fingerprint(texts.find(([k]) => k === key)[1]) })));
+    // Таблиці стають доступні разом зі списками нижче, без очікування між ними: проєкт може відкритися будь-якої миті.
+    data = tables; sets = marks;
   } catch (error) {
     status.className = "notice"; status.textContent = `Не вдалося завантажити таблиці ДБН: ${error.message}. Розрахунок недоступний. Перевірте з’єднання й оновіть сторінку.${record.saved ? " Збережені числа показано без змін." : ""}`;
     $("add").disabled = $("example").disabled = true; return;

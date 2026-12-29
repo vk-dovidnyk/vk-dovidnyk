@@ -231,7 +231,6 @@ test("сценарій 10: створити, зберегти, закрити, �
   await edit(project, "Групові душові");
   assert.match(await bar(project), /Незбережених змін немає/, "відкрити запис ще не є зміною");
   await project.locator("#cycles [data-field=used]").first().fill("6");
-  await barButton(project, "Зберегти зміни").isDisabled();
   await project.click("#add");
   assert.match(await bar(project), /Є незбережені зміни/);
   await edit(project, "Групові душові");
@@ -409,6 +408,19 @@ test("таблиці не завантажилися: збережений ро�
   assert.equal((await screen(project))[0], daily);
   assert.match(await bar(project), /Незбережених змін немає/);
   same(await lastOf(project, id), before);
+});
+
+test("проєкт відкривається й тоді, коли таблиці ще готуються: порядок завантаження не важливий", async () => {
+  const page = await open();
+  await put(page, inputsOf(everything()));
+  const id = await saveNew(page), seen = await screen(page);
+  // Відбитки таблиць рахуються повільно, тому розрахунок із сховища приходить раніше.
+  await context.addInitScript(() => { const real = SubtleCrypto.prototype.digest; SubtleCrypto.prototype.digest = async function (...args) { await new Promise((ok) => setTimeout(ok, 1000)); return real.apply(this, args); }; });
+  const project = await openCalculation(id);
+  await project.waitForFunction(() => document.getElementById("dbnDataStatus").textContent === "");
+  assert.deepEqual(await screen(project), seen);
+  assert.match(await bar(project), /Незбережених змін немає/);
+  assert.ok(await project.locator("#projectCompare").isHidden());
 });
 
 /* ---------- Файли ---------- */
