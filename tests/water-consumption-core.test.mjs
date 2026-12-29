@@ -76,6 +76,49 @@ test("сценарії 5 і 6: душові, 45 і 60 хв", () => {
   near(noTime.peak.second.tot.value, 2, "секундна без тривалості");
 });
 
+test("секундні витрати підводок незалежні: кожну можна змінити, залишити порожньою, а суми не перевіряють", () => {
+  const at = (q0) => { const r = calc([showers(10, [cycle(10)], { q0: { ...water.SHOWER.q0, ...q0 } })]); assert.equal(r.errors.length, 0, JSON.stringify(q0)); return r; };
+  const second = (r) => S.map((s) => r.peak.second[s].value);
+  assert.deepEqual(second(at({})), [2, 1.4, 1.4]);
+  // Гаряча чи холодна більша за загальну; загальна більша за суму; загальна менша за обидві: усе це окремі числа користувача.
+  for (const [q0, need] of [[{ tot: 0.3 }, [3, 1.4, 1.4]], [{ tot: 0.1 }, [1, 1.4, 1.4]], [{ hot: 0.25 }, [2, 2.5, 1.4]], [{ cold: 0.01 }, [2, 1.4, 0.1]], [{ tot: 0.5, hot: 0.05, cold: 0.05 }, [5, 0.5, 0.5]]]) {
+    second(at(q0)).forEach((x, i) => near(x, need[i], `${JSON.stringify(q0)}, ${S[i]}`));
+  }
+  for (const s of S) { const r = at({ [s]: null }); for (const k of S) assert.deepEqual([r.peak.second[k].value === null, reasons(r.peak.second[k])], k === s ? [true, ["shower-second"]] : [false, []]); near(r.peak.hour.tot.value, 5, "об'єм не залежить від секундної"); }
+  assert.equal(at({}).entries.showers[0].byBook, true); assert.equal(at({ tot: 0.21 }).entries.showers[0].byBook, false);
+});
+
+test("годинний об'єм душових: 30, 45 і 60 хв повний, 90 хв дві третини; інтенсивність окремо", () => {
+  for (const [minutes, hour, rate] of [[30, 5, 10], [45, 5, 20 / 3], [60, 5, 5], [90, 10 / 3, 10 / 3], [120, 2.5, 2.5]]) {
+    const r = calc([showers(10, [cycle(10, "14:00", minutes)])]), c = r.entries.showers[0].cycles[0];
+    for (const x of [c.hourly.tot, r.baths.hour.tot.value, r.peak.hour.tot.value]) near(x, hour, `${minutes} хв, об'єм за годину`);
+    for (const x of [c.rate.tot, r.baths.rate.tot, r.intensity.tot.value]) near(x, rate, `${minutes} хв, інтенсивність`);
+    near(c.V.tot, 5, "об'єм за зміну");
+  }
+});
+
+test("добовий баланс: басейн, полив, перемикачі й однаковий склад середньої та максимальної добової", () => {
+  const lawn = watering(60, 1000, 2, { minutes: 120 }), basin = pool(500, { fillHours: 24 }), people = custom(50, 60, 24, 10);
+  const alone = calc([basin]); near(alone.daily.average.tot.value, 50, "поповнення 10 %"); near(alone.daily.maximum.tot.value, 50, "без Kd"); near(alone.peak.hour.tot.value, 6.25, "50 м³ за 8 год");
+  assert.deepEqual([alone.entries.steady[0].fill.volume, alone.daily.maximum.tot.parts.length], [500, 1]); // початкове заповнення 500 м³ лише поруч
+  const grass = calc([lawn]); near(grass.daily.average.tot.value, 6, "1000 м² × 3 л/м² × 2"); near(grass.daily.maximum.tot.value, 6, "без Kd"); near(grass.entries.steady[0].one, 3, "одне поливання");
+  near(calc([{ ...lawn, times: 1 }]).daily.average.tot.value, 3, "одне поливання за добу");
+  for (const daily of [true, false]) for (const peak of [true, false]) {
+    const r = calc([people, { ...basin, daily, peak }, { ...lawn, daily, peak }]), sum = daily ? 56 : 0;
+    near(r.daily.average.tot.value, 3 + sum, `середня, ${daily}`); near(r.daily.maximum.tot.value, 4.59 + sum, `максимальна, ${daily}`); near(r.volume.tot.value, 0.3 + (peak ? 6.25 + 1.5 : 0), `об'єм за годину, ${peak}`);
+    assert.deepEqual(r.daily.average.tot.parts.map((p) => p.name), r.daily.maximum.tot.parts.map((p) => p.name));
+  }
+  for (const c of [...BOUNDARY, ...JSON.parse(read("tests/data/water-consumption-reference.json"))]) {
+    const { daily } = solved(c);
+    for (const s of S) {
+      const lost = new Set(daily.maximum[s].missing.map((m) => m.name));
+      if (!lost.size) assert.deepEqual(daily.average[s].parts.map((p) => p.name), daily.maximum[s].parts.map((p) => p.name));
+      // Кожна стаття з Kd або без нього не менша за власну середню; стаття без числа названа.
+      for (const p of daily.parts) if (p.max[s].value !== null) assert.ok(p.max[s].value >= p.max[s].Q - 1e-9); else assert.ok(p.max[s].missing.every((m) => lost.has(m.name)) && p.max[s].missing.length);
+    }
+  }
+});
+
 test("сценарій 7: власний споживач, джерело обов'язкове, коефіцієнт району сам не діє", () => {
   const r = calc([custom(50, 60, 24, 10)], { climate: "3" });
   scenario("7", { ...numbers(r), ...group(r) });
@@ -122,14 +165,62 @@ test("сценарій 12: повний перетин змін, кількіс�
   assert.equal(r.spans.find((x) => x.groups.length).groups[0].count.tot, 10);
 });
 
-test("сценарій 13: душові першої зміни під час другої", () => {
-  const r = calc([crew("06:00", "14:00"), showers(10, [cycle(10, "14:00"), cycle(10, "22:00")])]);
-  scenario("13", { ...numbers(r), volume14: r.windows.find((w) => w.from === 14 * 60).volume.tot.value });
-  // Вікно 13:45–14:45 захоплює ще 15 хв першої зміни: 5,0 + 0,75 × 0,25 + 0,25 × 0,3125.
-  near(r.volume.tot.value, 5.265625, "найбільше вікно");
+test("сценарій 13: об'єм у фіксованій годині, об'єм у рухомій годині й максимальна годинна є трьома різними числами", () => {
+  const r = calc([crew("06:00", "14:00"), showers(10, [cycle(10, "14:00"), cycle(10, "22:00")])]), fixed = r.windows.find((w) => w.from === 14 * 60).volume;
+  scenario("13", { ...numbers(r), ...Object.fromEntries(S.map((s) => [`volume14.${s}`, fixed[s].value])), volumeFrom: r.volume.tot.span.from });
+  // 1. Фіксоване вікно 14:00–15:00: 5,0 + 0,25. 2. Рухома година 13:45–14:45 захоплює ще 15 хв першої зміни: 5,0 + 0,75 × 0,25 + 0,25 × 0,3125.
+  assert.deepEqual([fixed.tot.span.from, fixed.tot.span.to, r.volume.tot.span.from, r.volume.tot.span.to], [840, 900, 825, 885]);
+  // 3. Максимальна годинна: лише душові, бо питома витрата цеху менша за 4 л/год. Об'єм за середніми витратами за неї не видається.
+  assert.notEqual(r.peak.hour.tot.value, r.volume.tot.value); assert.notEqual(r.peak.hour.tot.value, fixed.tot.value);
   assert.deepEqual([r.peak.second.tot.span.from, r.peak.second.tot.span.to], [840, 885]);
   for (const c of [r.peak.second.tot, r.peak.hour.tot]) { assert.equal(c.state, "partial"); assert.deepEqual(c.missing.map((m) => [m.name, m.reason]), [["Виробничі цехи звичайні", "low"]]); }
   near(r.daily.maximum.tot.value, 4.5 * 1.53 + 10 * 1.1, "сума максимальних добових груп");
+});
+
+const BOUNDARY = JSON.parse(read("tests/data/water-consumption-boundary.json"));
+const solved = (c) => water.calculate({ climate: { row: c.climate }, residential: c.residential, heat: null, items: c.items }, data);
+const mixedOf = (cell) => cell.missing.find((m) => m.reason === "mixed");
+
+test("граничні приклади: ядро, ручний розрахунок і незалежна програма дають ті самі числа", () => {
+  assert.equal(BOUNDARY.length, 14);
+  for (const c of BOUNDARY) {
+    const r = solved(c), found = { mean: r.daily.average, max: r.daily.maximum, average: r.average, intensity: r.intensity, volume: r.volume, second: r.peak.second, hour: r.peak.hour, min: r.minimum, fixed: r.windows.find((w) => w.from === c.window)?.volume };
+    assert.equal(r.errors.length, 0, c.name);
+    for (const [key, value] of Object.entries(c.manual)) near(key === "upper" ? mixedOf(r.peak.hour.tot)?.upper ?? null : found[key].tot.value ?? 0, value, `${c.name}, вручну, ${key}`, 1e-9);
+    for (const [key, streams] of Object.entries(c.expected)) for (const s of S) {
+      if (key === "upper") { near(mixedOf(r.peak.hour[s])?.upper ?? null, streams[s][0], `${c.name}, оцінка, ${s}`, 1e-9); continue; }
+      near(found[key][s].value ?? 0, streams[s][0] ?? 0, `${c.name}, ${key}, ${s}`, 1e-9); assert.deepEqual([...new Set(reasons(found[key][s]))].filter((x) => x !== "none").sort(), streams[s][1], `${c.name}, ${key}, ${s}`);
+    }
+  }
+});
+
+test("табличний максимум за часткою години не ділиться, а неповноту названо", () => {
+  // Перетин 30 хв: повний табличний максимум спільного складу 1,9825, першої зміни 1,5675. Середнього між ними, 1,775, бути не може.
+  const at = (second) => calc([crew("06:00", second, fitted(10))]).peak.hour.tot, half = at("13:30"), full = at("13:00");
+  near(half.value, 1.5675, "визначене"); assert.equal(half.state, "partial"); assert.deepEqual(reasons(half), ["mixed"]);
+  near(mixedOf(half).upper, 1.9825, "оцінка"); assert.equal(mixedOf(half).at, 13 * 60 + 30);
+  near(full.value, 1.9825, "рівно година"); assert.deepEqual([full.missing.length, full.span.from, full.span.to], [0, 780, 840]);
+  // Без перетину й без інших споживачів більшого числа бути не може: результат повний.
+  const apart = at("14:00"); near(apart.value, 1.5675, "зміни підряд"); assert.equal(apart.missing.length, 0);
+  // Та сама група двома рядками, один після одного: складу не змінено.
+  const two = calc([consumer(SHOP, 100, { start: "06:00", hours: 8, ...fitted(10) }), consumer(SHOP, 100, { start: "14:00", hours: 8, ...fitted(10) })]).peak.hour.tot;
+  assert.equal(two.missing.length, 0); near(two.value, 1.5675, "два рядки");
+  // Менше години роботи: повної години немає, числа не вигадано.
+  const short = calc([custom(100, 5, 2, 0.5, { start: "10:00" })]);
+  assert.deepEqual([short.peak.hour.tot.value, short.peak.hour.tot.state], [null, "undefined"]); near(short.volume.tot.value, 0.5, "об'єм"); assert.ok(short.peak.second.tot.value > 0);
+  // Тепло за максимальною годинною успадковує неповноту.
+  assert.deepEqual(calc([crew("06:00", "13:30", fitted(10))]).heat.hour.missing.map((m) => m.reason), ["mixed"]);
+});
+
+test("перелік вікон достатній: перебір усієї доби з кроком 10 секунд більшого об'єму не знаходить", () => {
+  const cover = (e, from) => (e.start === null ? Math.min(60, e.length) : [-1440, 0, 1440].reduce((sum, k) => sum + Math.max(0, Math.min(from + 60, e.start + k + e.length) - Math.max(from, e.start + k)), 0));
+  for (const c of [...BOUNDARY, ...JSON.parse(read("tests/data/water-consumption-reference.json")).slice(0, 25)]) {
+    const r = solved(c), { consumers, showers: baths, steady } = r.entries;
+    // Кожна подія: рівномірна витрата, м³/год, і час. Іншого, ніж у ядрі, поділу на проміжки тут немає.
+    const events = [...consumers.flatMap((e) => e.events.map((x) => [x, x.rate.tot])), ...baths.flatMap((e) => e.events.map((x, i) => [x, e.cycles[i].V.tot * 60 / x.length])), ...steady.filter((e) => e.peak).flatMap((e) => e.events.map((x) => [x, e.rate.tot]))];
+    let best = 0; for (let i = 0; i < 8640; i++) best = Math.max(best, events.reduce((sum, [x, rate]) => sum + rate * cover(x, i / 6) / 60, 0));
+    near(r.volume.tot.value, best, c.name ?? JSON.stringify(c.items.map((x) => x.kind)), 1e-9);
+  }
 });
 
 test("сценарії 15–17: гарячий цех, коефіцієнт III району без округлення, район без норм", () => {
@@ -181,7 +272,13 @@ test("сумнівні клітинки А.5 і А.8: обидва числа в
     const r = at(d.q, d.n, d.key);
     assert.equal(r.value, d.library); assert.equal(r.doubts.length, 1); assert.equal(r.doubts[0].other, d.dbn === d.library ? null : d.dbn);
   }
-  assert.equal(data.doubts.length, 16);
+  assert.equal(data.doubts.length, 29);
+  // А.7 і А.9: по одній клітинці, позначка лише біля того потоку й одиниці, де це число використано.
+  const marked = (code, qty) => { const g = calc([consumer(code, qty)]).spans[0].groups[0]; return S.flatMap((s) => ["ls", "m3h"].filter((u) => g[u][s].doubts?.length).map((u) => `${g.method} ${s} ${u} ${g[u][s].value}`)); };
+  assert.deepEqual(marked(6, 1200), ["А.9 tot m3h 23.4"]); assert.equal(marked(6, 1300).length, 1); assert.deepEqual(marked(6, 1400), []);
+  assert.deepEqual([water.house(data, 210, 640).values[5], water.house(data, 210, 640).doubts[0].key, water.house(data, 210, 720).doubts.length], [8.36, "cold_m3h", 0]);
+  // Рядок N = 16 000 холодної води, л/с, надруковано таким самим, як N = 14 000: число те саме, але із застереженням.
+  assert.deepEqual([at(10, 16000, "cold_ls").value, at(10, 14000, "cold_ls").value, at(10, 14000, "cold_ls").doubts.length, at(10, 15000, "cold_ls").doubts.length], [67.2, 67.2, 0, 1]);
   assert.equal(at(35, 50, "cold_m3h").doubts.length, 0);
   const between = at(35, 65, "cold_m3h").doubts[0]; // між N = 60 і 70: половина різниці 5,58 − 4,58
   near(between.other - at(35, 65, "cold_m3h").value, 0.5, "вплив на результат", 1e-9);
@@ -221,7 +318,9 @@ test("помилки введення названі й не блокують і
   assert.deepEqual(field(showers(10, [cycle(11)])), ["cycles"]);
   assert.deepEqual(field(showers(10, [cycle(10, "14:00"), cycle(10, "14:30")])), ["cycles"], "ті самі сітки двічі одночасно");
   assert.deepEqual(field(showers(10, [cycle(5, "14:00"), cycle(5, "14:30")])), []);
-  assert.deepEqual(field(showers(10, [cycle(10)], { q0: { tot: 0.3, hot: 0.14, cold: 0.14 } })), ["q0"]);
+  // Нуль, від'ємне й нечислове не приймаються; порожнє поле (null) означає «не визначено».
+  for (const s of S) for (const wrong of [0, -0.1, NaN, Infinity, "0,2"]) assert.deepEqual(field(showers(10, [cycle(10)], { q0: { ...water.SHOWER.q0, [s]: wrong } })), ["q0"], `${s} = ${wrong}`);
+  assert.deepEqual(field(showers(10, [cycle(10, null, 45, 11)])), ["cycles"], "одночасно більше, ніж установлено");
   assert.deepEqual(field(watering(60, 100, 1, { norm: 7 })), ["norm"]);
   assert.deepEqual(field(watering(59, 100, 2, { minutes: 60, starts: ["06:00", "06:30"] })), ["starts"]);
   assert.deepEqual(field(pool(0)), ["volume"]);
@@ -235,7 +334,9 @@ test("незалежна програма: 160 випадкових об'єкт�
     const r = water.calculate({ climate: { row: c.climate }, residential: c.residential, heat: null, items: c.items }, data);
     assert.deepEqual([r.stopped, r.errors.length], [null, 0], `об'єкт ${i}`);
     const found = { mean: r.daily.average, max: r.daily.maximum, average: r.average, intensity: r.intensity, volume: r.volume, second: r.peak.second, hour: r.peak.hour, min: r.minimum };
-    for (const [key, streams] of Object.entries(c.expected)) for (const s of S) {
+    // Довідкова оцінка для години зі зміною складу: лише там, де через неї результат неповний.
+    for (const s of S) near(r.peak.hour[s].missing.find((m) => m.reason === "mixed")?.upper ?? null, c.expected.upper[s][0], `об'єкт ${i}, оцінка, ${s}`, 1e-9);
+    for (const [key, streams] of Object.entries(c.expected)) if (key !== "upper") for (const s of S) {
       const cell = found[key][s], [value, why] = streams[s], text = `об'єкт ${i}, ${key}, ${s}`;
       near(cell.value ?? 0, value ?? 0, text, 1e-9);
       assert.deepEqual([...new Set(reasons(cell))].filter((x) => x !== "none").sort(), why, text);
@@ -295,5 +396,5 @@ test("таблиць у ядрі немає, а пошкоджені дані в
 test("ядро не змінилося без нової версії методики", () => {
   const core = read(CORE), from = core.indexOf("// ЯДРО: початок"), to = core.indexOf("// ЯДРО: кінець");
   assert.ok(from > 0 && to > from);
-  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.0", "80f7f7ddca55e418"]);
+  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.0", "b9464768741d96f8"]);
 });

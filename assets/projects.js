@@ -410,8 +410,8 @@ const VKProjects = (() => {
   const WATER_FLOWS = ["QT", "Qmax", "qhr", "q", "qT", "qmin"], WATER_KEYS = [...WATER_FLOWS.flatMap((x) => STREAMS.map((s) => `${x}_${s}`)), "heatT_winter", "heatT_summer", "heatHr_winter", "heatHr_summer"];
   const WATER_RESULTS = nullable(record(same(WATER_KEYS.join(" "), MAYBE)));
   // Комірка результату: число, з чого складене, чого бракує і коли воно діє.
-  const NEAR_RANGE = { from: NUMBER, to: NUMBER }, WATER_LOST = list(record({ name: TEXT, reason: TEXT, ...same("specific count edge", mayMiss(MAYBE)), unit: mayMiss(TEXT) }));
-  const WATER_CELL = record({ value: MAYBE, state: oneOf("ok", "assumed", "partial", "out", "undefined"), missing: WATER_LOST, flags: list(TEXT), parts: list(record({ name: TEXT, value: NUMBER })), span: mayMiss(record({ ...NEAR_RANGE, within: mayMiss(nullable(record(NEAR_RANGE))) })) });
+  const NEAR_RANGE = { from: NUMBER, to: NUMBER }, WATER_LOST = list(record({ name: TEXT, reason: TEXT, ...same("specific count edge", mayMiss(MAYBE)), unit: mayMiss(TEXT), ...same("at upper", mayMiss(NUMBER)) }));
+  const WATER_CELL = record({ value: MAYBE, state: oneOf("ok", "assumed", "partial", "out", "undefined"), missing: WATER_LOST, flags: list(TEXT), parts: list(record({ name: TEXT, value: NUMBER })), span: mayMiss(record(NEAR_RANGE)) });
   const CELLS = streamsOf(WATER_CELL), WATER_NORM = record({ base: record({ tot: NUMBER, hot: NUMBER }), factor: NUMBER, tot: NUMBER, hot: NUMBER }), SEASON = record(same("winter summer", MAYBE));
   const WATER_DOUBT = record({ ...same("table key issue comment", TEXT), ...same("n q library dbn used", NUMBER), other: MAYBE, inner: mayMiss(BOOL) });
   const WATER_READ = record({ value: MAYBE, reason: nullable(TEXT), edge: mayMiss(MAYBE), between: mayMiss(BOOL), doubts: mayMiss(list(WATER_DOUBT)) });
@@ -580,28 +580,37 @@ const VKProjects = (() => {
       }
     });
 
-    // Найбільше за добу. Для годинної перебираються 60 хвилин, що починаються або закінчуються разом із подією.
+    // Найбільше за добу. Для об'єму за рухому годину перебираються 60 хвилин, що починаються або закінчуються разом із подією.
     const pieces = (from) => spans.flatMap((x) => [-DAY, 0, DAY].map((k) => [x, Math.min(from + HOUR, x.to + k) - Math.max(from, x.from + k)])).filter(([, length]) => length > 1e-9);
     const bathsIn = (s, from) => sum(showers.filter((e) => !e.noT), (e) => e.cycles.reduce((total, c, i) => total + c.V[s] * overlap(e.events[i], from) / e.events[i].length, 0));
-    const flowsIn = (s, from) => sum(flows.filter((e) => e.rate), (e) => e.rate[s] * sum(e.events, (y) => overlap(y, from)) / HOUR), windows = cuts.length ? [...cuts, ...cuts.map((x) => wrap(x - HOUR))] : [0];
-    const during = (s, from, pick) => (cuts.length ? sum(pieces(from), ([x, length]) => length / HOUR * sum(x.groups, (g) => pick(g, s))) : sum(spans[0].groups, (g) => pick(g, s))) + bathsIn(s, from) + flowsIn(s, from);
-    const inWindow = (s, pick) => Math.max(...windows.map((from) => during(s, from, pick)));
+    const flowsIn = (s, from) => sum(flows.filter((e) => e.rate), (e) => e.rate[s] * sum(e.events, (y) => overlap(y, from)) / HOUR), windows = cuts.length ? [...cuts, ...cuts.map((x) => wrap(x - HOUR))].sort((x, y) => x - y).filter((x, i, all) => !i || x - all[i - 1] > 1e-6) : [0];
+    const besides = (s, from) => bathsIn(s, from) + flowsIn(s, from), volumeIn = (s, from) => (cuts.length ? sum(pieces(from), ([x, length]) => length / HOUR * sum(x.groups, (g) => g.q[s])) : sum(spans[0].groups, (g) => g.q[s])) + besides(s, from);
+    // Максимальна годинна за таблицями діє лише для години з незмінним складом споживачів; за часткою години табличне число не ділиться.
+    const crewOf = (x) => x.groups.map((g) => [g.key, g.method, ...STREAMS.flatMap((s) => [g.count[s], Number(g.q[s].toPrecision(9))])].join(":")).join("|");
+    const crewIn = (from) => { const all = cuts.length ? pieces(from).map(([x]) => x) : [spans[0]]; return all.every((x) => crewOf(x) === crewOf(all[0])) ? all[0] : null; };
+    const hourIn = (s, from) => { const x = crewIn(from); return x && sum(x.groups, (g) => g.m3h[s].value ?? 0) + besides(s, from); };
+    // Довідкова оцінка для години зі зміною складу: повні табличні максимуми всіх груп, які в ній працюють.
+    const mixed = cuts.length ? windows.flatMap((from, i) => { const to = i + 1 < windows.length ? windows[i + 1] : windows[0] + DAY, mid = wrap((from + to) / 2); return crewIn(mid) ? [] : [{ ends: [from, wrap(to)], spans: pieces(mid).map(([x]) => x) }]; }) : [];
+    const upperOf = (s) => Math.max(0, ...mixed.map((w) => { const top = new Map(); for (const x of w.spans) for (const g of x.groups) top.set(g.key, Math.max(top.get(g.key) ?? 0, g.m3h[s].value ?? 0)); return sum([...top.values()]) + Math.max(...w.ends.map((from) => besides(s, from))); }));
     for (const [name, x] of [["peak.second", b.peak.second], ["peak.hour", b.peak.hour], ["average", b.average], ["intensity", b.intensity], ["volume", b.volume], ["minimum", b.minimum]]) cells(x, `${at}.${name}`);
     for (const s of STREAMS) {
       const top = (name) => Math.max(...spans.map((x) => known(x[name][s])));
       number(known(b.peak.second[s]), top("second"), `${at}.peak.second.${s}`); number(known(b.average[s]), top("average"), `${at}.average.${s}`); number(known(b.intensity[s]), top("intensity"), `${at}.intensity.${s}`);
-      number(known(b.peak.hour[s]), inWindow(s, (g) => g.m3h[s].value ?? 0), `${at}.peak.hour.${s}`); number(known(b.volume[s]), inWindow(s, (g) => g.q[s]), `${at}.volume.${s}`);
+      const hour = b.peak.hour[s], best = Math.max(0, ...windows.map((from) => hourIn(s, from) ?? 0)), upper = upperOf(s), open = hour.missing.filter((m) => m.reason === "mixed");
+      number(known(hour), best, `${at}.peak.hour.${s}`); number(known(b.volume[s]), Math.max(...windows.map((from) => volumeIn(s, from))), `${at}.volume.${s}`);
+      if (open.length !== (upper > best * (1 + 1e-9) + 1e-9 ? 1 : 0)) wrong(`${at}.peak.hour.${s}.missing`, "неповний результат подано як повний або навпаки");
+      for (const m of open) { number(m.upper ?? null, upper, `${at}.peak.hour.${s}.missing`); if (!cuts.some((x) => Math.abs(x - m.at) < 1e-6)) wrong(`${at}.peak.hour.${s}.missing`, "такої зміни складу немає"); }
       if (spans.some((x) => x.second[s].missing.length) && !b.peak.second[s].missing.length || spans.some((x) => x.groups.some((g) => g.m3h[s].value === null)) && !b.peak.hour[s].missing.length) wrong(`${at}.peak.${s}.missing`, "неповний результат подано як повний");
       // Час, указаний біля числа, має бути саме тим часом, коли воно виникає.
       for (const [name, x, all] of [["peak.second", b.peak.second[s], "second"], ["average", b.average[s], "average"], ["intensity", b.intensity[s], "intensity"], ["minimum", b.minimum[s], "minimum"]]) if (x.span) { const own = spans.find((y) => y.from === x.span.from && y.to === x.span.to); if (!own) wrong(`${at}.${name}.${s}.span`, "такого проміжку немає"); number(known(own[all][s]), known(x), `${at}.${name}.${s}.span`); }
-      for (const [name, x, pick] of [["peak.hour", b.peak.hour[s], (g) => g.m3h[s].value ?? 0], ["volume", b.volume[s], (g) => g.q[s]]]) { number(x.span?.to ?? null, (x.span?.from ?? 0) + (cuts.length ? HOUR : DAY), `${at}.${name}.${s}.span`); number(known(x), during(s, x.span.from, pick), `${at}.${name}.${s}.span`); }
+      for (const [name, x, during] of [["peak.hour", b.peak.hour[s], hourIn], ["volume", b.volume[s], volumeIn]]) if (x.span || x.value !== null) { number(x.span?.to ?? null, (x.span?.from ?? 0) + (cuts.length ? HOUR : DAY), `${at}.${name}.${s}.span`); number(known(x), during(s, x.span.from), `${at}.${name}.${s}.span`); }
       const live = spans.filter((x) => x.groups.length).map((x) => x.minimum[s]).filter((x) => x.value !== null), full = live.filter((x) => !x.missing.length), least = full.length ? full : live;
       number(b.minimum[s].value, least.length ? Math.min(...least.map((x) => x.value)) : null, `${at}.minimum.${s}`);
     }
     truth(b.idle, working.length > 0 && spans.some((x) => !x.groups.length), at + ".idle"); truth(b.tanks, sum(showers, (e) => e.n) >= 10, at + ".tanks"); truth(baths !== null, showers.length > 0, at + ".baths");
     if (baths) {
       truth(baths.complete, showers.every((e) => !e.noT), at + ".baths.complete"); cells(baths.hour, at + ".baths.hour");
-      for (const s of STREAMS) { number(bathsIn(s, baths.hour[s].span?.from ?? 0), known(baths.hour[s]), `${at}.baths.hour.${s}.span`); number(known(baths.hour[s]), Math.max(...windows.map((from) => bathsIn(s, from))), `${at}.baths.hour.${s}`); number(baths.rate[s], Math.max(0, ...spans.map((x) => sum(wetAt((x.from + x.to) / 2), (c) => c.rate?.[s] ?? 0))), `${at}.baths.rate.${s}`); }
+      for (const s of STREAMS) { number(baths.hour[s].span?.to ?? null, (baths.hour[s].span?.from ?? 0) + (cuts.length ? HOUR : DAY), `${at}.baths.hour.${s}.span`); number(bathsIn(s, baths.hour[s].span?.from ?? 0), known(baths.hour[s]), `${at}.baths.hour.${s}.span`); number(known(baths.hour[s]), Math.max(...windows.map((from) => bathsIn(s, from))), `${at}.baths.hour.${s}`); number(baths.rate[s], Math.max(0, ...spans.map((x) => sum(wetAt((x.from + x.to) / 2), (c) => c.rate?.[s] ?? 0))), `${at}.baths.rate.${s}`); }
     }
 
     // Тепло: формули (5)–(7).
@@ -637,14 +646,17 @@ const VKProjects = (() => {
     // Застереження: про все, чого бракує, має бути сказано, а зайвого «неповно» бути не може.
     const lost = Object.values(cellsOf).slice(0, 4).flatMap((x) => STREAMS.flatMap((s) => x[s].missing)), reasons = new Set(lost.map((x) => x.reason)), ids = new Set(checks.map((x) => x.id.replace(/-\d+$/, "")));
     unique(checks.map((x) => x.id), where + ".checks");
-    if ([...reasons].some((x) => !outside(x)) !== ids.has("missing") || !fine !== ids.has("heat")) wrong(where + ".checks", "застереження не відповідають збереженим числам");
+    if ([...reasons].some((x) => !outside(x) && x !== "mixed") !== ids.has("missing") || reasons.has("mixed") !== ids.has("mixed") || !fine !== ids.has("heat")) wrong(where + ".checks", "застереження не відповідають збереженим числам");
     for (const id of ["low", "high"]) {
       const path = `${where}.checks.${id}`, own = checks.filter((x) => x.id.replace(/-\d+$/, "") === id), groups = new Set(lost.filter((x) => x.reason === id).map((x) => x.name));
       if (own.length !== groups.size || own.some((x) => ![...groups].some((name) => x.detail.startsWith(name + ": ")))) wrong(path, "застереження не відповідають збереженим числам");
       // Питомі витрати й довідкові числа застереження мають бути серед збережених для цієї групи.
       for (const x of own) { const name = [...groups].find((y) => x.detail.startsWith(y + ": ")), all = unread.filter((y) => y.name === name), allowed = [4, 80, 5, ...all.flatMap((y) => [y.specific ?? 0, y.edge ?? 0])]; if (numbersIn(x.detail.slice(name.length)).some((v) => !allowed.some((y) => Math.abs(v - y) <= 0.0051))) wrong(path, "числа застереження не відповідають збереженим"); }
     }
-    for (const x of checks) if (x.cls === "ok" || ["low", "high", "missing", "heat"].includes(x.id.replace(/-\d+$/, "")) !== (x.cls === "bad")) wrong(`${where}.checks.${x.id}`, "рівень застереження не відповідає його змісту");
+    for (const x of checks) if (x.id === "mixed") { const allowed = [5, 9, 60, ...STREAMS.flatMap((s) => { const c = b.peak.hour[s], m = c.missing.find((y) => y.reason === "mixed"); return m ? [c.value ?? 0, m.upper, Math.floor(m.at / HOUR), Math.round(m.at) % HOUR] : []; })]; if (numbersIn(x.detail).some((v) => !allowed.some((y) => Math.abs(Math.abs(v) - y) <= 0.0051))) wrong(`${where}.checks.mixed`, "числа застереження не відповідають збереженим"); }
+    for (const x of checks) if (x.cls === "ok" || ["low", "high", "missing", "mixed", "heat"].includes(x.id.replace(/-\d+$/, "")) !== (x.cls === "bad")) wrong(`${where}.checks.${x.id}`, "рівень застереження не відповідає його змісту");
+    const verdict = !lost.length ? "Витрати визначено для всіх введених груп у межах реалізованих методик" : b.peak.hour.tot.value === null && b.peak.second.tot.value === null ? "Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць" : "Результат частковий. Не всі введені групи мають визначені максимальні витрати";
+    if (!item.status.startsWith(verdict + ". ") || lost.some((x) => !item.status.includes(x.name))) wrong(where + ".status", "висновок не відповідає збереженим числам");
     if (state !== (checks.some((x) => x.cls === "bad") ? "partial" : checks.some((x) => x.cls === "warn") ? "caution" : "passed")) wrong(where + ".state", "стан не відповідає застереженням");
   }
   const WATER_RULES = { "1.0": checkWaterItem };

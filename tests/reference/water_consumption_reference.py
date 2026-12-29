@@ -1,10 +1,13 @@
 """Контрольні числа водоспоживання за ДБН В.2.5-64:2012 зі Зміною № 1, окремо від калькулятора.
 
 Код калькулятора тут не використовується, метод навмисно інший: доба проходиться по хвилинах (1440 кроків), а не за
-проміжками між подіями, і всі числа є точними дробами (Fraction), тому межі таблиць не залежать від похибки округлення.
+проміжками між подіями, рухома година перебирається для кожної хвилини доби, і всі числа є точними дробами (Fraction), тому межі таблиць не залежать від похибки округлення.
 Правила взято з паспорта calculators/data/water-consumption/METHOD_1.0.md, таблиці з data/library/.
 Запуск із кореня репозиторію: python3 tests/reference/water_consumption_reference.py
-Пише tests/data/water-consumption-reference.json: випадкові об'єкти зі сталим зерном і їхні результати.
+Пише tests/data/water-consumption-reference.json: випадкові об'єкти зі сталим зерном і їхні результати,
+і tests/data/water-consumption-boundary.json: граничні приклади, для яких відповідь пораховано ще й вручну
+(docs/water-consumption/MANUAL_CHECKS_2026-12-29.md). Якщо програма з ручним числом не збігається, вона зупиняється.
+Програму написав той самий автор за тим самим паспортом: вона підтверджує обчислення, а не тлумачення норми.
 """
 import base64
 import csv
@@ -13,6 +16,7 @@ import json
 import random
 from fractions import Fraction as F
 from itertools import accumulate
+from multiprocessing import Pool
 
 LIB = "data/library/normative/dbn-v2-5-64-"
 S = ("tot", "hot", "cold")
@@ -135,7 +139,7 @@ def solve(case):
                 V, length, times, starts = F(str(x["volume"])) * F(str(x["percent"])) / 100, F(str(x["hours"])) * 60, 1, [minute(x["start"])]
             flows.append(dict(name=x["title"], V=V, times=times, starts=starts if len(starts) == times and None not in starts else [None], length=length, daily=x["daily"], peak=x["peak"]))
 
-    out = {"mean": {}, "max": {}, "average": {}, "intensity": {}, "volume": {}, "second": {}, "hour": {}, "min": {}}
+    out = {"mean": {}, "max": {}, "average": {}, "intensity": {}, "volume": {}, "second": {}, "hour": {}, "upper": {}, "min": {}}
     # Доба
     for s in S:
         total, best, lost = F(0), F(0), set()
@@ -179,13 +183,13 @@ def solve(case):
         res = []
         for g in sorted({u["group"] for u, k in zip(users, key) if any(k)}):
             part = [(u, [x for x, y in zip(u["shifts"], k) if y]) for u, k in zip(users, key) if u["group"] == g and any(k)]
-            r = {}
+            r = {"key": g}
             homes = {u["home"] for u, _ in part}
             house = case["residential"] == "A6A9" and g == "люди" and len(homes) == 1 and None not in homes
             for i, s in enumerate(S):
                 q = sum(u["norm"][s] * p / T / 1000 for u, sh in part for p, _, T in sh)
                 if q == 0:
-                    r[s] = (F(0), (F(0), None), (F(0), None))
+                    r[s] = (F(0), (F(0), None), (F(0), None), 0)
                     continue
                 n = sum(u["n"][s] if g == "N" else sum(p for p, _, _ in sh) for u, sh in part if u["norm"][s] > 0)
                 if house:
@@ -198,19 +202,27 @@ def solve(case):
                     ls = None, "below"
                 if m3[0] is not None and m3[0] < q:
                     m3 = None, "below"
-                r[s] = (q, ls, m3)
+                r[s] = (q, ls, m3, n)
+            r["house"] = homes.copy().pop() if house else None
             res.append(r)
         cache[key] = res
         return res
 
+    def crew(gs):
+        """Склад споживачів: групи, їхня кількість і середня витрата. Кількома рядками введено чи одним, не має значення."""
+        return tuple((g["key"], g["house"], *(g[s][0] for s in S), *(g[s][3] for s in S)) for g in gs)
+
+    crews = [crew(groups(m)) for m in range(DAY)]
+    # Скільки хвилин підряд, починаючи з цієї, склад незмінний (досить 61).
+    same = [next((k for k in range(1, 61) if crews[(m + k) % DAY] != crews[m]), 61) for m in range(DAY)]
+
     for i, s in enumerate(S):
-        mean, inten, sec, hours, vol, low, partial = [], [], [], [], [], [], []
+        mean, inten, sec, rates, vol, low, partial = [], [], [], [], [], [], []
         why_sec, why_hour = set(), set()
         for m in range(DAY):
             gs = groups(m)
             a = sum(g[s][0] for g in gs)
             q2 = sum(g[s][1][0] or 0 for g in gs)
-            q3 = sum(g[s][2][0] or 0 for g in gs)
             why_sec |= {g[s][1][1] for g in gs} - {None}
             why_hour |= {g[s][2][1] for g in gs} - {None}
             if gs:  # спершу хвилини, де пораховано всі групи; якщо таких немає, часткове число за відомими групами
@@ -234,16 +246,34 @@ def solve(case):
             mean.append(a)
             inten.append(a + extra)
             sec.append(q2)
-            hours.append(q3 + rate)
+            rates.append(rate)
             vol.append(a + rate)
 
         def slide(x):
             p = [0, *accumulate(x + x[:60])]
-            return max(p[k + 60] - p[k] for k in range(DAY)) / 60
+            return [(p[k + 60] - p[k]) / 60 for k in range(DAY)]
 
         out["average"][s], out["intensity"][s] = (max(mean), set()), (max(inten), set())
-        out["volume"][s] = slide(vol), set()
-        out["second"][s], out["hour"][s] = (max(sec), why_sec), (slide(hours), why_hour)
+        moving = slide(vol)
+        out["volume"][s] = max(moving), set()
+        if "window" in case:  # об'єм у фіксованій годині
+            out.setdefault("fixed", {})[s] = moving[case["window"]], set()
+        out["second"][s] = max(sec), why_sec
+        # Максимальна годинна: табличне число повністю, лише для годин, коли склад незмінний. Для решти годин норма числа не дає:
+        # якщо повні табличні максимуми разом з об'ємом душових, поливу й басейну могли б дати більше, результат неповний.
+        extra_hour, best, upper = slide(rates), F(0), F(0)
+        for k in range(DAY):
+            if same[k] >= 60:
+                best = max(best, extra_hour[k] + sum(g[s][2][0] or 0 for g in groups(k)))
+            if same[k] < 61:  # година, що починається всередині цієї хвилини, захоплює 61 клітинку
+                top = {}
+                for m in range(k, k + 61):
+                    if m == k or crews[m % DAY] != crews[(m - 1) % DAY]:
+                        for g in groups(m % DAY):
+                            top[g["key"]] = max(top.get(g["key"], F(0)), g[s][2][0] or F(0))
+                upper = max(upper, sum(top.values()) + max(extra_hour[k], extra_hour[(k + 1) % DAY]))
+        out["hour"][s] = best, why_hour | ({"mixed"} if upper > best else set())
+        out["upper"][s] = (upper if upper > best else None), set()
         low = low or [x for x in partial if x > 0]
         out["min"][s] = (min(low), why_hour) if low else (None, why_hour)
     return {k: {s: [None if v[0] is None else float(v[0]), sorted(v[1])] for s, v in d.items()} for k, d in out.items()}
@@ -322,12 +352,70 @@ def draft(i):
     return base
 
 
+# ---------- Граничні приклади з ручними відповідями ----------
+def people(i, shifts, n=None, code=52, total=None, hot=None):
+    x = dict(id=f"b{i}", kind="consumer", title="", code=code, qty=None, hours=None, start=None, basis="U" if n is None else "N", n=dict(tot=n, hot=None, cold=None), food=None,
+             shifts=[dict(people=p, start=a, hours=h) for p, a, h in shifts])
+    return x if total is None else {**x, "kind": "custom", "code": None, "name": f"Власний {i}", "unit": "особа", "total": total, "hot": hot, "source": "ТЗ", "factor": None}
+
+
+def nets(i, *cycles, n=10):
+    return dict(id=f"b{i}", kind="showers", title=f"Душові {i}", installed=n, q0=dict(tot=0.2, hot=0.14, cold=0.14), cycles=[dict(used=n, start=a, minutes=m, together=None) for a, m in cycles])
+
+
+def lawn(i, area, starts, minutes, times=1, **more):
+    return dict(id=f"b{i}", kind="watering", title=f"Полив {i}", code=60, area=area, norm=3, times=times, minutes=minutes, starts=starts, daily=True, peak=True, ls=None) | more
+
+
+def basin(i, volume, start, hours, **more):
+    return dict(id=f"b{i}", kind="pool", title=f"Басейн {i}", volume=volume, percent=10, hours=hours, start=start, daily=True, peak=True, ls=None, fillHours=24) | more
+
+
+SHIFTS = [(100, "06:00", 8), (80, "14:00", 8)]
+# (назва, записи, ручні відповіді для загальної води, причини неповної максимальної годинної)
+BOUNDARY = [
+    ("Сценарій 13: дві зміни, душові після кожної", [people(1, SHIFTS), nets(2, ("14:00", 45), ("22:00", 45))], {"fixed": F("5.25"), "volume": F("5.265625"), "hour": F(5), "second": F(2)}, {"low"}),
+    ("Ті самі зміни, 10 приладів: година на зміні складу", [people(1, SHIFTS, 10), nets(2, ("14:00", 45), ("22:00", 45))], {"volume": F("5.265625"), "hour": 5 + F("1.32") + F("0.10") * 2 / 3, "upper": 5 + F("1.5675")}, {"mixed"}),
+    ("Зміни перетинаються рівно на годину", [people(1, [(100, "06:00", 8), (80, "13:00", 8)], 10)], {"volume": F("0.5625"), "hour": F("1.9825"), "upper": None}, set()),
+    ("Зміни перетинаються на 30 хв", [people(1, [(100, "06:00", 8), (80, "13:30", 8)], 10)], {"volume": F("0.4375"), "hour": F("1.5675"), "upper": F("1.9825")}, {"mixed"}),
+    ("Зміни збігаються повністю", [people(1, [(100, "06:00", 8), (80, "06:00", 8)], 10)], {"volume": F("0.5625"), "hour": F("1.9825"), "upper": None}, set()),
+    ("Споживач працює лише 30 хв", [people(1, [(100, "10:00", 0.5)], total=5, hot=2)], {"volume": F("0.5"), "hour": F(0), "upper": F("3.39")}, {"mixed"}),
+    ("Нічна зміна через північ, душові о 05:45", [people(1, [(100, "22:00", 8), (50, "06:00", 8)], total=80, hot=32), nets(2, ("05:45", 45))], {"volume": F("5.75"), "hour": F("2.05") + F(10, 3), "upper": F("8.39")}, {"mixed"}),
+    ("Душові 90 хв і полив через північ", [nets(1, ("23:30", 90)), lawn(2, 1000, ["00:15"], 30)], {"mean": F(8), "volume": 3 + F(10, 3), "hour": 3 + F(10, 3), "intensity": 6 + F(10, 3), "upper": None}, set()),
+    ("Двоє душових і полив накладаються частково", [nets(1, ("14:00", 45)), nets(2, ("14:30", 45)), lawn(3, 1000, ["14:15"], 30)], {"volume": 8 + F(10, 3), "hour": 8 + F(10, 3), "second": 4 + F(5, 3)}, set()),
+    ("Душові без часу початку й полив о 14:00", [nets(1, (None, 45)), lawn(2, 1000, ["14:00"], 30)], {"volume": F(8), "hour": F(8)}, set()),
+    ("Довга подія: басейн 20 год через північ і короткий полив", [basin(1, 500, "12:00", 20), lawn(2, 1000, ["03:10"], 20)], {"mean": F(53), "max": F(53), "volume": F("5.5"), "hour": F("5.5")}, set()),
+    ("Полив двічі: 6 м³ за добу", [lawn(1, 1000, ["06:00", "20:00"], 120, 2)], {"mean": F(6), "max": F(6), "volume": F("1.5"), "hour": F("1.5")}, set()),
+    ("Полив і басейн лише в добовому балансі", [people(1, [(100, "06:00", 8)], 10), lawn(2, 1000, ["06:00"], 60, peak=False), basin(3, 500, "06:00", 8, peak=False)], {"mean": F("55.5"), "max": 53 + F("2.5") * F("1.17"), "hour": F("1.5675")}, set()),
+    ("Полив і басейн лише в піку", [people(1, [(100, "06:00", 8)], 10), lawn(2, 1000, ["06:00"], 60, daily=False), basin(3, 500, "06:00", 8, daily=False)], {"mean": F("2.5"), "max": F("2.5") * F("1.17"), "hour": F("1.5675") + 3 + F("6.25")}, set()),
+]
+
+
+def boundary():
+    cases = []
+    for name, items, manual, why in BOUNDARY:
+        case = dict(climate="2", residential="A6A9", items=items) | ({"window": 14 * 60} if "fixed" in manual else {})
+        found = solve(case)
+        for key, x in manual.items():
+            got = found[key]["tot"][0]
+            assert (got is None) == (x is None) and (x is None or abs(got - float(x)) < 1e-9), (name, key, got, x and float(x))
+        assert set(found["hour"]["tot"][1]) == why, (name, found["hour"]["tot"])
+        cases.append({"name": name, **case, "manual": {k: x if x is None else float(x) for k, x in manual.items()}, "expected": found})
+    return cases
+
+
 if __name__ == "__main__":
     cases = []
     for c in range(160):
         case = dict(climate=R.choice("1234"), residential=R.choice(("A6A9", "A6A9", "A5")), items=[item(i) for i in range(R.choice((1, 2, 2, 3, 4, 6)))])
-        cases.append({**case, "expected": solve(case)})
+        cases.append(case)
+    with Pool() as pool:  # перебір іде паралельно, порядок об'єктів той самий
+        cases = [{**case, "expected": x} for case, x in zip(cases, pool.map(solve, cases, 4))]
     with open("tests/data/water-consumption-reference.json", "w", encoding="utf-8") as out:
         out.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cases) + "\n]\n")
+    named = boundary()
+    with open("tests/data/water-consumption-boundary.json", "w", encoding="utf-8") as out:
+        out.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in named) + "\n]\n")
+    print(len(named), "граничних прикладів збіглися з ручними відповідями")
     known = sum(v[0] is not None and not v[1] for c in cases for d in c["expected"].values() for v in d.values())
     print(len(cases), "об'єктів,", known, "повних чисел")

@@ -195,6 +195,31 @@ test("поза межами А.5 у проміжку, який не є піко�
   assert.equal(item.state, "partial");
 });
 
+test("година на зміні складу споживачів: оцінку й неповноту звірено, підмінити їх не можна", async () => {
+  // 10 приладів, зміни перетинаються на 30 хв: визначено 1,5675 м³/год, довідкова оцінка 1,9825.
+  const item = itemOf([consumer(52, null, { shifts: [shift(100, "06:00", 8), shift(80, "13:30", 8)], basis: "N", n: { tot: 10, hot: null, cold: null } })]), lost = item.balance.peak.hour.tot.missing;
+  assert.deepEqual([item.state, lost.map((m) => m.reason), lost[0].at], ["partial", ["mixed"], 810]);
+  assert.ok(Math.abs(item.results.qhr_tot - 1.5675) < 1e-9 && Math.abs(lost[0].upper - 1.9825) < 1e-9);
+  assert.match(item.status, /^Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: /);
+  assert.match(item.checks.find((x) => x.id === "mixed").detail, /загальна 1,98 м³\/год близько 13:30 \(визначено 1,57\)/);
+  assert.equal((await readBack(snapshotOf(item))).items[0].status, item.status);
+  const refused = async (name, change) => { const x = structuredClone(item); change(x, x.balance.peak.hour.tot); await assert.rejects(readBack(snapshotOf(x)), /Неправильні дані/, name); };
+  await refused("оцінку зменшено", (x, c) => { c.missing[0].upper = 1.6; });
+  await refused("час змінено", (x, c) => { c.missing[0].at = 600; });
+  await refused("неповноту прибрано", (x, c) => { c.missing = []; c.state = "ok"; });
+  await refused("максимум, поділений за часткою години", (x, c) => { c.value = 1.775; c.parts[0].value = 1.775; x.results.qhr_tot = 1.775; });
+  await refused("оцінку подано як результат", (x, c) => { c.value = 1.9825; c.parts[0].value = 1.9825; x.results.qhr_tot = 1.9825; });
+  await refused("застереження прибрано", (x) => { x.checks = x.checks.filter((y) => y.id !== "mixed"); });
+  await refused("число в застереженні", (x) => { const y = x.checks.find((z) => z.id === "mixed"); y.detail = y.detail.replace("1,98", "1,60"); });
+  await refused("висновок про повноту", (x) => { x.status = "Витрати визначено для всіх введених груп у межах реалізованих методик. Є застереження."; });
+});
+
+test("секундні витрати підводок, які не узгоджуються як сума, зберігаються й відкриваються", async () => {
+  const item = itemOf([showers(10, [cycle(10, "14:00", 90)], { q0: { tot: 0.1, hot: 0.25, cold: 0.05 } })]), back = (await readBack(snapshotOf(item))).items[0];
+  assert.deepEqual(["tot", "hot", "cold"].map((s) => back.results[`q_${s}`]), [1, 2.5, 0.5]);
+  assert.match(back.status, /^Витрати визначено для всіх введених груп у межах реалізованих методик\. /);
+});
+
 /* ---------- Робота з проєктом ---------- */
 
 test("сценарій 10: створити, зберегти, закрити, відкрити, нова редакція; старий знімок не змінюється", async () => {
@@ -493,7 +518,7 @@ test("екран, друк розрахунку, звіт проєкту та з
   const projects = await open(PROJECTS), pid = await store(projects, "async (s) => (await s.listProjects())[0].id");
   await projects.goto(`${PROJECTS}#project=${pid}`); await projects.reload();
   await projects.evaluate(() => { window.printed = 0; window.print = () => { window.printed++; }; });
-  assert.match(await flat(projects, ".main-result"), /Qmax.*м³\/ ?добу.*Результат неповний/);
+  assert.match(await flat(projects, ".main-result"), /Qmax.*м³\/ ?добу.*Результат частковий/);
   await projects.click('[data-key="report"]');
   await projects.locator("#dialog").getByRole("button", { name: "Сформувати звіт", exact: true }).click();
   await projects.waitForFunction(() => window.printed && document.getElementById("projectReport"));

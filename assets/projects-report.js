@@ -173,14 +173,14 @@ const VKProjectReport = (() => {
   const waterShot = ({ calculation, snapshot }) => WaterReport.unpack(snapshot.items[0], calculation.object);
   const waterFlows = ({ result: r }) => htmlTable("flows", WaterReport.HEADS, WaterReport.resultRows(r, [...WaterReport.dailyRows(r), ...WaterReport.flowRows(r)]));
   const waterHeat = ({ result: { heat } }) => heat.valid ? htmlTable("flows4", WaterReport.heatHeads(heat), WaterReport.heatRows(heat)) : p("Не пораховано: перевірте температури й довжини труб.");
-  const waterShowers = ({ result: r }) => (WaterReport.showerTable(r) ?? []).map((x) => [p(bold(x.name), `: ${x.about}.`), table("flows", ["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [...WaterReport.showerRows(x.one).map(([name, ...rest]) => [`Одна сітка. ${name}`, ...rest]), ...WaterReport.showerRows(x.all).map(([name, ...rest]) => [`Усі сітки, ${x.count}. ${name}`, ...rest])])]);
+  const waterShowers = ({ result: r }) => (WaterReport.showerTable(r) ?? []).map((x) => [p(bold(x.name), `: ${x.about}.`), table("flows", ["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [...WaterReport.showerRows(x.one).map(([name, ...rest]) => [`Одна сітка. ${name}`, ...rest]), ...WaterReport.showerRows(x.all).map(([name, ...rest]) => [`Усі сітки, ${x.count}. ${name}`, ...rest])]), x.hour && p(x.hour)]);
   const waterMain = ({ summary }) => `Максимальні загальні витрати: ${summary.values.map((x) => `${{ Qmax: "добова", qhr: "годинна", q: "секундна" }[x.key]} ${withUnit(x.text, x.unit)}${x.label.includes("неповна") ? " (частково)" : ""}`).join(", ")}.`;
   const waterBad = ({ state }) => state === "partial";
   const WATER_USE = {
     name: "Водоспоживання", unit: { forms: ["об’єкт", "об’єкти", "об’єктів"], title: "Об’єкт", count: "Об’єктів", all: "увесь водний баланс" },
     whole: () => true, checks: ({ checks }) => checks, remark: ({ notes }) => notes, methods: SEWER.methods, bad: waterBad,
     sources: ({ items: [item] }) => item.sources, own: SEWER.own,
-    lead: (snapshot) => [`Кліматичний район: ${snapshot.items[0].adopted.climate} Житло: ${snapshot.items[0].adopted.residential}.`, `${waterMain(snapshot)}${waterBad(snapshot.items[0]) ? " Результат неповний: чого не враховано, названо в застереженнях." : ""}`],
+    lead: (snapshot) => [`Кліматичний район: ${snapshot.items[0].adopted.climate} Житло: ${snapshot.items[0].adopted.residential}.`, `${waterMain(snapshot)}${waterBad(snapshot.items[0]) ? ` ${WaterReport.verdict(snapshot.items[0].balance).text}. Причини названо в застереженнях.` : ""}`],
     facts: ({ items: [{ inputs: { site }, adopted, data }] }) => [["Кліматичний район", adopted.climate], ["Місце, для якого взято норми", site && [site.name, `код КАТОТТГ ${site.code}`, site.point && `точка будівництва ${VKProjects.coordinates(site.point)}`].filter(Boolean).join(", ")],
       ["Житло", adopted.residential], ["Набір даних", `версія ${data.version}`]],
     // Зведена сторінка: усі споживачі з графіком, витрати, склад добового балансу, проміжки доби, душові, тепло й застереження.
@@ -257,7 +257,7 @@ const VKProjectReport = (() => {
       el("p", `outcome${kit.bad(item) ? " bad" : ""}`, bold("Результат: "), ended(kit.result(item)), " ", item.status && ended(item.status)));
   }
 
-  const counts = ({ summary }) => summary.partialCount !== undefined ? [["результат неповний", summary.partialCount], ["є застереження", summary.warningCount - summary.partialCount]]
+  const counts = ({ summary }) => summary.partialCount !== undefined ? [["результат частковий", summary.partialCount], ["є застереження", summary.warningCount - summary.partialCount]]
     : summary.undefinedCount !== undefined
     ? [["витрату не визначено", summary.undefinedCount], ["не виконано вимоги", summary.failedCount], ["перевірити вручну", summary.manualCheckCount - summary.undefinedCount], ["є застереження", summary.warningCount - summary.failedCount - summary.manualCheckCount]]
     : summary.failedCount !== undefined

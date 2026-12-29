@@ -279,12 +279,12 @@ test("водоспоживання: увесь баланс зі знімка, �
   await report(page);
   assert.deepEqual(await kinds(page), [["книжкова", "Звіт проєкту: Комплекс"], ["альбомна", "1. Баланс: зведена відомість"], ["книжкова", "1. Баланс: пояснювальна записка"]]);
   const [cover, sheet, note] = await Promise.all([0, 1, 2].map((i) => textOf(page, `#projectReport .vkr-page >> nth=${i}`)));
-  has(cover, "результат неповний"); has(cover, "Qmax, неповна = ");
+  has(cover, "результат частковий"); has(cover, "Qmax, неповна = ");
   for (const [name, text] of [["відомість", sheet], ["записка", note]]) {
     for (const x of item.balance.entries.consumers.concat(item.balance.entries.showers, item.balance.entries.steady)) has(text, x.name, name);
     for (const key of ["QT", "Qmax", "q", "qhr", "qT", "qmin"]) for (const x of item.display[key].match(/\d+(?:,\d+)?/g)) has(text, x, `${name}, ${key}`);
     for (const x of item.checks.filter((y) => y.cls !== "info")) has(text, x.detail, name);
-    has(text, "Результат неповний"); has(text, "Калькулятор не рахує окремих ділянок мережі, діаметрів, втрат тиску, циркуляції, баків і водонагрівачів.");
+    has(text, "Результат частковий"); has(text, "Калькулятор не рахує окремих ділянок мережі, діаметрів, втрат тиску, циркуляції, баків і водонагрівачів.");
     has(text, "06:00–14:00"); has(text, "душова сітка", name);
     assert.doesNotMatch(text, /undefined|\bnull\b|NaN|\[object|відповідає нормам|вимоги ДБН виконано|у межах реалізованих перевірок/);
   }

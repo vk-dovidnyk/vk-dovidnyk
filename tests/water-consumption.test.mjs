@@ -107,7 +107,7 @@ test("клітинки А.5, що потребують уточнення, по�
   r = await add(22, 100, 1); // 40 л/год, N = 100
   assert.equal(r.second, "3,34");
   assert.match(r.notes, /число 3,34 менше за сусіднє 3,37/);
-  assert.equal(await page.locator("#a5Doubts tbody tr").count(), 16); // п'ять розбіжностей, десять підозрілих клітинок А.5 і одна в А.8
+  assert.equal(await page.locator("#a5Doubts tbody tr").count(), 29); // п'ять розбіжностей, 21 підозріла клітинка А.5 і по одній в А.7, А.8, А.9
   await page.close();
 });
 
@@ -323,7 +323,7 @@ test("сценарії 5, 6 і 13: душові за довідником, ча�
   assert.deepEqual(await cells(page, [...DAY, "qmax", ...HOUR, ...SECOND]), ["5", "2,7", "2,3", "5,5", "5", "2,7", "2,3", "2", "1,4", "1,4"]);
   const table = await text(page, "#showerTable");
   for (const part of [/за зміну, л\/сітку ?500 ?270 ?230/, /за найбільшу годину, л\/сітку ?500 ?270 ?230/, /за 45 хв, л\/год на сітку ?666,7 ?360 ?306,7/, /секундна, л\/с на сітку ?0,2 ?0,14 ?0,14/, /м³\/год ?6,667 ?3,6 ?3,067/, /роботи, л\/с ?1,852/, /таблиця А\.2, рядок 20/, /1990; не вимога ДБН/]) assert.match(table, part);
-  assert.match(await text(page, "#heatTable"), /за об’ємом найбільшої години.*?156,6.*за інтенсивністю водорозбору.*?208,8/);
+  assert.match(await text(page, "#heatTable"), /за об’ємом у найбільшій годині.*?156,6.*Теплова потужність за середньою інтенсивністю водорозбору протягом душового періоду \(довідкова оцінка\).*?208,8/);
   assert.match(await text(page, "#heatTable"), /За середньою годинною.*?лише споживачі; душові наведено окремо ?— ?—/); // не 0 кВт
   assert.match(await text(page, "#tableNotes"), /п\. 15\.2/);
   await page.getByRole("button", { name: "Змінити: Групові душові" }).click();
@@ -441,8 +441,36 @@ test("звіт PDF: три режими, ті самі числа й засте�
     for (const value of screen) assert.ok(x.rows.includes(value), `${value} є у звіті`);
     assert.equal(x.notes, notes, "усі застереження екрана");
   }
-  for (const part of [/Методика та розрахункові залежності/, /4,5 × 1,53 = 6,885/, /500 × 10 \/ 1000 = 5 м³/, /0,2 × 10 = 2 л\/с/, /Староверов И\. Г\., Шиллер Ю\. И\./, /Висновок.*Результат неповний/]) assert.match(note.text, part);
-  assert.doesNotMatch(full.text, /undefined|NaN|\[object/);
+  for (const part of [/Методика та розрахункові залежності/, /4,5 × 1,53 = 6,885/, /500 × 10 \/ 1000 = 5 м³/, /0,2 × 10 = 2 л\/с/, /Староверов И\. Г\., Шиллер Ю\. И\./, /Висновок.*Максимальна годинна: загальна 5 \(частково\).*Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Виробничі цехи звичайні: питома витрата/, /Об’єм за найбільшу рухому годину, за середніми витратами.*?5,266.*?2,817.*?2,449/, /Теплова потужність за середньою інтенсивністю водорозбору протягом душового періоду \(довідкова оцінка\)/, /не довше за годину, тому за найбільшу годину проходить увесь об’єм/]) assert.match(note.text, part);
+  assert.doesNotMatch(full.text, /undefined|NaN|\[object/); assert.doesNotMatch(full.text, /Витрати визначено для всього|для всіх введених груп/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("висновок про повноту: повний, частковий і невизначений; на екрані й у звіті однаковий", async () => {
+  const { page, errors } = await open(), verdict = () => text(page, "#verdict");
+  await page.evaluate(() => { window.print = () => { window.printed = 1; }; });
+  const printed = async () => { await page.evaluate(() => { window.printed = 0; document.getElementById("printNote").click(); }); await page.waitForFunction(() => window.printed); const x = await page.locator("#printReportRoot .outcome").evaluate((e) => e.textContent.replace(/\s+/g, " ")); await page.evaluate(() => dispatchEvent(new Event("afterprint"))); return x; };
+  assert.ok(await page.locator("#verdict").isHidden());
+  // Лише душові, 90 хв: повний результат, за годину проходить дві третини об'єму.
+  await page.click('[data-kind="showers"]'); await page.locator("#cycles [data-field=minutes]").fill("90"); await page.click("#add");
+  assert.equal(await verdict(), "Витрати визначено для всіх введених груп у межах реалізованих методик.");
+  assert.match(await printed(), /Витрати визначено для всіх введених груп у межах реалізованих методик\./);
+  const table = await text(page, "#showerTable");
+  for (const part of [/найбільшу годину, л\/сітку ?333,3\d* ?180 ?153,3/, /за 90 хв, л\/год на сітку ?333,3 ?180 ?153,3/, /за найбільшу годину проходить 60\/90 об’єму/, /припущенням, а не вимогою ДБН/]) assert.match(table, part);
+  assert.match(await text(page, "#steps"), /5 × 60 \/ 90 = 3,333 м³/);
+  // Цех поза таблицею А.5 і душові: частковий; лише цех: невизначений.
+  await twoShifts(page, "06:00", "14:00");
+  assert.match(await verdict(), /^Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Виробничі цехи звичайні\./);
+  await page.getByRole("button", { name: "Видалити: Групові душові" }).click();
+  assert.match(await verdict(), /^Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць\. Не враховано: Виробничі цехи звичайні\./);
+  assert.match(await printed(), /Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць\. Не враховано: Виробничі цехи звичайні: питома витрата/);
+  // 10 приладів, зміни перетинаються на 30 хв: табличне число не ділиться, оцінка лише в застереженні.
+  await page.click("#clear"); await twoShifts(page, "06:00", "13:30");
+  await page.getByRole("button", { name: "Змінити: Виробничі цехи звичайні" }).click(); await page.click("#devicesMore summary"); await page.fill("#devices", "10"); await page.click("#add");
+  assert.match(await text(page, "#peakFlows"), /Максимальна годинна ?qhr, м³\/год ?1,57 ?частково/);
+  assert.match(await text(page, "#tableNotes"), /Година, коли змінюється склад споживачів\. .*загальна 1,98 м³\/год близько 13:30 \(визначено 1,57\)/);
+  assert.match(await verdict(), /Не враховано: Година зі зміною складу споживачів/);
   assert.deepEqual(errors, []);
   await page.close();
 });

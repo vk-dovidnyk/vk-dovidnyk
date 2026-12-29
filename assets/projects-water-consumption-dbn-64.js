@@ -23,7 +23,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   };
   // Застереження → на що воно спирається. Решта є власними поясненнями калькулятора.
   const CHECK_REFERENCES = {
-    low: ["dbn64-a5"], high: ["dbn64-a5"], cell: ["dbn64-a5-a9"], below150: ["dbn64-a5-a9"], between: ["dbn64-a5-a9"], method: ["dbn64-5.2", "dbn64-a5-a9"], ownT: ["dbn64-a1-a2"], own: ["user"], showerSecond: ["showers-1990"], showerTime: ["showers-1990"],
+    low: ["dbn64-a5"], high: ["dbn64-a5"], cell: ["dbn64-a5-a9"], below150: ["dbn64-a5-a9"], between: ["dbn64-a5-a9"], method: ["dbn64-5.2", "dbn64-a5-a9"], ownT: ["dbn64-a1-a2"], mixed: ["dbn64-a5-a9"], boundDaily: ["dbn64-a4"], own: ["user"], showerSecond: ["showers-1990"], showerTime: ["showers-1990"],
     double: ["dbn64-a1-a2"], showersApart: ["dbn64-a1-a2"], tanks: ["dbn64-15.2"], doubleA3: ["dbn64-a3"], daily: ["dbn64-a4"], loss: ["dbn64-5.3"], cold: ["dbn39-k"], circulation: ["dbn64-5.2"]
   };
   const sourceOf = (ids) => ids.map((id) => { const [, title, , clause] = REFERENCES[id]; return [title, clause].filter(Boolean).join(", "); }).join("; ") || "Пояснення калькулятора, не норма";
@@ -38,7 +38,8 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
       scope: "Добові, годинні й секундні витрати загальної, гарячої та холодної води всього об’єкта й теплове навантаження ГВП за розділом 5 і додатком А ДБН В.2.5-64:2012 зі Зміною № 1.",
       limitations: [
         "Калькулятор не рахує окремих ділянок мережі, діаметрів, втрат тиску, циркуляції, баків і водонагрівачів.",
-        "Доба поділена на проміжки за всіма початками й завершеннями змін, душових, поливу та басейну; максимальна годинна є найбільшою для будь-яких 60 хвилин підряд. Це правило обчислення калькулятора.",
+        "Доба поділена на проміжки за всіма початками й завершеннями змін, душових, поливу та басейну; максимальна годинна є найбільшою серед 60-хвилинних вікон із незмінним складом споживачів. Табличний максимум за часткою години не ділиться: якщо година на зміні складу може дати більше, результат частковий. Це правило обчислення калькулятора.",
+        "Об’єм за найбільшу рухому годину рахується окремо, за середніми витратами, і не є максимальною годинною витратою за таблицями норми.",
         "Споживачі, які беруть воду одночасно й мають спільну одиницю, рахуються однією групою. Групи з різною основою рахуються окремо, їхні витрати додаються.",
         "Поза межами таблиці А.5 максимальна витрата не визначається. Між рядками й стовпцями таблиць взято лінійну інтерполяцію, у нормі її не описано.",
         "Коефіцієнт Kd береться для кожної однорідної групи окремо. Сума максимальних добових витрат груп є прийнятим правилом, а не формулою ДБН.",
@@ -73,7 +74,9 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   ].map((x) => [...x, 1e-12]);
   const flat = (r) => Object.fromEntries([...Object.entries(FLOWS).flatMap(([id, [, , at]]) => S.map((s) => [key(id, s), at(r)[s].value])), ...Object.entries(HEAT).flatMap(([id, [, at]]) => Object.keys(SEASONS).map((t) => [key(id, t), r.heat.valid ? at(r.heat)[t] : null]))]);
 
-  const STATES = { partial: "Результат неповний: частину витрат не визначено", caution: "Витрати пораховано, є застереження", passed: "Витрати пораховано. Не виявлено зауважень у межах реалізованих перевірок", unfilled: "Розрахунок не заповнено" };
+  // Початок статусу дає WaterReport.verdict: чи визначено витрати для всіх груп.
+  const statusOf = (r, state) => { const v = R.verdict(r); return `${v.text}. ${v.level === "full" ? { partial: "Є дані, які треба виправити", caution: "Є застереження", passed: "Не виявлено зауважень у межах реалізованих перевірок" }[state] : `Не враховано: ${[...new Set(v.lost)].join("; ")}`}.`; };
+  const STATES = { unfilled: "Розрахунок не заповнено" };
   const LEVELS = { bad: "Увага", warn: "Перевірте", info: "Пояснення" };
   const NONE = "не визначено", TITLE = "Водний баланс об’єкта";
   const three = (r, id) => { const cells = FLOWS[id][2](r); return S.map((s) => R.value(id, cells[s]) + (cells[s].value !== null && cells[s].missing.length ? " (частково)" : "")).join(" / "); };
@@ -97,7 +100,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
     const has = (level) => shot.notes.some((n) => n.level === level), state = has("bad") ? "partial" : has("warn") ? "caution" : "passed", { site, heat } = inputs;
     const entries = [...r.entries.consumers, ...r.entries.showers, ...r.entries.steady];
     return {
-      ...base, adopted: { climate: shot.climate.text, residential }, results: flat(r), balance: R.pack(shot), state, status: STATES[state] + ".", checks: checksOf(shot.notes),
+      ...base, adopted: { climate: shot.climate.text, residential }, results: flat(r), balance: R.pack(shot), state, status: statusOf(r, state), checks: checksOf(shot.notes),
       display: { ...Object.fromEntries(Object.keys(FLOWS).map((id) => [id, three(r, id)])), heat: heatText(r) },
       rows: [
         ["Кліматичний район", shot.climate.text], ...(site ? [["Місце, для якого взято норми", site.name], ["Код КАТОТТГ", site.code]] : []), ["Житло", residential],
