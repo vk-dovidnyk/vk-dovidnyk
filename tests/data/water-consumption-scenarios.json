@@ -1,0 +1,174 @@
+{
+ "1": {
+  "source": "ТЗ від 29.12.2026, розділ 18; ручний розрахунок за друкованими таблицями ДБН: А.9, U = 100",
+  "expected": {
+   "second.tot": 1.46,
+   "hour.tot": 3.18
+  }
+ },
+ "2": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "QT.tot": 4.5,
+   "QT.hot": 1.98,
+   "QT.cold": 2.52,
+   "Qmax.tot": 6.885,
+   "specific": 3.125,
+   "kd": 1.53,
+   "second.tot": null,
+   "hour.tot": null
+  }
+ },
+ "3": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "QT.tot": 4.5,
+   "QT.hot": 1.98,
+   "QT.cold": 2.52,
+   "average.tot": 0.5625,
+   "average.hot": 0.2475,
+   "average.cold": 0.315,
+   "second.tot": null
+  }
+ },
+ "4": {
+  "source": "ТЗ від 29.12.2026, розділ 18; рецензія, розділ А3",
+  "expected": {
+   "specific": 31.25,
+   "kd": 1.17,
+   "second.tot": 1.16,
+   "hour.tot": 1.5675,
+   "second.hot": 0.7,
+   "hour.hot": 0.9275
+  }
+ },
+ "5": {
+  "source": "ТЗ від 29.12.2026, розділ 18; уточнення про душові, розділ 9",
+  "expected": {
+   "QT.tot": 5,
+   "QT.hot": 2.7,
+   "QT.cold": 2.3,
+   "Qmax.tot": 5.5,
+   "hour.tot": 5,
+   "hour.hot": 2.7,
+   "hour.cold": 2.3,
+   "intensity.tot": 6.6667,
+   "intensity.hot": 3.6,
+   "intensity.cold": 3.0667,
+   "second.tot": 2,
+   "second.hot": 1.4,
+   "second.cold": 1.4
+  }
+ },
+ "6-45": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "intensity.tot": 6.6667,
+   "mean.tot": 1.8519,
+   "hour.tot": 5,
+   "QT.tot": 5,
+   "second.tot": 2,
+   "second.hot": 1.4,
+   "second.cold": 1.4
+  }
+ },
+ "6-60": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "intensity.tot": 5,
+   "mean.tot": 1.3889,
+   "hour.tot": 5,
+   "QT.tot": 5,
+   "second.tot": 2,
+   "second.hot": 1.4,
+   "second.cold": 1.4
+  }
+ },
+ "7": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "QT.tot": 3,
+   "QT.hot": 1.2,
+   "QT.cold": 1.8,
+   "specific": 6,
+   "kd": 1.53,
+   "Qmax.tot": 4.59
+  }
+ },
+ "8": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "QT.tot": 56,
+   "QT.hot": 0,
+   "QT.cold": 56
+  }
+ },
+ "9": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "average.bare": 7.975,
+   "hour.q": 0.9275,
+   "hour.bare": 53.795,
+   "loss": 4.3,
+   "average.full": 12.275,
+   "hour.full": 58.095
+  }
+ },
+ "12": {
+  "source": "рецензія, розділ Д; А.5 для N = 10 і 56,25 л/год",
+  "expected": {
+   "QT.tot": 4.5,
+   "specific": 56.25,
+   "second.tot": 1.3975,
+   "hour.tot": 1.9825
+  }
+ },
+ "13": {
+  "source": "ТЗ від 29.12.2026, розділ 18; уточнення про душові",
+  "expected": {
+   "QT.tot": 14.5,
+   "volume14": 5.25,
+   "intensity.tot": 6.9167,
+   "second.tot": 2,
+   "second.hot": 1.4,
+   "second.cold": 1.4,
+   "hour.tot": 5
+  }
+ },
+ "15": {
+  "source": "рецензія, розділ Д; А.5 для N = 100",
+  "expected": {
+   "QT.tot": 4.5,
+   "QT.hot": 2.4,
+   "specific": 7.5,
+   "second.tot": 1.3425,
+   "hour.tot": 2.9125,
+   "second.hot": 1.1,
+   "second.cold": null
+  }
+ },
+ "16": {
+  "source": "ТЗ від 29.12.2026, розділ 18",
+  "expected": {
+   "norm": 28.75,
+   "QT.tot": 2.875
+  }
+ },
+ "18": {
+  "source": "1,16 × 2,7 × 50 і 1,16 × 3,6 × 50",
+  "expected": {
+   "byVolume": 156.6,
+   "byRate": 208.8,
+   "rate60": 2.7
+  }
+ },
+ "21": {
+  "source": "А.9 для U = 1000; спільна група за А.5",
+  "expected": {
+   "house.second": 7.615,
+   "house.Qmax": 387.6,
+   "mixed.second": 8.7455,
+   "mixed.Qmax": 376.233
+  }
+ }
+}

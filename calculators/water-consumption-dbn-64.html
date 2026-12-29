@@ -4,26 +4,69 @@
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/calc.css">
 <style>
-.field.range:has(input:disabled){display:none}
-#foodFields .fields{margin-bottom:8px}#foodFields .hint{margin:0}
+.work{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+.full{grid-column:1/-1}.field.big{grid-column:span 4}.more.full{margin-bottom:0}.fields p{margin:0}
+.form-head{margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}.kinds button{flex:1 1 auto;min-height:var(--field-h);padding:4px 10px;border:1px solid var(--field-line);border-radius:7px;background:none;color:var(--ink);font:500 14px/1.2 var(--sans);cursor:pointer}.kinds button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);font-weight:600}
+.links.wrap{flex-wrap:wrap;gap:4px 16px}
+.shift-head,.shift{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 36px;gap:6px;align-items:end}.shift+.shift{margin-top:6px}
+.shift-head.four,.shift.four{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.15fr) minmax(0,.8fr) 36px}
+.shift-head{margin-bottom:4px;font-size:var(--label-size);line-height:1.25;color:var(--muted)}.shift .mini{min-height:var(--field-h);padding:0}
+.shift input,.times input{padding:0 6px}.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.switches label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:15px;color:var(--ink)}.switches input{flex:none;width:18px;height:18px}
+.a3-wrap{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 10px}.a3-table input{width:76px}.a3-table thead th{position:sticky;top:0;background:var(--panel)}
+.result-panel h3{margin:6px 0 -4px;font-size:16px;font-weight:600}.result-panel h4{margin:10px 0 2px;font-size:15px;font-weight:600}
 .flows{width:100%;border-collapse:collapse}
-.flows th,.flows td{padding:9px 0 9px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
-.flows thead th{font-size:14px;font-weight:500;color:var(--muted)}
-.flows tbody th{padding-left:0;text-align:left;font-size:15px;font-weight:400;color:var(--muted)}.flows small{display:block;font-size:13px}
-.flows td{font-weight:600}.flows tbody tr:first-child>*{background:var(--tint)}.flows tbody tr:first-child th{padding-left:12px;border-radius:10px 0 0 10px;color:var(--ink)}.flows tbody tr:first-child td{font-size:20px}.flows tbody tr:first-child td:nth-child(2){font-size:26px;font-weight:700}.flows tbody tr:first-child td:last-child{padding-right:12px;border-radius:0 10px 10px 0}
-#dbnDataStatus:empty{display:none}.result-panel .notice{color:var(--bad);background:var(--bad-bg)}
-.print-area .table-wrap{margin-top:8px}
-.summary-table{min-width:1560px;font-size:13px}.summary-table th{text-align:center;vertical-align:middle;padding-inline:5px}.summary-table td{white-space:nowrap}.summary-table td:nth-child(2){white-space:normal;min-width:190px}.summary-table tfoot td{font-weight:600;background:var(--bg)}
-.summary-table td:last-child{position:sticky;right:0;background:var(--panel)}.summary-table tfoot td:last-child{background:var(--bg)}
-.peak-table{min-width:1080px;font-size:13px}
+.flows th,.flows td{padding:8px 0 8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;font-variant-numeric:tabular-nums}
+.flows thead th{padding-top:0;font-size:14px;font-weight:500;color:var(--muted)}.flows thead td{padding:0}
+.flows tbody th{width:34%;padding-left:0;text-align:left;font-size:15px;line-height:1.35;font-weight:400;color:var(--muted)}.flows small{display:block;font-size:13px;font-weight:400;color:var(--muted)}.flows small.part{color:var(--warn)}.flows small span{display:block;white-space:nowrap}
+.flows td{font-size:17px;font-weight:600}.flows td:nth-child(2){font-size:20px}
+.flows .none,.none{font-size:14px;font-weight:500;color:var(--warn)}
+#peakFlows tr:first-child>*,#dailyFlows tr:last-child>*{background:var(--tint)}#peakFlows tr:first-child th,#dailyFlows tr:last-child th{padding-left:12px;border-radius:10px 0 0 10px;color:var(--ink)}#peakFlows tr:first-child td:last-child,#dailyFlows tr:last-child td:last-child{padding-right:12px;border-radius:0 10px 10px 0}
+#dbnDataStatus:empty{display:none}.bad-notice{display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:var(--bad-bg);color:var(--bad)}.bad-notice p{margin:0}
+#showerTable .data-table+.data-table{margin:8px 0}:is(#showerTable,#heatTable) .data-table{font-size:14px}:is(#showerTable,#heatTable) :is(td,th):not(:first-child){text-align:right;padding-right:0;padding-left:8px}#showerTable :is(td,th):first-child{width:44%}#heatTable :is(td,th):first-child{width:46%}#heatTable small{display:block;font-size:13px;color:var(--muted)}
+.checks .bad::before{content:"Увага."}.checks details p{margin:6px 0}
+.edge-note:empty{display:none}.edge-note{padding:12px 14px;border:2px solid var(--warn);border-radius:10px;background:var(--warn-bg);font-size:14px;line-height:1.45}.edge-note strong{display:block;color:var(--warn);font-size:16px}.edge-note p{margin:6px 0 0}
+.entries{margin:0;padding:0;list-style:none}.entries:empty{display:none}.entries li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--line)}.entries li:first-child{border-top:0;padding-top:0}.entries li>div>span{display:block;font-size:14px;color:var(--muted);overflow-wrap:anywhere}.entries .tag{color:var(--warn)}
+.checks-panel h3{margin:4px 0 8px;font-size:16px;font-weight:600}
+.day .bar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px;font-size:13px;line-height:1.25}.day .bar>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}
+.track{position:relative;height:18px;border-radius:4px;background:var(--soft)}.track i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--accent)}.track.any{background:repeating-linear-gradient(135deg,var(--soft) 0 5px,var(--field-line) 5px 7px)}
+.scale>div{position:relative;height:16px;font-size:12px}.scale b{position:absolute;transform:translateX(-50%);font-weight:400;color:var(--muted)}.scale b:first-child{transform:none}.scale b:last-child{transform:translateX(-100%)}
+.checks-panel{align-self:start}.summary-table{min-width:980px;font-size:13px}.summary-table td:nth-child(2){min-width:170px}.summary-table td:last-child{width:30%}.summary-table :is(th,td){padding-right:8px}
+.peak-table{min-width:980px;font-size:13px}.peak-table :is(th,td){padding-right:6px}.peak-table .none{font-size:13px}#spans .data-table{min-width:980px;font-size:13px}#parts .data-table{min-width:760px;font-size:13px}
+.docs h3{margin:14px 0 4px;font-size:16px;font-weight:600}.docs .fx{max-width:none;overflow-wrap:anywhere}.docs :is(sub,sup),table :is(sub,sup),.flows :is(sub,sup),summary sub{font-size:.72em;line-height:0}
 .site-find{display:flex;flex-direction:column;gap:8px;padding:6px 0 10px}.site-find p{margin:0}.site-find :is(p,ul,div):empty{display:none}
 .site-list{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}.site-list li+li{border-top:1px solid var(--line)}.site-list button{display:block;width:100%;min-height:44px;padding:7px 12px;border:0;background:none;color:var(--ink);font:400 15px/1.35 var(--sans);text-align:left;cursor:pointer}.site-list button:hover{background:var(--bg)}.site-list span{display:block;font-size:14px;color:var(--muted)}
-.a3-type{max-width:620px;margin:10px 0}.a3-table{min-width:640px}.a3-table input{width:90px}
-@media(max-width:560px){.flows th,.flows td{padding-left:6px}.flows tbody tr:first-child th{padding-left:8px}.flows tbody tr:first-child td:last-child{padding-right:8px}.flows tbody tr:first-child td,.flows tbody tr:first-child td:nth-child(2){font-size:18px}.flows tbody th{font-size:14px}}
-@page{size:A4 landscape;margin:10mm}
-@media print{.work.print-area{display:block!important}.result-panel{display:block;border:0;padding:0!important}.flows{width:70%}.summary-table,.peak-table{min-width:0;font-size:6.5pt}.summary-table th,.summary-table td,.peak-table th,.peak-table td{padding:2px;border:1px solid #9eabb3}.summary-table td:nth-child(2){min-width:0}.summary-table thead tr:first-child th:last-child,.summary-table td:last-child{display:none}.print-area{margin-top:5mm}.print-area h2{font-size:12pt}.sheet-note{font-size:8pt}}
-.edge{color:var(--warn)!important}.edge::after{content:"†";margin-left:2px;font-weight:600}
-.edge-note:empty{display:none}.edge-note{padding:12px 14px;border:2px solid var(--warn);border-radius:10px;background:var(--warn-bg);font-size:14px;line-height:1.45}.edge-note strong{display:block;color:var(--warn);font-size:16px}.edge-note p{margin:6px 0 0}
+@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"data" "checks" "result"}}
+@media(max-width:560px){.field.big{grid-column:1/-1}.flows th,.flows td{padding-left:5px}.flows td,.flows td:nth-child(2){font-size:16px}.flows tbody th{width:28%;font-size:14px}.flows small{font-size:12px}.flows small span{white-space:normal}#heatTable .data-table{table-layout:fixed}#heatTable :is(td,th):first-child{width:40%}#heatTable th:not(:first-child){font-size:11px;letter-spacing:-.02em}.flows .none{font-size:12px}#peakFlows tr:first-child th,#dailyFlows tr:last-child th{padding-left:8px}#peakFlows tr:first-child td:last-child,#dailyFlows tr:last-child td:last-child{padding-right:8px}.day .bar{grid-template-columns:96px minmax(0,1fr)}}
+#printReportRoot{display:none}
+@page{size:A4 portrait;margin:14mm 16mm 16mm;@bottom-left{content:"ВК / ЗВК Довідник · vk-dovidnyk.github.io/vk-dovidnyk";font:7pt Arial,sans-serif;color:#687987}@bottom-right{content:"Сторінка " counter(page) " з " counter(pages);font:7pt Arial,sans-serif;color:#687987}}
+@page wide{size:A4 landscape;margin:12mm 12mm 14mm}
+@page note{size:A4 portrait;margin:14mm 16mm 16mm}
+@media print{
+ html,body{background:#fff!important}
+ body>*:not(#printReportRoot){display:none!important}
+ #printReportRoot{display:block;font:8.5pt/1.35 Arial,sans-serif;color:#1d2d3b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #printReportRoot .page{page:note;break-after:page}#printReportRoot .page.landscape{page:wide}#printReportRoot .page:last-child{break-after:auto}
+ #printReportRoot .brand-line{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid #1b8b88}
+ #printReportRoot .brand-line img{width:26px;height:26px}#printReportRoot .brand-line strong{font-size:12pt;color:#12334b}
+ #printReportRoot .sub{font-size:6.8pt;line-height:1.3;color:#5c6f7d}#printReportRoot .meta{margin-left:auto;text-align:right;white-space:nowrap}
+ #printReportRoot h1{margin:6px 0 8px;font:700 14pt/1.25 Arial,sans-serif;letter-spacing:normal;color:#12334b}
+ #printReportRoot h2{margin:12px 0 4px;padding-bottom:1px;border-bottom:1px solid #d7e0e5;font:700 10.5pt/1.3 Arial,sans-serif;color:#12334b;break-after:avoid}
+ #printReportRoot h3{margin:8px 0 3px;font:700 9.5pt/1.3 Arial,sans-serif;color:#12334b;break-after:avoid;overflow-wrap:anywhere}
+ #printReportRoot p{margin:3px 0;overflow-wrap:anywhere;orphans:2;widows:2}#printReportRoot ul{margin:3px 0;padding-left:16px}#printReportRoot li{margin:1px 0;overflow-wrap:anywhere}
+ #printReportRoot table{width:100%;border-collapse:collapse;font-size:7.6pt;line-height:1.25}#printReportRoot thead{display:table-header-group}#printReportRoot tfoot{display:table-row-group}#printReportRoot tr{break-inside:avoid}
+ #printReportRoot :is(th,td){padding:3px 4px;border:1px solid #9eabb3;text-align:left;vertical-align:top;overflow-wrap:anywhere}#printReportRoot th{background:#eaf1f4;color:#3f5565;font-weight:700;overflow-wrap:normal}
+ #printReportRoot tfoot td{font-weight:700}#printReportRoot .num{white-space:nowrap}
+ #printReportRoot .fx{font-family:"STIX Two Math",Cambria,"Times New Roman",serif;font-size:9pt}
+ #printReportRoot :is(sub,sup){font-size:.72em;line-height:0}
+ #printReportRoot .book{max-width:none;font-size:9pt;line-height:1.35}#printReportRoot .book .eq{margin:3px 0;grid-template-columns:2.6em minmax(0,1fr) 2.6em}#printReportRoot .book .eq math{font-size:11pt}
+ #printReportRoot .eqs{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+ #printReportRoot .symbols{columns:2;column-gap:24px;font-size:8pt}#printReportRoot .symbols>div{break-inside:avoid}
+ #printReportRoot .state{font-weight:700}#printReportRoot .state.ok{color:#18794e}#printReportRoot .state.warn{color:#855800}#printReportRoot .state.bad{color:#b42318}
+ #printReportRoot .outcome{padding:5px 8px;border:1px solid #9eabb3;border-left:3px solid #1b8b88;break-inside:avoid}
+ #printReportRoot .fx{line-height:1.45}#printReportRoot .tight td{overflow-wrap:normal}#printReportRoot tbody td b{white-space:nowrap}
+}
 </style>
 <script>document.documentElement.classList.add("js")</script></head><body>
 <a class="skip" href="#main">До розрахунку</a>
@@ -42,189 +85,446 @@
 <main id="main">
 <nav class="crumbs" aria-label="Шлях"><a href="../index.html">Головна</a> / <a href="../index.html#tools">Калькулятори</a> / Водоспоживання</nav>
 <div class="page-head"><h1>Водоспоживання</h1><details class="mark-more"><summary class="mark formulas">Таблиці звірено з ДБН, є відкриті питання</summary><div>
-<p><strong>Звірено 26–28.12.2026</strong> з офіційним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (1)–(4), таблиці 1, А.1–А.9.</p>
-<p><strong>Відкриті питання:</strong> у таблиці А.5 п’ять клітинок калькулятора відрізняються від надрукованих, ще три збігаються з ДБН, але виглядають підозріло. У таблиці А.8 для одного мешканця надруковано підозріле 9,35 м³/год. Коли розрахунок бере такі числа, він про це попереджає. Проміжні значення калькулятор обчислює сам, правила для цього в ДБН немає.</p>
+<p><strong>Звірено 26–29.12.2026</strong> з офіційним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (1)–(7), таблиці 1, А.1–А.9. Контрольні сценарії й 160 випадкових об’єктів збіглися з окремою програмою.</p>
+<p><strong>Відкриті питання:</strong> у таблиці А.5 п’ять клітинок калькулятора відрізняються від надрукованих, ще десять збігаються з ДБН, але випадають із ряду. У таблиці А.8 для одного мешканця надруковано підозріле 9,35 м³/год. Коли розрахунок бере такі числа, він про це попереджає.</p>
+<p><strong>Секундна витрата групових душових</strong> взята з довідника 1990 року, а не з ДБН.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
-<div class="work print-area">
-<section class="panel input-panel no-print">
-<div class="panel-head"><h2>Споживач</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="clear" type="button">Очистити перелік</button></div></div>
+<div class="work">
+<section class="panel input-panel">
+<div class="panel-head"><h2>Об’єкт</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="clear" type="button">Очистити перелік</button></div></div>
 <div class="fields">
-<div class="field full"><label for="consumer">Тип споживача за таблицями А.1 і А.2</label><select id="consumer"></select></div>
-<div class="field"><label for="qty" id="qtyLabel">Кількість U</label><input id="qty" type="number" min="0" step="any" value="100"></div>
-<div class="field"><label for="duration">Тривалість T, год <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо тривалості" data-tip="Час водорозбору за добу. Порожнє поле означає значення з таблиці А.2. Для житла це 24 год: припущення калькулятора, бо в таблиці А.1 тривалості немає. Його можна змінити.">i</span></label><input id="duration" type="number" min="0" max="24" step="0.1" placeholder="За А.2"></div>
+<div class="field big"><label for="objectName">Назва для звіту, необов’язково</label><input id="objectName" type="text" maxlength="120" autocomplete="off"></div>
 <div class="field"><label for="climate">Кліматичний район</label><select id="climate"><option value="1">I</option><option value="2" selected>II</option><option value="3">III</option><option value="4">IV</option></select></div>
-<div class="field range"><label for="normOverride">Норма 3–6, л/доб·м²</label><input id="normOverride" type="number" min="3" max="6" step="0.1" value="3" disabled></div>
-<div class="field full" id="foodFields" hidden><div class="fields"><div class="field wide"><label for="foodSeats">Кількість посадкових місць n</label><input id="foodSeats" type="number" min="1" step="1"></div><div class="field wide"><label for="foodMode">Заклад</label><select id="foodMode"><option value="" selected disabled>Оберіть тип підприємства</option><option value="cafe">Кафе / їдальня відкритого типу</option><option value="canteen">Студентська / при підприємстві їдальня</option><option value="restaurant">Ресторан</option><option value="other">Інше (обґрунтувати)</option></select></div><div class="field wide"><label for="foodM">Кількість посадок m</label><input id="foodM" type="number" min="0.1" step="0.1" value="2"></div><div class="field wide"><label for="foodHours">Час роботи підприємства T, год</label><input id="foodHours" type="number" min="0.1" max="24" step="0.1"></div><div class="field wide"><label for="foodPsi">Коефіцієнт нерівномірності ψ</label><input id="foodPsi" type="number" min="0.17" max="1" step="0.01" value="0.45"></div></div><p class="hint" id="foodFormula"></p></div>
-<div class="field full hint" id="basis"></div>
 </div>
 <details class="more" id="siteMore"><summary>Кліматичний район за місцем <span class="now" id="siteNow">не вибрано</span></summary>
 <div class="site-find"><div class="field"><label for="siteSearch">Населений пункт</label><input id="siteSearch" type="search" placeholder="Наприклад, Східниця, Львівська" autocomplete="off"></div>
 <ul class="site-list" id="siteList"></ul><p class="hint" id="siteStatus" role="status"></p><div class="actions" id="siteChoice"></div><p class="hint" id="siteSource"></p></div></details>
-<details class="more"><summary>Кількість приладів <span class="now" id="devicesNow"></span></summary><div class="fields">
-<div class="field"><label for="devices">Усіх, N</label><input id="devices" type="number" min="0" step="1" placeholder="N = U"></div><div class="field"><label for="devicesHot">Гарячої води, Nh</label><input id="devicesHot" type="number" min="0" step="1" placeholder="Nh = U"></div><div class="field"><label for="devicesCold">Холодної води, Nc</label><input id="devicesCold" type="number" min="0" step="1" placeholder="Nc = U"></div></div></details>
+<details class="more"><summary>Тепло: холодна вода й тепловтрати труб <span class="now" id="heatNow"></span></summary><div class="fields">
+<div class="field wide"><label for="tcWinter">Холодна вода, опалювальний період, °С</label><input id="tcWinter" type="number" min="0" max="54" step="0.5" value="5"></div>
+<div class="field wide"><label for="tcSummer">Неопалювальний період, °С</label><input id="tcSummer" type="number" min="0" max="54" step="0.5" value="15"></div>
+<p class="hint full">5 і 15 °С є довідковими, за додатком К ДБН В.2.5-39:2008. ДБН В.2.5-64 їх не встановлює.</p>
+<div class="field wide"><label for="lengthK">Труби в підвалах, техпідпіллях, на горищах, м</label><input id="lengthK" type="number" min="0" step="any" placeholder="0"></div>
+<div class="field wide"><label for="lossK">Їхні тепловтрати, Вт/м</label><input id="lossK" type="number" min="0" step="any" value="11"></div>
+<div class="field wide"><label for="lengthS">Труби в шахтах, каналах, штрабах, м</label><input id="lengthS" type="number" min="0" step="any" placeholder="0"></div>
+<div class="field wide"><label for="lossS">Їхні тепловтрати, Вт/м</label><input id="lossS" type="number" min="0" step="any" value="7"></div>
+<p class="hint full">11 і 7 Вт/м є найбільшими значеннями за п. 5.3 ДБН.</p></div></details>
 <details class="more"><summary>Правила розрахунку <span class="now" id="rulesNow"></span></summary><div class="fields">
-<div class="field wide"><label for="kdBasis">Kd за таблицею А.4 за кількістю</label><select id="kdBasis"><option value="U">Споживачів U</option><option value="N">Приладів N</option></select></div>
-<div class="field wide"><label for="residentialTable">Максимальні витрати житла</label><select id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div></details>
-<div class="actions"><button class="btn primary" id="add" type="button">Додати споживача</button></div>
+<div class="field full"><label for="residentialTable">Максимальні витрати житла з однією нормою</label><select id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div></details>
+<div class="panel-head form-head"><h2 id="formTitle">Додати до розрахунку</h2></div>
+<div class="kinds" role="group" aria-label="Що додати"><button type="button" data-kind="consumer" aria-pressed="true">Споживач</button><button type="button" data-kind="showers" aria-pressed="false">Душові</button><button type="button" data-kind="watering" aria-pressed="false">Полив</button><button type="button" data-kind="pool" aria-pressed="false">Басейн</button><button type="button" data-kind="fixtures" aria-pressed="false">Прилади А.3</button></div>
+<div class="fields form" data-form="consumer">
+<div class="field full"><label for="consumer">Тип споживача за таблицями А.1 і А.2</label><select id="consumer"></select></div>
+<div class="field full own"><label for="ownName">Назва</label><input id="ownName" type="text" maxlength="120" autocomplete="off"></div>
+<div class="field own"><label for="ownUnit">Одиниця</label><input id="ownUnit" type="text" maxlength="40" value="особа" list="units" autocomplete="off"><datalist id="units"><option value="особа"><option value="працівник"><option value="кг продукції"><option value="одиниця продукції"></datalist></div>
+<div class="field own"><label for="ownTotal">Норма загальна, л</label><input id="ownTotal" type="number" min="0" step="any"></div>
+<div class="field own"><label for="ownHot">З неї гаряча, л</label><input id="ownHot" type="number" min="0" step="any" value="0"></div>
+<div class="field big own"><label for="ownSource">Джерело норми, обов’язково</label><input id="ownSource" type="text" maxlength="240" placeholder="Технологічне завдання, галузева норма, аналог" autocomplete="off"></div>
+<div class="field own"><label for="ownFactor">Кліматичний коеф.</label><input id="ownFactor" type="number" min="1" max="3" step="0.01" placeholder="немає"></div>
+<p class="hint full own" id="ownCold"></p>
+<div class="field full" id="foodFields" hidden><div class="fields"><div class="field wide"><label for="foodSeats">Кількість посадкових місць n</label><input id="foodSeats" type="number" min="1" step="1"></div><div class="field wide"><label for="foodMode">Заклад</label><select id="foodMode"><option value="" selected disabled>Оберіть тип підприємства</option><option value="cafe">Кафе / їдальня відкритого типу</option><option value="canteen">Студентська / при підприємстві їдальня</option><option value="restaurant">Ресторан</option><option value="other">Інше (обґрунтувати)</option></select></div><div class="field wide"><label for="foodM">Кількість посадок m</label><input id="foodM" type="number" min="0.1" step="0.1" value="2"></div><div class="field wide"><label for="foodHours">Час роботи підприємства T, год</label><input id="foodHours" type="number" min="0.1" max="24" step="0.1"></div><div class="field wide"><label for="foodPsi">Коефіцієнт нерівномірності ψ</label><input id="foodPsi" type="number" min="0.17" max="1" step="0.01" value="0.45"></div></div><p class="hint" id="foodFormula"></p></div>
+<div class="field single"><label for="qty" id="qtyLabel">Кількість U</label><input id="qty" type="number" min="1" step="1" value="100"></div>
+<div class="field single"><label for="duration">Тривалість T, год <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо тривалості" data-tip="Час водорозбору за добу або за зміну. Порожнє поле означає значення з таблиці А.2. Для житла це 24 год: припущення калькулятора, бо в таблиці А.1 тривалості немає.">i</span></label><input id="duration" type="number" min="0" max="24" step="0.1" placeholder="За А.2"></div>
+<div class="field single"><label for="start">Початок <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо початку" data-tip="Необов’язково. Без початку вважається, що споживач бере воду одночасно з усіма іншими.">i</span></label><input id="start" type="time"></div>
+<div class="field full shifts" id="shiftBox" hidden><div class="shift-head"><span>Людей у зміні</span><span>Початок</span><span>T, год</span><span></span></div><div id="shifts"></div></div>
+<div class="field full"><div class="links wrap"><button class="link" id="shiftAdd" type="button">Додати зміну</button><button class="link" type="button" data-shifts="2x8">2 зміни по 8 год</button><button class="link" type="button" data-shifts="3x8">3 по 8</button><button class="link" type="button" data-shifts="2x12">2 по 12</button><button class="link" id="shiftOff" type="button" hidden>Без змін</button></div></div>
+<div class="field full hint" id="basis"></div>
+<details class="more full" id="devicesMore"><summary>Кількість приладів <span class="now" id="devicesNow"></span></summary><div class="fields">
+<div class="field"><label for="devices">Усіх, N</label><input id="devices" type="number" min="0" step="1" placeholder="не задано"></div><div class="field"><label for="devicesHot">Гарячої води, Nh</label><input id="devicesHot" type="number" min="0" step="1" placeholder="Nh = N"></div><div class="field"><label for="devicesCold">Холодної води, Nc</label><input id="devicesCold" type="number" min="0" step="1" placeholder="Nc = N"></div>
+<p class="hint full">Скільки приладів установлено насправді. Якщо N введено, Kd і таблиця А.5 рахуються за приладами. Коли зміни перетинаються, кількість приладів не подвоюється.</p></div></details>
+</div>
+<div class="fields form" data-form="showers" hidden>
+<p class="hint full">Групові душові промислових підприємств, таблиця А.2, рядок 20: 500 л на сітку за зміну, з них 270 л гарячої.</p>
+<div class="field"><label for="showerCount">Установлено сіток</label><input id="showerCount" type="number" min="1" step="1" value="10"></div>
+<div class="field big"><label for="showerTitle">Назва, необов’язково</label><input id="showerTitle" type="text" maxlength="80" placeholder="Групові душові" autocomplete="off"></div>
+<div class="field full shifts"><div class="shift-head four"><span>Сіток у користуванні</span><span>Одночасно</span><span>Початок</span><span>Хвилин</span><span></span></div><div id="cycles"></div></div>
+<div class="field full"><div class="links wrap"><button class="link" id="cycleAdd" type="button">Додати період</button><button class="link" id="cycleAuto" type="button">Поставити після кожної зміни</button></div><p class="hint" id="cycleState" role="status"></p></div>
+<p class="hint full">45 хв: устала практика, наведена в технічній літературі; у ДБН В.2.5-64:2012 не встановлена. Інша тривалість є вашим проєктним припущенням і об’єму за зміну не змінює.</p>
+<div class="field"><label for="q0tot">Загальна, л/с на сітку</label><input id="q0tot" type="number" min="0" step="0.01"></div><div class="field"><label for="q0hot">Гаряча, л/с</label><input id="q0hot" type="number" min="0" step="0.01"></div><div class="field"><label for="q0cold">Холодна, л/с</label><input id="q0cold" type="number" min="0" step="0.01"></div>
+<p class="hint full">Довідник Староверова і Шиллера, 1990: 0,20 / 0,14 / 0,14 л/с. Це не вимога ДБН. Гарячу й холодну не складають: загальна є окремим числом. <button class="link" id="q0reset" type="button">Повернути значення довідника</button></p>
+</div>
+<div class="fields form" data-form="watering" hidden>
+<div class="field full"><label for="waterCode">Що поливають, таблиця А.2</label><select id="waterCode"></select></div>
+<div class="field"><label for="waterArea">Площа, м²</label><input id="waterArea" type="number" min="0" step="any"></div>
+<div class="field"><label for="waterNorm">Норма, л/м² за раз</label><input id="waterNorm" type="number" min="3" max="6" step="0.1" value="3"></div>
+<div class="field"><label for="waterTimes">Поливань за добу</label><input id="waterTimes" type="number" min="1" max="24" step="1" value="1"></div>
+<div class="field"><label for="waterMinutes">Одне поливання, хв</label><input id="waterMinutes" type="number" min="1" step="1" value="60"></div>
+<div class="field"><label for="waterLs">Витрата, л/с</label><input id="waterLs" type="number" min="0" step="any" placeholder="рівномірно"></div>
+<div class="field full"><span class="lbl">Початок кожного поливання</span><div class="times" id="waterStarts"></div></div>
+<div class="field full switches"><label><input id="waterDaily" type="checkbox" checked> Включити в добовий баланс</label><label><input id="waterPeak" type="checkbox" checked> Враховувати в піку</label></div>
+<p class="hint full" id="waterHint"></p>
+</div>
+<div class="fields form" data-form="pool" hidden>
+<div class="field"><label for="poolVolume">Місткість, м³</label><input id="poolVolume" type="number" min="0" step="any"></div>
+<div class="field"><label for="poolPercent">Поповнення, % за добу</label><input id="poolPercent" type="number" min="0" max="100" step="any" value="10"></div>
+<div class="field"><label for="poolHours">Тривалість T, год</label><input id="poolHours" type="number" min="0" max="24" step="0.5" value="8"></div>
+<div class="field"><label for="poolStart">Початок</label><input id="poolStart" type="time"></div>
+<div class="field"><label for="poolLs">Витрата, л/с</label><input id="poolLs" type="number" min="0" step="any" placeholder="рівномірно"></div>
+<div class="field"><label for="poolFill">Перше заповнення, год</label><input id="poolFill" type="number" min="0" step="any" placeholder="не задано"></div>
+<div class="field full switches"><label><input id="poolDaily" type="checkbox" checked> Включити в добовий баланс</label><label><input id="poolPeak" type="checkbox" checked> Враховувати в піку</label></div>
+<p class="hint full">10 % місткості за 8 год: таблиця А.2, рядок 16. Перше заповнення чаші показано окремо, у добовий баланс воно не входить.</p>
+</div>
+<div class="fields form" data-form="fixtures" hidden>
+<div class="field full"><label for="a3type">Тип будівлі, таблиця А.3</label><select id="a3type"><option value="residential">Житлові будинки</option><option value="laundry_industrial">Лазні, пральні, виробничі приміщення, майстерні, гаражі</option><option value="educational_office">Навчальні заклади, загальноосвітні установи, адміністративні будівлі, НДІ</option><option value="medical_shops">Лікувальні установи, будинки відпочинку, санаторії, дошкільні заклади, промтоварні магазини</option><option value="hotels_schools_sport">Готелі, гуртожитки, школи-інтернати, об’єкти фізкультури</option><option value="catering_food">Підприємства громадського харчування, продовольчі магазини</option><option value="sport_theatre_public">Спортивні споруди, театри, кінотеатри, громадські туалети</option></select></div>
+<div class="full a3-wrap"><table class="data-table a3-table"><thead><tr><th>Прилад</th><th>N, шт.</th><th>q<sup>c</sup>, л/год</th><th>q<sup>h</sup>, л/год</th></tr></thead><tbody id="a3rows"></tbody></table></div>
+<p class="hint full">Таблиця А.3 дає середні годинні витрати приладів, без добових. Витрат води л/с у ній немає: остання колонка норми стосується стоків.</p>
+</div>
+<div class="actions"><button class="btn primary" id="add" type="button">Додати споживача</button><button class="btn" id="cancel" type="button" hidden>Скасувати зміни</button></div>
 <p class="add-state" id="addState" role="status"></p>
 </section>
 <section class="panel result-panel" id="result">
-<div class="print-only"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong>Водоспоживання за ДБН В.2.5-64:2012 зі Зміною № 1</div><div id="printDate" style="flex:none"></div></div>
 <h2>Розрахункові витрати</h2>
-<p class="sheet-note no-print" id="emptyNote">Додайте споживачів, і тут з’являться витрати для всього переліку.</p>
-<table class="flows"><thead><tr><td></td><th scope="col">Загальна</th><th scope="col">Гаряча</th><th scope="col">Холодна</th></tr></thead><tbody>
-<tr><th scope="row">Максимальна секундна<small>л/с</small></th><td id="peakTotalLs">—</td><td id="peakHotLs">—</td><td id="peakColdLs">—</td></tr>
-<tr><th scope="row">Максимальна годинна<small>м³/год</small></th><td id="peakTotalM3h">—</td><td id="peakHotM3h">—</td><td id="peakColdM3h">—</td></tr>
-<tr><th scope="row">Мінімальна годинна<small>м³/год</small></th><td id="minTotalM3h">—</td><td id="minHotM3h">—</td><td id="minColdM3h">—</td></tr>
-<tr><th scope="row">Максимальна добова<small>м³/доб</small></th><td id="qmax">—</td><td id="qhmax">—</td><td id="qcmax">—</td></tr>
-</tbody></table>
+<p class="sheet-note" id="emptyNote">Додайте споживачів, і тут з’являться витрати для всього об’єкта.</p>
+<div class="notice bad-notice" id="stopped" hidden><p id="stoppedText"></p><button class="btn" id="useClimate" type="button"></button></div>
 <div class="edge-note" id="edgeNote" role="status"></div>
-<div class="field no-print"><label for="sumMethod">Як підсумовувати різних споживачів</label><select id="sumMethod"><option value="ordinary">Звичайне: сума максимумів</option><option value="dbn">За ДБН: спільний розрахунок групи</option></select></div>
+<h3>Добові витрати</h3>
+<table class="flows"><thead><tr><td></td><th scope="col">Загальна</th><th scope="col">Гаряча</th><th scope="col">Холодна</th></tr></thead><tbody id="dailyFlows"></tbody></table>
+<details class="more" id="partsMore" hidden><summary>Склад добового балансу й K<sub>d</sub></summary><div class="table-wrap" id="parts"></div></details>
+<p class="sheet-note" id="fillNote"></p>
+<h3>Годинні та секундні витрати</h3>
+<table class="flows"><thead><tr><td></td><th scope="col">Загальна</th><th scope="col">Гаряча</th><th scope="col">Холодна</th></tr></thead><tbody id="peakFlows"></tbody></table>
+<div class="table-wrap" id="showerTable"></div>
+<h3>Теплове навантаження ГВП</h3>
+<div class="table-wrap" id="heatTable"></div>
 <p class="sheet-note" id="conditions"></p>
-<p class="sheet-note" id="warnings"></p>
 <div class="checks" id="tableNotes"></div>
-<div class="hint" id="dbnDataStatus" role="status">Завантаження таблиць А.5–А.9…</div>
-<div class="actions no-print"><button class="btn" id="printReport" type="button">Друк / PDF</button></div>
+<div class="hint" id="dbnDataStatus" role="status">Завантаження таблиць…</div>
 </section>
-<section class="panel checks-panel no-print"><h2>Що варто знати</h2>
-<p class="sheet-note">Перелік споживачів має відповідати одній ділянці або водопроводу в цілому (п. 5.2). Спосіб «За ДБН» рахує всю групу разом, «Звичайне» додає максимуми окремих споживачів.</p>
-<p class="sheet-note">Гаряча витрата тут лише на водорозбір, без циркуляції за розділом 12.</p>
+<section class="panel checks-panel"><h2>Склад об’єкта</h2>
+<p class="sheet-note" id="listEmpty">Поки порожньо. Тут будуть усі споживачі, душові, полив і басейн об’єкта.</p>
+<ul class="entries" id="entries"></ul>
+<div id="dayBox" hidden><h3>Доба об’єкта</h3><div class="day" id="day"></div></div>
 </section>
 </div>
-<section class="panel print-area"><h2>Зведена відомість</h2><div class="table-wrap"><table class="data-table summary-table"><thead>
-<tr><th rowspan="2">№</th><th rowspan="2">Споживач</th><th rowspan="2">U</th><th rowspan="2">Од. вим.</th><th colspan="3">Середньодобові витрати, м³/доб</th><th colspan="3">Кількість приладів</th><th rowspan="2">T, год</th><th colspan="3">Середньогодинні витрати, м³/год</th><th colspan="3">Питомі витрати, л/(год·од.)</th><th colspan="3">Kd</th><th colspan="3">Максимально-добові витрати, м³/доб</th><th rowspan="2"></th></tr>
-<tr><th>QtotTi</th><th>QhTi</th><th>QcTi</th><th>Ntot</th><th>Nh</th><th>Nc</th><th>qtotT</th><th>qhT</th><th>qcT</th><th>qtotT,u</th><th>qhT,u</th><th>qcT,u</th><th>ktotd</th><th>khd</th><th>kcd</th><th>Qtotmax</th><th>Qhmax</th><th>Qcmax</th></tr>
-</thead><tbody id="rows"></tbody><tfoot id="summaryTotals"></tfoot></table></div></section>
-<section class="panel print-area"><h2>Максимальні й мінімальні витрати за споживачами</h2><div class="table-wrap"><table class="data-table peak-table"><thead><tr><th>Споживач</th><th>Таблиця</th><th>kmax / kmin (заг.; гар.; хол.)</th><th>qtot, л/с</th><th>qhrtot, м³/год</th><th>qh, л/с</th><th>qhrh, м³/год</th><th>qc, л/с</th><th>qhrc, м³/год</th><th>qtothr min, м³/год</th><th>qhhr min, м³/год</th><th>qchr min, м³/год</th></tr></thead><tbody id="peakRows"><tr><td colspan="12">Очікування табличних даних…</td></tr></tbody></table></div></section>
-<section class="panel docs"><h2>Санітарні прилади за таблицею А.3</h2>
-<details id="a3Details"><summary>Ввести кількість приладів</summary><p>Виберіть тип будівлі й кількість кожного приладу. Підсумок сам з’явиться окремим рядком у зведеній відомості.</p>
-<div class="field a3-type"><label for="a3type">Тип будівлі</label><select id="a3type"><option value="0">Житлові будинки</option><option value="1">Лазні, пральні, виробничі приміщення, майстерні, гаражі</option><option value="2">Навчальні заклади, загальноосвітні установи, адміністративні будівлі, НДІ</option><option value="3">Лікувальні установи, будинки відпочинку, санаторії, дошкільні заклади, промтоварні магазини</option><option value="4">Готелі, гуртожитки, школи-інтернати, об’єкти фізкультури</option><option value="5">Підприємства громадського харчування, продовольчі магазини</option><option value="6">Спортивні споруди, театри, кінотеатри, громадські туалети</option></select></div>
-<div class="table-wrap"><table class="data-table a3-table"><thead><tr><th>Прилад</th><th>N, шт.</th><th>qc, л/год·шт.</th><th>qh, л/год·шт.</th><th>qcΣ, л/год</th><th>qhΣ, л/год</th><th>q₀, л/с·шт.</th></tr></thead><tbody id="a3rows"></tbody></table></div>
-<div class="rest"><div class="metric"><span class="k">Середня холодна</span><b class="v" id="a3cold">0</b><span class="u">л/год</span></div><div class="metric"><span class="k">Середня гаряча</span><b class="v" id="a3hot">0</b><span class="u">л/год</span></div><div class="metric"><span class="k">Середня загальна</span><b class="v" id="a3total">0</b><span class="u">л/год</span></div></div>
-<p class="hint" id="a3note">Витрати стоків q₀ наведено довідково за останньою колонкою таблиці А.3. Сумарну максимальну секундну витрату стоків калькулятор не рахує.</p></details></section>
+<section class="panel history-panel"><div class="history-head"><div><h2>Звіт</h2><p>Дані лишаються на цій сторінці й нікуди не надсилаються. Після закриття вони зникнуть, тому збережіть звіт.</p></div><div class="actions"><button class="btn" id="printTable" type="button">Лише таблиця</button><button class="btn" id="printNote" type="button">Пояснювальна записка</button><button class="btn primary" id="printReport" type="button">Повний звіт у PDF</button></div></div></section>
+<section class="panel"><h2>Зведена відомість</h2><div class="table-wrap"><table class="data-table summary-table"><thead id="rowsHead"></thead><tbody id="rows"></tbody></table></div></section>
+<section class="panel"><h2>Групи у визначальний проміжок</h2><p class="sheet-note" id="groupNote"></p><div class="table-wrap"><table class="data-table peak-table"><thead><tr><th>Група</th><th>Таблиця</th><th>U або N (заг.; гар.; хол.)</th><th>Питома, л/год (заг.; гар.; хол.)</th><th>k<sub>max</sub> / k<sub>min</sub> (заг.; гар.; хол.)</th><th>q<sup>tot</sup>, л/с</th><th>q<sup>h</sup>, л/с</th><th>q<sup>c</sup>, л/с</th><th>q<sup>tot</sup><sub>hr</sub>, м³/год</th><th>q<sup>h</sup><sub>hr</sub>, м³/год</th><th>q<sup>c</sup><sub>hr</sub>, м³/год</th></tr></thead><tbody id="peakRows"></tbody></table></div>
+<details class="more" id="spansMore" hidden><summary>Усі проміжки доби</summary><div class="table-wrap" id="spans"></div></details></section>
 <section class="panel docs"><h2>Подробиці й методика</h2>
-<details><summary>Формули</summary><p>Номери формул з розділу 5 ДБН В.2.5-64:2012. Формули однакові для загальної, гарячої та холодної води.</p><div class="book" id="book"></div></details>
-<details><summary>Нормативна методика та таблиця А.4</summary><p><b>Середні добові витрати:</b> сума середніх добових витрат усіх споживачів або санітарно-технічних приладів, які забезпечуються відповідною системою водопостачання (п. 5.1).</p><p><b>Середні годинні витрати:</b> q̄T = Q̄T / T (формула (2), п. 5.1). Для кожної позиції застосовується її розрахунковий час T; загальна годинна витрата є сумою позиційних годинних витрат.</p><p><b>Максимальні добові витрати:</b> Qmax = Q̄T × Kd (формула (1), п. 5.1). Kd визначається за таблицею А.4 залежно від кількості U або N та питомої середньої годинної витрати, віднесеної до одного споживача/приладу (п. 5.2). Якщо в А.4 для комбінації параметрів стоїть «—», результат не екстраполюється.</p><div class="table-wrap"><table class="data-table"><thead><tr><th>U або N</th><th>&lt;10</th><th>10–15</th><th>15–20</th><th>20–30</th><th>30–80</th><th>&gt;80</th></tr></thead><tbody><tr><th>&lt;50</th><td>1,77</td><td>1,61</td><td>1,53</td><td>1,41</td><td>1,17</td><td>1,10</td></tr><tr><th>50–200</th><td>1,53</td><td>1,44</td><td>1,36</td><td>1,28</td><td>1,13</td><td>1,10</td></tr><tr><th>201–500</th><td>1,53</td><td>1,38</td><td>1,31</td><td>1,24</td><td>1,13</td><td>1,10</td></tr><tr><th>501–1000</th><td>1,51</td><td>1,36</td><td>1,27</td><td>1,22</td><td>1,12</td><td>1,10</td></tr><tr><th>1001–5000</th><td>1,47</td><td>1,32</td><td>1,26</td><td>1,20</td><td>1,12</td><td>—</td></tr><tr><th>5001–10000</th><td>1,45</td><td>1,31</td><td>1,25</td><td>1,19</td><td>—</td><td>—</td></tr><tr><th>10001–50000</th><td>1,40</td><td>1,28</td><td>1,23</td><td>1,18</td><td>—</td><td>—</td></tr></tbody></table></div><p><b>Межі застосування:</b> максимальні годинні та секундні витрати для окремих позицій А.5–А.9 реалізовані нижче. Автоматичне підсумовування позиційних максимумів у витрату мережі або ділянки не виконується: потрібне окреме групування споживачів відповідної розрахункової схеми за п. 5.2. Мінімальні годинні витрати для позицій визначаються за формулами (3), (4) та таблицею 1.</p><p><b>Примітки А.2:</b> для підприємств харчування кількість страв за добу визначають за U = 2,2 × n × m × T × ψ; поливальні норми задані на одне поливання, кількість поливань визначається за місцевими умовами. За приміткою 1 норми для основних споживачів уже враховують витрати на обслуговуючий персонал, прибирання та відвідувачів. Водночас за приміткою 2 окремо враховують групові душові й ножні ванни у виробничих побутових приміщеннях, прання білизни, приготування їжі у складі лікарень/санаторіїв та водолікувальні процедури; для неавтоматизованого прання або специфічно забрудненої білизни гарячу витрату дозволено збільшити на 30 %. Витрати на полив задані на одне поливання (примітка 3). Не зазначені у таблиці виробничі потреби визначаються за технологічним завданням (примітка 4), інші цивільні споживачі — за аналогією (примітка 5), витрати на тварин і птицю — за ДБН Б.2.2-12 (примітка 7). Ці додаткові складові не включаються автоматично до питомих норм калькулятора.</p><p><b>Примітка А.1:</b> наведені норми не можна використовувати для комерційних розрахунків за воду (примітка 3).</p></details>
-<details><summary>Межі таблиць і проміжні значення</summary><p>Для А.5 кількість приладів N, Nh та Nc повинна бути цілою; допустимий табличний діапазон N — від 1 до 18 000. Для А.6–А.9 кількість U повинна бути в межах 1–40 000. За межами цих кількостей результату немає. Таблиця А.5 має стовпці від 4 до 80 л/год. Якщо питома витрата менша або більша, калькулятор бере крайній стовпець, позначає такі числа знаком † і попереджає, що нормою їх не підтверджено. ДБН такого правила не наводить: до 4 л/год результат може бути завищений, понад 80 л/год занижений. Мінімальні годинні витрати обчислюються як qmin = q̄ × kmin, де kmin визначається за таблицею 1 через kmax = qmax / q̄. Якщо kmax менше 1, відсутні табличні дані або позиція не охоплена А.5–А.9, результат не формується. Значення kmax понад 3,00 обробляється відповідно до останнього стовпця таблиці 1 (kmin = 0,02).</p>
-<p>У ДБН є таблиці лише для 150, 210, 250 і 285 л/добу на людину (А.6, А.7, А.8, А.9). Для норм 170, 230, 235 і 260 л/добу калькулятор бере проміжні набори, інтерпольовані між сусідніми таблицями. Для норм до 150 л/добу береться таблиця А.6. Обидва випадки позначено біля результату.</p>
-<p>У таблиці А.8 для U = 1 у колонці загальної годинної витрати в PDF ДБН наведено 9,35 м³/год. Значення 9,35 прийнято без заміни на 0,35 з Excel 2.17. Воно виглядає підозрілим на тлі наступних рядків таблиці; потрібне окреме нормативне підтвердження. </p>
-<p>У таблиці А.5 п’ять клітинок калькулятора відрізняються від надрукованих у ДБН: вони походять із книги Excel. Це невирішена розбіжність джерел, тому нижче наведено обидва числа. Ще три клітинки збігаються з ДБН, але порушують зростання ряду. Без офіційного роз’яснення калькулятор нічого не виправляє.</p><div class="table-wrap" id="a5Doubts"></div></details>
-<details><summary>Межі застосування та джерело</summary><p>Калькулятор визначає середні добові й годинні витрати, Kd за А.4, максимальні секундні та годинні витрати за А.5–А.9 і мінімальні годинні витрати за таблицею 1. Циркуляційні режими ГВП та залишкова циркуляційна витрата до першої точки водорозбору не розраховуються. Перед застосуванням перевіряйте вихідні дані, примітки та нормативні застереження, наведені біля результатів.</p><p>Гаряча витрата тут є витратою на водорозбір. Залишкова циркуляційна витрата до першої точки водорозбору за п. 5.2 та циркуляційний режим за розділом 12 ДБН потребують схеми трубопроводів, довжин, діаметрів і тепловтрат; вони не додаються автоматично до результату.</p><p><a href="https://e-construction.gov.ua/laws_detail/3874234926928758701" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною № 1, сторінка документа в державному реєстрі</a></p></details>
+<details id="stepsMore"><summary>Хід розрахунку з числами</summary><div id="steps"></div></details>
+<details><summary>Формули</summary><p>Номери формул з розділу 5 ДБН В.2.5-64:2012. Формули (1)–(4) однакові для загальної, гарячої та холодної води.</p><div class="book" id="book"></div></details>
+<details><summary>Як рахується об’єкт із кількома змінами</summary>
+<p><b>Три різні числа.</b> U за добу: усі люди всіх змін, за ними визначають добовий об’єм. U одночасно: люди, присутні в певний час, за ними визначають піки. N: прилади, які справді встановлено; від перетину змін їх не стає більше.</p>
+<p><b>Проміжки.</b> Доба ділиться за всіма початками й завершеннями: змін, душових, поливу, басейну. Для кожного проміжку береться те, що справді працює. Найбільше для загальної, гарячої та холодної води визначається окремо, поруч указано час.</p>
+<p><b>Одна група.</b> Люди, які беруть воду одночасно, рахуються разом: питома витрата є середньою для групи, а число береться з таблиці А.5 один раз. Тому 100 людей одним рядком і десятьма рядками дають той самий результат. Люди, прилади, страви, кілограми білизни не мають спільного знаменника, тому їх рахують окремими групами, а витрати одночасних груп додають.</p>
+<p><b>Максимальна годинна</b> є найбільшою для будь-яких 60 хвилин підряд. Для душових, поливу й басейну береться справжній об’єм за ці 60 хвилин.</p>
+<p><b>Максимальна добова.</b> K<sub>d</sub> за таблицею А.4 береться окремо для кожної однорідної групи. Сума для різних груп є прийнятим правилом калькулятора, а не формулою ДБН.</p>
+<div class="table-wrap" id="kdTable"></div></details>
+<details><summary>Групові душові: що з норми, а що з довідника</summary>
+<p>Об’єм 500 / 270 / 230 л на сітку за зміну дає таблиця А.2 ДБН, рядок 20. Тривалості й секундної витрати в ній немає.</p>
+<p>45 хв після зміни, одночасну роботу всіх сіток і 0,20 / 0,14 / 0,14 л/с наведено в довіднику «Внутренние санитарно-технические устройства», ч. 2, за ред. І. Г. Староверова і Ю. І. Шиллера (1990), табл. 2.1 і 2.2, с. 15. Це технічна література, а не чинна вимога.</p>
+<p>Чотири величини різні: об’єм за зміну; об’єм за найбільшу годину; інтенсивність, тобто об’єм, поділений на час роботи; найбільша секундна витрата. Секундну не виводять з об’єму, а об’єм не зменшують на 45/60. У частині старих підручників трапляється 500 л/год × 45/60 = 375 л; калькулятор цього не застосовує.</p></details>
+<details><summary>Межі таблиць і проміжні значення</summary><p>Таблиця А.5 має стовпці від 4 до 80 л/год і рядки до 18 000. Якщо питома витрата групи менша або більша, максимальну витрату не визначено: у підсумок вона не входить, а число крайнього стовпця показано лише довідково в застереженні. Для А.6–А.9 кількість U має бути в межах 1–40 000. Між рядками й стовпцями значення пораховано лінійною інтерполяцією; правила для цього в ДБН немає, це спосіб обчислення калькулятора.</p>
+<p>Мінімальна годинна: q<sub>hr,min</sub> = q̄<sub>T</sub> · k<sub>min</sub>, де k<sub>min</sub> береться з таблиці 1 за k<sub>max</sub> = q<sub>hr</sub> / q̄<sub>T</sub>; понад 3 це 0,02. Вона стосується лише часу роботи споживачів.</p>
+<p>У ДБН є таблиці лише для 150, 210, 250 і 285 л/добу на людину (А.6, А.7, А.8, А.9). Для 170, 230, 235 і 260 л/добу калькулятор бере проміжні набори між сусідніми таблицями, а для норм до 150 л/добу таблицю А.6. Обидва випадки позначено біля результату.</p>
+<p>У таблиці А.5 п’ять клітинок калькулятора відрізняються від надрукованих у ДБН: вони походять із книги Excel. Це невирішена розбіжність джерел, тому нижче наведено обидва числа. Решта клітинок збігається з ДБН, але випадає з ряду. Без офіційного роз’яснення калькулятор нічого не виправляє.</p><div class="table-wrap" id="a5Doubts"></div></details>
+<details><summary>Межі застосування та джерело</summary><p>Калькулятор рахує водоспоживання об’єкта в цілому. Він не визначає діаметрів, втрат тиску, витрат окремих ділянок і не підбирає баків чи водонагрівачів.</p><p>Гаряча витрата є витратою на водорозбір. Залишкова циркуляційна витрата за п. 5.2 і циркуляційний режим за розділом 12 потребують схеми трубопроводів, тому їх не додано.</p><p><a href="https://e-construction.gov.ua/laws_detail/3874234926928758701" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною № 1, сторінка документа в державному реєстрі</a></p><p>Калькулятор <span id="versions"></span>. <a href="https://github.com/vk-dovidnyk/vk-dovidnyk/blob/main/calculators/data/water-consumption/METHOD_1.0.md">Паспорт методики</a>.</p></details>
 </section>
 </main>
 <a class="quick no-print" id="quick" href="#result" hidden></a>
 <footer>Допоміжний розрахунковий інструмент. Перевіряйте вихідні дані та примітки до таблиць ДБН для конкретного об’єкта.</footer>
 </div></div>
+<div id="printReportRoot" aria-hidden="true"></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/water-consumption-core.js"></script>
+<script src="../assets/water-consumption-report.js"></script>
 <script>
-const {a3data,data,fmt,getNorm,kdFor,counts,rowCalc,a5Doubts,a5Value,a5Cell,kminFor,peakForItem,minHour,combinedDailyMax,aggregatePeak,allItems,note}=WaterConsumption;
-let appReady=false,a3SummaryItem=null;
-const a3type=document.getElementById('a3type'),a3rows=document.getElementById('a3rows');
-function renderA3(){if(!a3rows)return;const cat=+a3type.value,previous={};a3rows.querySelectorAll('input[data-a3code]').forEach(inp=>previous[inp.dataset.a3code]=inp.value);let cold=0,hot=0;a3rows.innerHTML='';a3data.forEach(row=>{const pair=row[2][cat],tr=document.createElement('tr');const name=document.createElement('td');name.textContent=row[0]+'. '+row[1];tr.append(name);const qtyCell=document.createElement('td'),inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='1';inp.value=previous[row[0]]??'0';inp.setAttribute('aria-label','Кількість, '+row[1]);inp.dataset.a3code=row[0];qtyCell.append(inp);tr.append(qtyCell);const cval=pair?pair[0]:null,hval=pair?pair[1]:null;[cval,hval].forEach(v=>{const td=document.createElement('td');td.textContent=v===null?'—':fmt(v,2);tr.append(td)});const csum=document.createElement('td'),hsum=document.createElement('td');csum.textContent='0';hsum.textContent='0';tr.append(csum,hsum);const q0=document.createElement('td');q0.textContent=row[3]===null?'За паспортом / не задано':fmt(row[3],2);tr.append(q0);inp.addEventListener('input',()=>{const n=Number(inp.value);if(!Number.isInteger(n)||n<0){csum.textContent='—';hsum.textContent='—';inp.setCustomValidity('Кількість приладів має бути цілим невід’ємним числом.');calcA3();return}inp.setCustomValidity('');csum.textContent=cval===null?'—':fmt(cval*n,2);hsum.textContent=hval===null?'—':fmt(hval*n,2);calcA3()});a3rows.append(tr)});calcA3()}
-function calcA3(){let cold=0,hot=0,invalid=false,coldUnknown=false,hotUnknown=false,nTot=0,nHot=0,nCold=0,active=0;a3rows.querySelectorAll('input[data-a3code]').forEach(inp=>{const row=a3data.find(x=>x[0]===+inp.dataset.a3code),pair=row[2][+a3type.value],n=Number(inp.value);if(!Number.isInteger(n)||n<0){invalid=true;return}if(n===0)return;active+=n;if(!pair){coldUnknown=true;hotUnknown=true;return}if(pair[0]===null)coldUnknown=true;else{cold+=pair[0]*n;if(pair[0]>0)nCold+=n}if(pair[1]===null)hotUnknown=true;else{hot+=pair[1]*n;if(pair[1]>0)nHot+=n}if(pair[0]!==null||pair[1]!==null)nTot+=n});const coldBad=invalid||coldUnknown,hotBad=invalid||hotUnknown;document.getElementById('a3cold').textContent=coldBad?'—':fmt(cold,2);document.getElementById('a3hot').textContent=hotBad?'—':fmt(hot,2);document.getElementById('a3total').textContent=coldBad||hotBad?'—':fmt(cold+hot,2);a3SummaryItem=active?{id:'a3',code:0,name:'Санітарно-технічні прилади за А.3',unit:'шт.',qty:nTot,nTot,nHot,nCold,T:null,total:0,hot:0,special:'A3',a3:{cold,hot,coldUnknown,hotUnknown,invalid}}:null;if(appReady)render()}
-a3type.addEventListener('change',renderA3);renderA3();
-const $=id=>document.getElementById(id),cl=$('climate'),sel=$('consumer'),qty=$('qty'),devices=$('devices'),devicesHot=$('devicesHot'),devicesCold=$('devicesCold'),duration=$('duration'),normOverride=$('normOverride'),foodFields=$('foodFields'),foodSeats=$('foodSeats'),foodMode=$('foodMode'),foodM=$('foodM'),foodHours=$('foodHours'),foodPsi=$('foodPsi'),foodFormula=$('foodFormula'),basis=$('kdBasis'),sumMethod=$('sumMethod'),residentialTable=$('residentialTable'),tb=$('rows');
-let items=[],seq=1;WaterConsumption.connect({basis,sumMethod,residentialTable,cl,normOverride,items:()=>items,a3Item:()=>a3SummaryItem});let tablesReady=false;const setQuick=Calc.quick($('quick'),$('result'));
-data.forEach(d=>{const o=document.createElement('option');o.value=d[0];o.textContent=d[0]+'. '+d[1];sel.append(o)});
-function updateBasis(){const d=data.find(x=>x[0]===+sel.value),n=getNorm(d),isFood=[28,29,30].includes(d[0]);const t=d[9]==='A1'?'24 год, припущення калькулятора, бо в таблиці А.1 її немає':(d[8]===null?'не задана':d[8]+' год');$('basis').textContent='Норма '+fmt(n.total,2)+' л/доб на одиницю ('+n.unit+'), з неї гарячої '+fmt(n.hot,2)+' л/доб. Тривалість T: '+t+'.'+(d[9]==='A1'?'':' Коефіцієнт для III–IV районів: '+fmt(d[7],2)+'.')+(n.note?' '+n.note+'.':'');duration.value='';duration.placeholder=d[8]===null?'Не задано в А.2':String(d[8]);duration.readOnly=isFood;normOverride.disabled=d[9]!=='RANGE';foodFields.hidden=!isFood;qty.readOnly=isFood;$('qtyLabel').textContent=isFood?'Кількість страв U':'Кількість U, '+n.unit;updateFoodQuantity();}
-function updateFoodDefaults(){const v=foodMode.value;const m=v==='cafe'?2:v==='canteen'?3:v==='restaurant'?1.5:null;const p=v==='restaurant'?0.55:(v==='cafe'||v==='canteen')?0.45:null;if(m!==null){foodM.value=m;foodPsi.value=p}else{foodM.value='';foodPsi.value=''}foodM.disabled=!(v==='other');foodPsi.disabled=!(v==='other');updateFoodQuantity()}
-function updateFoodQuantity(){if(!foodFields||foodFields.hidden)return;const n=Number(foodSeats.value),m=Number(foodM.value),t=Number(foodHours.value),p=Number(foodPsi.value);if([n,m,t,p].every(Number.isFinite)&&Number.isInteger(n)&&n>0&&m>0&&t>0&&t<=24&&p>=0.17&&p<=1){const u=Math.round(2.2*n*m*t*p);qty.value=u;duration.value=String(t);duration.readOnly=true;foodFormula.textContent='U = 2,2 × '+fmt(n,2)+' × '+fmt(m,2)+' × '+fmt(t,2)+' × '+fmt(p,2)+' = '+fmt(u,0)+' страв/добу. Тривалість T для розрахунку витрат також прийнята '+fmt(t,2)+' год.'}else{qty.value='';duration.value='';duration.readOnly=true;foodFormula.textContent='Заповніть n, m, T та ψ. Для інших підприємств ψ має бути в межах 0,17–1,0.'}}
-function render(){tb.innerHTML='';const all=allItems();let sums={tot:0,hot:0,cold:0},hours={tot:0,hot:0,cold:0},hourIncomplete=[];all.forEach((it,index)=>{const c=rowCalc(it),o=c.out;if(it.special!=='A3'){for(const k of ['tot','hot','cold']){sums[k]+=o[k].qDay;if(o[k].qHour!==null)hours[k]+=o[k].qHour}if(!c.hasT&&(it.special==='A1'||it.special==='A2'))hourIncomplete.push(it.name)}else{for(const k of ['tot','hot','cold'])if(o[k].qHour!==null)hours[k]+=o[k].qHour}const coldDay=it.special==='A3'?null:o.tot.qDay-o.hot.qDay;const tr=document.createElement('tr');const cells=[it.special==='A3'?'А.3':String(index+1),it.name,fmt(it.qty),it.unit,it.special==='A3'?'—':fmt(o.tot.qDay,3),it.special==='A3'?'—':fmt(o.hot.qDay,3),it.special==='A3'?'—':fmt(coldDay,3),fmt(it.nTot??'—',0),fmt(it.nHot??'—',0),fmt(it.nCold??'—',0),it.T?fmt(it.T,2)+(it.assumedT?'*':''):'—',fmt(o.tot.qHour,4),fmt(o.hot.qHour,4),fmt(o.cold.qHour,4),fmt(o.tot.specific,2),fmt(o.hot.specific,2),fmt(o.cold.specific,2),fmt(o.tot.kd,2),fmt(o.hot.kd,2),fmt(o.cold.kd,2),fmt(o.tot.qMax,3),fmt(o.hot.qMax,3),fmt(o.cold.qMax,3)];cells.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});const action=document.createElement('td');if(it.special!=='A3'){const del=document.createElement('button');del.className='mini no-print';del.type='button';del.setAttribute('aria-label','Видалити: '+it.name);del.title='Видалити';del.textContent='×';del.onclick=()=>{items=items.filter(x=>x.id!==it.id);render()};action.append(del)}tr.append(action);tb.append(tr)});
-const foot=$('summaryTotals');foot.innerHTML='';const trf=document.createElement('tr');const totalCells=['','Усього за споживачами','—','',fmt(sums.tot,3),fmt(sums.hot,3),fmt(sums.cold,3),'—','—','—','—',fmt(hours.tot,4),fmt(hours.hot,4),fmt(hours.cold,4),'—','—','—','—','—','—','—','—','—',''];totalCells.forEach(v=>{const td=document.createElement('td');td.textContent=v;trf.append(td)});foot.append(trf);$('warnings').textContent=(hourIncomplete.length?'Для окремих споживачів не задано T: '+hourIncomplete.join('; ')+'. ':'')+(a3SummaryItem?'Прилади за А.3 входять у годинні й секундні витрати, але не в добові: таблиця А.3 їх не дає.':'');$('emptyNote').hidden=all.length>0;showConditions();renderMaxFlows()}
-// Умови розрахунку видно біля результату й на друці.
-// Звідки взято кліматичний район: заповнює блок «Кліматичний район за місцем» у кінці сторінки.
-let climateOrigin=()=>'';
-function showConditions(){$('conditions').textContent='Кліматичний район '+cl.selectedOptions[0].textContent+climateOrigin()+'. Підсумовування '+(sumMethod.value==='dbn'?'за ДБН, спільний розрахунок групи':'звичайне, сума максимумів')+'. Kd за кількістю '+(basis.value==='U'?'споживачів U':'приладів N')+'. Житло за '+(residentialTable.value==='A5'?'таблицею А.5':'таблицями А.6–А.9')+'.';$('rulesNow').textContent='Kd за '+(basis.value==='U'?'U':'N')+', житло за '+(residentialTable.value==='A5'?'А.5':'А.6–А.9')}
-function showDevices(){const v=id=>$(id).value.trim()||'U';$('devicesNow').textContent=['devices','devicesHot','devicesCold'].every(id=>!$(id).value.trim())?'не задано, береться U':'N = '+v('devices')+', Nh = '+v('devicesHot')+', Nc = '+v('devicesCold')}
-function addProblem(text){$('addState').className='add-state bad';$('addState').textContent=text}
-function addItem(){const d=data.find(x=>x[0]===+sel.value),n=Number(qty.value);if(!Number.isFinite(n)||n<=0){addProblem('Кількість розрахункових одиниць U має бути більшою за нуль.');return}if(d[9]==='A1'&&(!Number.isInteger(n)||n>40000)){addProblem('Для таблиць А.6–А.9 кількість споживачів U має бути цілим числом у межах 1–40 000.');return}
-const norm=getNorm(d),Tval=duration.value.trim()===''?d[8]:Number(duration.value);if(Tval!==null&&(!Number.isFinite(Tval)||Tval<=0||Tval>24)){addProblem('Тривалість T має бути більше 0 та не більше 24 год.');return}
-const nd=devices.value.trim()===''?n:Number(devices.value),nh=devicesHot.value.trim()===''?n:Number(devicesHot.value),nc=devicesCold.value.trim()===''?n:Number(devicesCold.value);if(d[9]==='A1'||d[9]==='A2'){if(!(Number.isFinite(nd)&&nd>0)||![nh,nc].every(v=>Number.isFinite(v)&&v>=0)){addProblem('N має бути більшою за нуль; Nh та Nc можуть дорівнювати нулю. Порожні поля приймаються як U.');return}if(![nd,nh,nc].every(Number.isInteger)){addProblem('Кількість приладів N, Nh та Nc має бути цілим числом.');return}const maxDeviceCount=d[9]==='A2'?18000:50000;if(nd>maxDeviceCount||nh>maxDeviceCount||nc>maxDeviceCount){addProblem('Кількість приладів перевищує межу застосування таблиць: '+maxDeviceCount+'. Для А.5 — 18 000; для вибору Kd за N — до 50 000.');return}}
-items.push({id:seq++,code:d[0],name:d[1],unit:norm.unit,qty:n,total:norm.total*n,hot:norm.hot*n,T:Tval,assumedT:d[9]==='A1'&&duration.value.trim()==='',nTot:nd,nHot:nh,nCold:nc,special:d[9],rangeNorm:d[9]==='RANGE'?Number(normOverride.value):null,note:norm.note});$('addState').className='add-state ok';$('addState').textContent='Додано до переліку.';render()}
-$('add').onclick=addItem;$('clear').onclick=()=>{items=[];$('addState').textContent='';render()};
-$('example').onclick=()=>{items=[];['devices','devicesHot','devicesCold'].forEach(id=>$(id).value='');for(const [code,n] of [[6,100],[22,50]]){sel.value=code;updateBasis();qty.value=n;addItem()}$('addState').textContent='Приклад: 100 мешканців і дитячий садок на 50 дітей.'};
-sel.onchange=()=>{updateBasis();};cl.onchange=()=>{$('addState').textContent='';items=items.map(it=>{const d=data.find(x=>x[0]===it.code),n=getNorm(d,it.rangeNorm);return {...it,unit:n.unit,total:n.total*it.qty,hot:n.hot*it.qty,note:n.note}});render();updateBasis();};
-normOverride.onchange=updateBasis;basis.onchange=render;sumMethod.onchange=render;residentialTable.onchange=render;foodMode.onchange=updateFoodDefaults;[foodSeats,foodM,foodHours,foodPsi].forEach(el=>el.oninput=updateFoodQuantity);updateFoodDefaults();updateBasis();render();appReady=true;calcA3();
+const CALC_VERSION = "0.2.0";
+const W = WaterConsumption, R = WaterReport, { esc, fmt } = R, S = W.STREAMS, $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)];
+const setQuick = Calc.quick($("quick"), $("result")), pageTitle = document.title;
+const OWN = "own";
+let data = null, items = [], seq = 1, kind = "consumer", editing = null, shot = null;
+// Заповнює блок «Кліматичний район за місцем» у кінці сторінки: опис району й чи можна за ним рахувати.
+let climateOrigin = () => "", climateAllowed = () => true, allowClimate = () => {}, placeOf = () => null;
 
-async function loadWcdbn64(){
-  const status=$('dbnDataStatus');
-  try{
-    const response=await fetch('../data/library/normative/dbn-v2-5-64-tables-a5-a9.json.gz.b64');
-    if(!response.ok)throw new Error('Не вдалося завантажити файл таблиць: HTTP '+response.status);
-    const encoded=(await response.text()).trim();
-    if(encoded.length!==21540)throw new Error('Пошкоджений набір таблиць: довжина Base64 '+encoded.length+' замість 21540.');
-    const binary=atob(encoded),bytes=new Uint8Array(binary.length);
-    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-    if(typeof DecompressionStream==='undefined')throw new Error('Браузер не підтримує розпакування gzip. Оновіть браузер.');
-    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const wcdbn64=await new Response(stream).json();
-    const tableKeys=['150','170','210','230','235','250','260','285'];
-    const a5Keys=['total_ls','total_m3h','cold_ls','cold_m3h'];
-    const a5Valid=wcdbn64.a5&&a5Keys.every(k=>{
-      const t=wcdbn64.a5[k];
-      return t&&t.n?.length===53&&t.q?.length===20&&t.v?.length===53&&t.v.every(row=>row.length===20);
-    });
-    const a6a9Valid=wcdbn64.a6a9&&wcdbn64.a6a9.u?.length===91&&tableKeys.every(k=>
-      wcdbn64.a6a9.tables[k]?.length===91&&wcdbn64.a6a9.tables[k].every(row=>row.length===6)
-    );
-    if(!a5Valid||!a6a9Valid)
-      throw new Error('Структура таблиць не пройшла перевірку: А.5 — чотири масиви 53×20; А.6–А.9 — вісім блоків 91×6 та 91 вузол U.');
-    status.className='hint';
-    status.textContent='';
-    WaterConsumption.setTables(wcdbn64);tablesReady=true;
-    renderMaxFlows();
-    $('a5Doubts').innerHTML='<table class="data-table"><thead><tr><th>Клітинка А.5</th><th>У калькуляторі</th><th>У ДБН</th></tr></thead><tbody>'+a5Doubts.map(x=>'<tr><td>'+a5Cell(x)+(x.pair?'; менше за сусіднє '+fmt(a5Value(x.pair)):'')+'</td><td>'+fmt(a5Value(x))+'</td><td>'+fmt(x.dbn??a5Value(x))+'</td></tr>').join('')+'</tbody></table>';
-  }catch(err){
-    status.className='notice';
-    status.textContent='Помилка завантаження таблиць А.5–А.9: '+err.message+'. Розрахунок максимальних і мінімальних годинних/секундних витрат недоступний.';
-    $('peakRows').innerHTML='<tr><td colspan="12">Табличні дані недоступні.</td></tr>';
+/* ---------- Поля ---------- */
+
+const num = (id) => { const x = $(id).value.trim(); return x === "" ? null : Number(x); };
+const put = (id, x) => { $(id).value = x ?? ""; };
+const current = () => data?.byCode.get(+$("consumer").value) ?? null;
+const isOwn = () => $("consumer").value === OWN;
+const isFood = () => W.FOOD_CODES.includes(current()?.code);
+const line = (holder, fields) => {
+  const row = document.createElement("div");
+  row.className = fields.length > 3 ? "shift four" : "shift";
+  for (const [key, type, label, value, extra] of fields) {
+    const input = Object.assign(document.createElement("input"), { type, value: value ?? "", ...extra });
+    input.dataset.field = key; input.setAttribute("aria-label", label); row.append(input);
   }
-}
-// Застереження до чисел, які справді використано: що саме й для яких споживачів.
-const noteTexts={
- below150:'Норма менша за 150 л/добу. Таблиці для неї в ДБН немає, узято А.6 для 150 л/добу.',
- between:'Проміжний набір, а не таблиця ДБН. Значення інтерпольовано між сусідніми таблицями.',
- a8:'У таблиці А.8 для одного мешканця надруковано 9,35 м³/год загальної води. Узято надруковане число, але воно, імовірно, помилкове: для 4 мешканців там 0,37. Перевірте вручну.',
- cell:'Використано клітинку таблиці А.5 з невирішеним питанням.',
- nodes:'Між рядками або стовпцями таблиць значення пораховано лінійною інтерполяцією. Правила для цього в ДБН немає.',
- time:'* Тривалість T = 24 год для житла є припущенням: у таблиці А.1 її немає. Щоб узяти іншу, введіть її в поле «Тривалість T» перед додаванням споживача.'
+  const del = Object.assign(document.createElement("button"), { type: "button", className: "mini", textContent: "×", title: "Прибрати рядок" });
+  del.setAttribute("aria-label", "Прибрати рядок");
+  del.onclick = () => { row.remove(); showForm(); };
+  row.append(del); holder.append(row);
 };
-// Числа за межами А.5: для яких потоків їх пораховано за крайнім стовпцем. Ними позначаємо самі результати.
-const edgeTexts={low:'менша за 4 л/год: узято стовпець 4 л/год, результат може бути завищений',high:'більша за 80 л/год: узято стовпець 80 л/год, результат може бути занижений'};
-function showEdges(){
- const box=$('edgeNote'),types=['low','high'].filter(x=>WaterConsumption.notes().has(x));box.innerHTML='';
- for(const [stream,ids] of [['tot',['peakTotalLs','peakTotalM3h','minTotalM3h']],['hot',['peakHotLs','peakHotM3h','minHotM3h']],['cold',['peakColdLs','peakColdM3h','minColdM3h']]])
-  for(const id of ids)$(id).classList.toggle('edge',WaterConsumption.edges().has(stream));
- if(!types.length)return;
- const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;box.append(e)};
- add('strong','Поза межами таблиці А.5: нормою не підтверджено');
- add('p','Числа з позначкою † пораховано за крайнім стовпцем таблиці, а не за фактичною питомою витратою. Таблиця А.5 дає значення лише від 4 до 80 л/год.');
- for(const x of types)add('p','Фактична витрата '+edgeTexts[x]+'. Де саме: '+[...WaterConsumption.notes().get(x)].join('; ')+'.');
+const lines = (id) => [...$(id).children].map((row) => Object.fromEntries([...row.querySelectorAll("input")].map((x) => [x.dataset.field, x.type === "time" ? x.value || null : x.value.trim() === "" ? null : Number(x.value)])));
+const addShift = (s = {}) => line($("shifts"), [["people", "number", "Людей у зміні", s.people, { min: 1, step: 1 }], ["start", "time", "Початок зміни", s.start], ["hours", "number", "Тривалість зміни, год", s.hours, { min: 0, max: 24, step: 0.5, placeholder: current()?.T ?? "" }]]);
+const addCycle = (c = {}) => line($("cycles"), [["used", "number", "Сіток у користуванні", c.used, { min: 1, step: 1 }], ["together", "number", "Одночасно працює сіток", c.together, { min: 1, step: 1, placeholder: "усі" }], ["start", "time", "Початок періоду", c.start], ["minutes", "number", "Тривалість, хв", c.minutes === undefined ? W.SHOWER.minutes : c.minutes, { min: 1, step: 5 }]]);
+function setStarts(values) {
+  const n = Math.min(24, Math.max(1, Math.floor(num("waterTimes")) || 1)), old = values ?? all("#waterStarts input").map((x) => x.value);
+  $("waterStarts").replaceChildren(...Array.from({ length: n }, (_, i) => { const x = Object.assign(document.createElement("input"), { type: "time", value: old[i] ?? "" }); x.setAttribute("aria-label", `Початок поливання ${i + 1}`); return x; }));
 }
-function showNotes(){
- if(items.some(it=>it.assumedT))note('time');
- const box=$('tableNotes');box.innerHTML='';
- for(const type of Object.keys(noteTexts))if(WaterConsumption.notes().has(type)){
-  const p=document.createElement('div'),list=[...WaterConsumption.notes().get(type)];
-  p.className=type==='nodes'||type==='time'?'sheet-note':'status warn';p.textContent=noteTexts[type]+(list.length?' Де саме: '+list.join('; ')+'.':'');box.append(p);
- }
+const TEMPLATES = { "2x8": [["08:00", 8], ["16:00", 8]], "3x8": [["08:00", 8], ["16:00", 8], ["00:00", 8]], "2x12": [["08:00", 12], ["20:00", 12]] };
+
+function readFood() { return { seats: num("foodSeats"), m: num("foodM"), hours: num("foodHours"), psi: num("foodPsi") }; }
+const foodReady = (f) => Number.isInteger(f.seats) && f.seats > 0 && f.m > 0 && f.hours > 0 && f.hours <= 24 && f.psi >= 0.17 && f.psi <= 1;
+
+// Вигляд форми за вибраним видом запису.
+function showForm() {
+  for (const b of all("[data-kind]")) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
+  for (const f of all("[data-form]")) f.hidden = f.dataset.form !== kind;
+  $("formTitle").textContent = editing ? "Змінити запис" : "Додати до розрахунку";
+  $("add").textContent = editing ? "Зберегти зміни" : { consumer: "Додати споживача", showers: "Додати душові", watering: "Додати полив", pool: "Додати басейн", fixtures: "Додати прилади" }[kind];
+  $("cancel").hidden = !editing;
+  if (!data) return;
+  const own = isOwn(), d = current(), food = isFood(), shifts = !food && $("shifts").children.length > 0;
+  for (const x of all(".own")) x.hidden = !own;
+  $("foodFields").hidden = !food; $("shiftBox").hidden = !shifts; $("shiftOff").hidden = !shifts;
+  for (const x of all(".single")) x.hidden = shifts;
+  $("shiftAdd").closest(".field").hidden = food;
+  $("qty").readOnly = food; $("duration").readOnly = food;
+  $("qtyLabel").textContent = food ? "Страв за добу U" : `Кількість U${own ? "" : `, ${d.unit}`}`;
+  $("duration").placeholder = own || d.T === null ? "введіть" : String(d.T);
+  if (own) {
+    const total = num("ownTotal"), hot = num("ownHot");
+    $("ownCold").textContent = total > 0 && hot >= 0 && hot <= total ? `Холодна: ${fmt(total - hot, 4)} л, різниця загальної та гарячої. Норма на одну одиницю за добу або за зміну.` : "Норма на одну одиницю за добу або за зміну. Холодна вода є різницею загальної та гарячої.";
+    $("basis").textContent = "";
+  } else {
+    const n = W.normOf(data, d.code, $("climate").value, null), t = d.type === "A1" ? "24 год, припущення калькулятора, бо в таблиці А.1 її немає" : d.T === null ? "не задана" : `${fmt(d.T)} год`;
+    $("basis").textContent = `Норма ${fmt(n.tot, 4)} л на одиницю (${d.unit}), з неї гарячої ${fmt(n.hot, 4)} л. Тривалість T: ${t}.${n.factor !== 1 ? ` Кліматичний коефіцієнт району ${fmt(n.factor)} уже враховано.` : ""}`;
+  }
+  if (food) {
+    const f = readFood(), ok = foodReady(f), other = $("foodMode").value === "other";
+    $("foodM").disabled = !other; $("foodPsi").disabled = !other;
+    put("qty", ok ? W.dishes(f) : ""); put("duration", ok ? f.hours : "");
+    $("foodFormula").textContent = ok ? `U = 2,2 × ${fmt(f.seats)} × ${fmt(f.m)} × ${fmt(f.hours)} × ${fmt(f.psi)} = ${fmt(W.dishes(f), 0)} страв/добу. Тривалість T також ${fmt(f.hours)} год.` : "Заповніть n, m, T та ψ. Для інших підприємств ψ має бути в межах 0,17–1,0.";
+  }
+  const N = ["devices", "devicesHot", "devicesCold"].map((id) => $(id).value.trim());
+  $("devicesNow").textContent = N[0] ? `N = ${N[0]}, Nh = ${N[1] || N[0]}, Nc = ${N[2] || N[0]}` : "не задано, береться U";
+  const water = data.byCode.get(+$("waterCode").value), wn = W.normOf(data, water.code, $("climate").value, num("waterNorm"));
+  $("waterNorm").disabled = water.type !== "RANGE";
+  if (water.type !== "RANGE") put("waterNorm", water.other[0]); else if (!(num("waterNorm") >= 3)) put("waterNorm", 3);
+  $("waterHint").textContent = `Норма на одне поливання${water.type === "RANGE" ? ": від 3 до 6 л/м², вибирає інженер" : ""}.${wn.factor !== 1 ? ` Кліматичний коефіцієнт району ${fmt(wn.factor)} буде застосовано.` : ""} Kd до поливу не застосовується.`;
 }
-function renderMaxFlows(){if(!tablesReady)return;WaterConsumption.resetNotes();const body=$('peakRows');body.innerHTML='';const all=allItems();if(!all.length)body.innerHTML='<tr><td colspan="12">Додайте споживачів у вихідних даних.</td></tr>';all.forEach(it=>{WaterConsumption.resetEdges();const peak=peakForItem(it),edges=WaterConsumption.edges(),tr=document.createElement('tr');if(!peak){const td=document.createElement('td');td.colSpan=12;td.textContent=it.name+': немає розрахунку за А.5–А.9 або дані поза межами таблиць.';tr.append(td);body.append(tr);return}const min={total:minHour(peak,'tot'),hot:minHour(peak,'hot'),cold:minHour(peak,'cold')},coeff=(s,stream)=>{const avg=peak.av[stream].qHour,max=peak[s].h;if(!(avg>0)||!(max>0))return '—';const km=max/avg,kn=kminFor(km);return fmt(km,2)+' / '+fmt(kn,2)},coeffText='Заг.: '+coeff('total','tot')+'; гар.: '+coeff('hot','hot')+'; хол.: '+coeff('cold','cold'),cells=[it.name,peak.method,coeffText,fmt(peak.total.ls,2),fmt(peak.total.h,2),fmt(peak.hot.ls,2),fmt(peak.hot.h,2),fmt(peak.cold.ls,2),fmt(peak.cold.h,2),fmt(min.total,3),fmt(min.hot,3),fmt(min.cold,3)],cellStream=[,,,'tot','tot','hot','hot','cold','cold','tot','hot','cold'];cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(edges.has(cellStream[i]))td.className='edge';tr.append(td)});body.append(tr)});
-WaterConsumption.resetEdges();const aggregate=aggregatePeak();
-const mins=aggregate?{total:minHour(aggregate,'tot'),hot:minHour(aggregate,'hot'),cold:minHour(aggregate,'cold')}:{total:null,hot:null,cold:null},daily=combinedDailyMax();$('qmax').textContent=fmt(daily.tot,3);$('qhmax').textContent=fmt(daily.hot,3);$('qcmax').textContent=fmt(daily.cold,3);$('peakTotalLs').textContent=fmt(aggregate?.total.ls,2);$('peakTotalM3h').textContent=fmt(aggregate?.total.h,3);$('peakHotLs').textContent=fmt(aggregate?.hot.ls,2);$('peakHotM3h').textContent=fmt(aggregate?.hot.h,3);$('peakColdLs').textContent=fmt(aggregate?.cold.ls,2);$('peakColdM3h').textContent=fmt(aggregate?.cold.h,3);$('minTotalM3h').textContent=fmt(mins.total,3);$('minHotM3h').textContent=fmt(mins.hot,3);$('minColdM3h').textContent=fmt(mins.cold,3);setQuick(all.length?'<span>q <strong>'+$('peakTotalLs').textContent+' л/с</strong></span><span>Q <strong>'+$('qmax').textContent+' м³/доб</strong></span><u>'+(WaterConsumption.notes().has('low')||WaterConsumption.notes().has('high')?'Поза межами А.5':WaterConsumption.notes().has('a8')||WaterConsumption.notes().has('cell')?'Є застереження':'До результату')+'</u>':'');showEdges();showNotes()}
 
-$('printReport').addEventListener('click',()=>window.print());['devices','devicesHot','devicesCold'].forEach(id=>$(id).addEventListener('input',showDevices));showDevices();$('printDate').textContent=new Date().toLocaleDateString('uk-UA');
-loadWcdbn64();
+function readForm() {
+  const id = editing ?? `i${seq}`, text = (x) => $(x).value.trim();
+  if (kind === "consumer") {
+    const own = isOwn(), food = isFood() ? readFood() : null, n = { tot: num("devices"), hot: num("devicesHot"), cold: num("devicesCold") }, shifts = food ? [] : lines("shifts");
+    const x = { id, kind: own ? "custom" : "consumer", code: own ? null : current().code, title: "", qty: shifts.length ? null : num("qty"), hours: shifts.length || food ? null : num("duration"), start: shifts.length ? null : $("start").value || null, shifts, basis: n.tot === null && n.hot === null && n.cold === null ? "U" : "N", n, food };
+    return own ? { ...x, name: text("ownName"), unit: text("ownUnit"), total: num("ownTotal"), hot: num("ownHot"), source: text("ownSource"), factor: num("ownFactor") } : x;
+  }
+  if (kind === "showers") return { id, kind, title: text("showerTitle"), installed: num("showerCount"), cycles: lines("cycles"), q0: { tot: num("q0tot"), hot: num("q0hot"), cold: num("q0cold") } };
+  if (kind === "watering") return { id, kind, title: "", code: +$("waterCode").value, area: num("waterArea"), norm: num("waterNorm"), times: num("waterTimes"), minutes: num("waterMinutes"), starts: all("#waterStarts input").map((x) => x.value || null).filter(Boolean), daily: $("waterDaily").checked, peak: $("waterPeak").checked, ls: num("waterLs") };
+  if (kind === "pool") return { id, kind, title: "", volume: num("poolVolume"), percent: num("poolPercent"), hours: num("poolHours"), start: $("poolStart").value || null, daily: $("poolDaily").checked, peak: $("poolPeak").checked, ls: num("poolLs"), fillHours: num("poolFill") };
+  return { id, kind, title: "", building: $("a3type").value, counts: Object.fromEntries(all("#a3rows input").map((x) => [x.dataset.code, x.value.trim() === "" ? 0 : Number(x.value)]).filter(([, n]) => n !== 0)) };
+}
+function writeForm(x) {
+  kind = x.kind === "custom" ? "consumer" : x.kind;
+  if (kind === "consumer") {
+    $("consumer").value = x.kind === "custom" ? OWN : String(x.code);
+    put("qty", x.qty); put("duration", x.hours); put("start", x.start);
+    $("shifts").replaceChildren(); x.shifts.forEach(addShift);
+    put("devices", x.n.tot); put("devicesHot", x.n.hot); put("devicesCold", x.n.cold); $("devicesMore").open = x.basis === "N";
+    if (x.kind === "custom") { put("ownName", x.name); put("ownUnit", x.unit); put("ownTotal", x.total); put("ownHot", x.hot); put("ownSource", x.source); put("ownFactor", x.factor); }
+    if (x.food) { put("foodSeats", x.food.seats); put("foodM", x.food.m); put("foodHours", x.food.hours); put("foodPsi", x.food.psi); $("foodMode").value = Object.entries(W.FOOD).find(([, f]) => f && f.m === x.food.m && f.psi === x.food.psi)?.[0] ?? "other"; }
+  } else if (kind === "showers") {
+    put("showerCount", x.installed); put("showerTitle", x.title); $("cycles").replaceChildren(); x.cycles.forEach(addCycle); for (const s of S) put(`q0${s}`, x.q0[s]);
+  } else if (kind === "watering") {
+    $("waterCode").value = String(x.code); put("waterArea", x.area); put("waterNorm", x.norm); put("waterTimes", x.times); put("waterMinutes", x.minutes); put("waterLs", x.ls); setStarts(x.starts); $("waterDaily").checked = x.daily; $("waterPeak").checked = x.peak;
+  } else if (kind === "pool") {
+    put("poolVolume", x.volume); put("poolPercent", x.percent); put("poolHours", x.hours); put("poolStart", x.start); put("poolLs", x.ls); put("poolFill", x.fillHours); $("poolDaily").checked = x.daily; $("poolPeak").checked = x.peak;
+  } else { $("a3type").value = x.building; drawFixtures(x.counts); }
+}
+const FIELD = { qty: "qty", hours: "duration", start: "start", n: "devices", name: "ownName", unit: "ownUnit", total: "ownTotal", hot: "ownHot", source: "ownSource", factor: "ownFactor", food: "foodSeats", installed: "showerCount", q0: "q0tot", area: "waterArea", norm: "waterNorm", times: "waterTimes", minutes: "waterMinutes", starts: "waterMinutes", volume: "poolVolume", percent: "poolPercent", fillHours: "poolFill" };
+function say(text, state) { $("addState").className = `add-state ${state}`; $("addState").textContent = text; }
+function save() {
+  if (!data) return;
+  const x = readForm(), problems = W.check(x, data), wrong = all(".form [aria-invalid]");
+  for (const f of wrong) f.removeAttribute("aria-invalid");
+  if (problems.length) {
+    for (const p of problems) { const id = x.kind === "pool" && p.field === "hours" ? "poolHours" : x.kind === "watering" && p.field === "ls" ? "waterLs" : x.kind === "pool" && p.field === "ls" ? "poolLs" : FIELD[p.field]; if (id) $(id).setAttribute("aria-invalid", "true"); if (p.field === "n") $("devicesMore").open = true; }
+    say([...new Set(problems.map((p) => p.text))].join(" "), "bad"); return;
+  }
+  if (editing) items = items.map((y) => (y.id === editing ? x : y)); else { items.push(x); seq++; }
+  say(editing ? "Зміни збережено." : "Додано до переліку.", "ok");
+  editing = null; showForm(); render();
+}
+function edit(id) { const x = items.find((y) => y.id === id); editing = id; writeForm(x); say("", "ok"); showForm(); $("formTitle").scrollIntoView({ block: "start", behavior: "smooth" }); }
+function stopEditing() { editing = null; say("", "ok"); showForm(); }
 
-const {M}=Calc,bar=(s,sup,sub)=>'<msubsup><mover><mi>'+s+'</mi><mo>¯</mo></mover><mi>'+sub+'</mi><mtext>'+sup+'</mtext></msubsup>',Qd=bar('Q','','T'),qd=bar('q','','T');
-$('book').innerHTML=Calc.formulas([
- {no:"1",eq:M.t("Q","max")+M.o("=")+Qd+M.o("·")+M.n("K","d"),where:[[M.t("Q","max"),"максимальна добова витрата, м³/доб"],[Qd,"середня добова витрата, м³/доб: норма, помножена на кількість U"],[M.n("K","d"),"коефіцієнт добової нерівномірності за таблицею А.4"]]},
- {no:"2",eq:qd+M.o("=")+M.f(Qd,M.i("T")),where:[[qd,"середня годинна витрата, м³/год"],["T","розрахунковий час водорозбору, год"]]},
- {no:"3",eq:M.t("q","hr min")+M.o("=")+qd+M.o("·")+M.t("k","min"),where:[[M.t("q","hr min"),"мінімальна годинна витрата, м³/год"],[M.t("k","min"),"коефіцієнт за таблицею 1 залежно від "+"k max"]]},
- {no:"4",eq:M.t("k","max")+M.o("=")+M.f(M.t("q","hr"),qd),where:[[M.t("q","hr"),"максимальна годинна витрата за таблицями А.5–А.9, м³/год"]]}
-]);
+function drawFixtures(counts = Object.fromEntries(all("#a3rows input").map((x) => [x.dataset.code, x.value]))) {
+  $("a3rows").replaceChildren(...data.fixtures.map((f) => {
+    const cell = f.cells[$("a3type").value], tr = document.createElement("tr"), input = Object.assign(document.createElement("input"), { type: "number", min: 0, step: 1, value: cell ? counts[f.code] || "" : "", disabled: !cell });
+    input.dataset.code = f.code; input.setAttribute("aria-label", `${f.name}, кількість`);
+    for (const x of [f.name, input, cell ? fmt(cell[0]) : "—", cell ? fmt(cell[1]) : "—"]) { const td = document.createElement("td"); td.append(x); tr.append(td); }
+    return tr;
+  }));
+}
+// Душові відразу після кожної зміни, для якої задано початок.
+function cyclesAfterShifts() {
+  const ends = new Set(), count = num("showerCount");
+  for (const x of items) if (x.kind === "consumer" || x.kind === "custom") for (const s of x.shifts.length ? x.shifts : [x]) { const T = s.hours ?? data.byCode.get(x.code)?.T; if (s.start && T) ends.add(R.clock(W.minutesOf(s.start) + T * 60)); }
+  if (!ends.size) { $("cycleState").textContent = "Спершу додайте споживача зі змінами й часом початку."; return; }
+  $("cycles").replaceChildren(); for (const start of ends) addCycle({ used: count, start });
+  $("cycleState").textContent = `Періодів: ${ends.size}, кожен починається відразу після зміни.`;
+}
+
+/* ---------- Показ ---------- */
+
+const climateName = () => $("climate").selectedOptions[0].textContent;
+const climateText = () => `Кліматичний район ${climateName()}${climateOrigin()}.`;
+const FLOW_IDS = { q: ["peakTotalLs", "peakHotLs", "peakColdLs"], qhr: ["peakTotalM3h", "peakHotM3h", "peakColdM3h"], qmin: ["minTotalM3h", "minHotM3h", "minColdM3h"], qT: ["meanTotal", "meanHot", "meanCold"], QT: ["qday", "qhday", "qcday"], Qmax: ["qmax", "qhmax", "qcmax"] };
+const htmlTable = (heads, rows) => `<table class="data-table"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+function flowTable(rows, r) {
+  return rows.map(([key, x]) => `<tr><th scope="row">${R.label(key, r || { daily: {} })}<small>${R.NAMES[key][1]}, ${R.NAMES[key][2]}</small></th>${S.map((s, i) => {
+    const c = x?.[s], out = c && c.missing.some((m) => m.reason === "low" || m.reason === "high"), none = c && c.value === null;
+    return `<td><span id="${FLOW_IDS[key][i]}" class="${[out && "edge", none && "none"].filter(Boolean).join(" ")}">${c ? R.value(key, c) : "—"}</span>${c && R.under(c) ? `<small class="${c.missing.length ? "part" : ""}">${R.under(c).split(", ").map((x) => (x.startsWith("поза") ? x : `<span>${x}</span>`)).join(" ")}</small>` : ""}</td>`;
+  }).join("")}</tr>`).join("");
+}
+function render() {
+  $("conditions").textContent = `${climateText()} Житло за ${$("residentialTable").value === "A5" ? "таблицею А.5" : "таблицями А.6–А.9"}.`;
+  $("rulesNow").textContent = `житло за ${$("residentialTable").value === "A5" ? "А.5" : "А.6–А.9"}`;
+  if (!data) { $("dailyFlows").innerHTML = flowTable([["QT"], ["Qmax"]]); $("peakFlows").innerHTML = flowTable([["q"], ["qhr"], ["qT"], ["qmin"]]); return; }
+  const heat = { winter: num("tcWinter"), summer: num("tcSummer"), lossK: num("lossK"), lossS: num("lossS"), lengthK: num("lengthK"), lengthS: num("lengthS") };
+  shot = R.snapshot({ climate: climateAllowed() ? { row: $("climate").value } : null, residential: $("residentialTable").value, heat, items }, data,
+    { calculator: CALC_VERSION, object: $("objectName").value.trim(), climate: { row: $("climate").value, text: `${climateName()}${climateOrigin()}.` }, place: placeOf(), datasets: W.DATASETS });
+  const r = shot.result, on = items.length > 0 && !r.stopped;
+  $("emptyNote").hidden = items.length > 0; $("listEmpty").hidden = items.length > 0;
+  $("stopped").hidden = !(r.stopped && items.length); $("stoppedText").textContent = shot.notes[0]?.text ?? ""; $("useClimate").textContent = `Рахувати за районом ${climateName()}`;
+  $("dailyFlows").innerHTML = flowTable(on ? R.dailyRows(r) : [["QT"], ["Qmax"]], on && r); $("peakFlows").innerHTML = flowTable(on ? R.flowRows(r) : [["q"], ["qhr"], ["qT"], ["qmin"]], on && r);
+  $("partsMore").hidden = !(on && r.daily.parts.length); $("spansMore").hidden = !(on && r.scheduled);
+  $("parts").innerHTML = on ? htmlTable(R.PART_HEADS, R.partRows(r)) : ""; $("spans").innerHTML = on && r.scheduled ? htmlTable(R.SPAN_HEADS, R.spanRows(r)) : "";
+  const pools = on ? r.entries.steady.filter((e) => e.fill) : [];
+  $("fillNote").textContent = pools.map((e) => `Початкове заповнення басейну: ${fmt(e.fill.volume)} м³${e.fill.rate ? ` за ${fmt(e.fill.hours)} год, ${fmt(e.fill.rate)} м³/год` : ""}. У добовий баланс не входить.`).join(" ");
+  $("showerTable").innerHTML = on ? (R.showerTable(r) ?? []).map((x) => { const short = (rows) => R.showerRows(rows).map((c) => c.slice(0, 4)); return `<h4>${esc(x.name)}</h4><p class="sheet-note">${esc(x.about)}.</p>${htmlTable(["Одна сітка", "Загальна", "Гаряча", "Холодна"], short(x.one))}${htmlTable([`Усі сітки, ${x.count}`, "Загальна", "Гаряча", "Холодна"], short(x.all))}<p class="sheet-note">Об’єм: ${x.one[0][3]}. Максимальна секундна: ${x.one[3][3]}. Середня секундна є об’ємом, поділеним на час, а не максимумом.</p>`; }).join("") : "";
+  $("heatTable").innerHTML = on && r.heat.valid ? htmlTable(R.heatHeads(r.heat).slice(0, 3), R.heatRows(r.heat).map(([name, a, b, note]) => [`${name}${note ? `<small>${note.startsWith("частково") ? "частково, причину названо в застереженнях" : note}</small>` : ""}`, a, b])) : `<p class="sheet-note">${on ? "Перевірте температури й довжини труб." : "З’явиться разом із витратами."}</p>`;
+  $("heatNow").textContent = `${fmt(heat.winter)} і ${fmt(heat.summer)} °С${(heat.lengthK || heat.lengthS) ? "" : ", труб не введено"}`;
+  drawNotes(on ? shot.notes : []); drawEntries(on ? r : null); drawTables(on ? r : null);
+  const bad = on && shot.notes.some((n) => n.level === "bad"), warn = on && shot.notes.some((n) => n.level === "warn");
+  setQuick(on ? `<span>q <strong>${R.value("q", r.peak.second.tot)}${r.peak.second.tot.value === null ? "" : " л/с"}</strong></span><span>Q <strong>${R.value("Qmax", r.daily.maximum.tot)}${r.daily.maximum.tot.value === null ? "" : " м³/доб"}</strong></span><u>${shot.notes.some((n) => n.key === "low" || n.key === "high") ? "Поза межами А.5" : bad || warn ? "Є застереження" : "До результату"}</u>` : "");
+}
+function drawNotes(notes) {
+  const edge = notes.filter((n) => n.key === "low" || n.key === "high"), box = $("edgeNote"), main = $("tableNotes"), info = notes.filter((n) => n.level === "info");
+  box.innerHTML = edge.map((n) => `<strong>${esc(n.title)}</strong><p>${esc(n.text)}</p>`).join("");
+  main.innerHTML = notes.filter((n) => n.level !== "info" && !edge.includes(n)).map((n) => `<div class="status ${n.level}"><b>${esc(n.title)}.</b> ${esc(n.text)}</div>`).join("") + (info.length ? `<details class="notes"${main.querySelector("details")?.open ? " open" : ""}><summary>Припущення й пояснення: ${info.length}</summary>${info.map((n) => `<p class="sheet-note"><b>${esc(n.title)}.</b> ${esc(n.text)}</p>`).join("")}</details>` : "");
+}
+function drawEntries(r) {
+  const known = new Map(r ? Object.values(r.entries).flat().map((e) => [e.item.id, e]) : []);
+  $("entries").replaceChildren(...items.map((x) => {
+    const e = known.get(x.id), li = document.createElement("li"), text = document.createElement("div"), name = e?.name ?? W.nameOf(x, data);
+    text.innerHTML = `<b>${esc(name)}</b>${x.kind === "custom" ? '<span class="tag">норму введено користувачем</span>' : ""}<span>${e ? esc(R.describe(e)) : ""}</span>`;
+    const buttons = [["Змінити", () => edit(x.id)], ["Копіювати", () => { items.splice(items.indexOf(x) + 1, 0, { ...JSON.parse(JSON.stringify(x)), id: `i${seq++}` }); render(); }], ["Видалити", () => { items = items.filter((y) => y.id !== x.id); if (editing === x.id) stopEditing(); render(); }]].map(([label, run]) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "link", textContent: label, onclick: run }); b.setAttribute("aria-label", `${label}: ${name}`); return b; });
+    const links = document.createElement("div"); links.className = "links"; links.append(...buttons); li.append(text, links); return li;
+  }));
+  // Смуга доби: коли що працює.
+  const bars = r && r.scheduled ? [...known.values()].filter((e) => e.peak !== false).map((e) => {
+    const list = e.events.filter((x) => x.start !== null), piece = (from, to) => `<i style="left:${from / 14.4}%;width:${(to - from) / 14.4}%"></i>`;
+    return `<div class="bar"><span>${esc(e.name)}</span><div class="track${list.length ? "" : " any"}">${list.map((x) => { const end = x.start + x.length; return end > 1440 ? piece(x.start, 1440) + piece(0, end - 1440) : piece(x.start, end); }).join("")}</div></div>`;
+  }) : [];
+  $("dayBox").hidden = !bars.length;
+  const top = r?.peak.second.tot;
+  $("day").innerHTML = bars.join("") + (bars.length ? `<div class="bar scale"><span></span><div>${[0, 6, 12, 18, 24].map((h) => `<b style="left:${h / 0.24}%">${h}</b>`).join("")}</div></div>${top?.value && R.period(top.span) ? `<p class="sheet-note">Найбільша загальна секундна витрата: ${R.period(top.span)}.</p>` : ""}${known.size && [...known.values()].some((e) => e.peak !== false && e.events.every((x) => x.start === null)) ? '<p class="sheet-note">Штрихом: час не вказано, враховано разом з усіма.</p>' : ""}` : "");
+}
+function drawTables(r) {
+  $("rowsHead").innerHTML = `<tr>${R.ENTRY_HEADS.map((h) => `<th>${h}</th>`).join("")}</tr>`;
+  $("rows").innerHTML = r ? R.entryRows(shot).map(({ cells }) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="12">Додайте споживачів.</td></tr>`;
+  const at = r && (r.spans.find((x) => x.from === r.peak.second.tot.span?.from) ?? r.spans[0]);
+  $("groupNote").textContent = at?.groups.length ? `${R.period(at) ? `Проміжок ${R.period(at)}, коли загальна секундна витрата найбільша. ` : ""}Душові, полив і басейн додано окремо, таблиця А.5 їх не стосується.` : "";
+  const three = (f) => S.map(f).join("; ");
+  $("peakRows").innerHTML = at?.groups.length ? at.groups.map((g) => `<tr>${[esc(g.names.join(", ")), R.method(g), `${g.basis}: ${three((s) => fmt(g.count[s], 0))}`, three((s) => fmt(g.specific[s])), three((s) => (g.min[s].kmin ? `${fmt(g.min[s].kmax)} / ${fmt(g.min[s].kmin, 3)}` : "—"))].map((x) => `<td>${x}</td>`).join("")}${["ls", "m3h"].flatMap((u) => S.map((s) => `<td>${g[u][s].value === null ? `<span class="none" title="${esc(R.reason({ ...g[u][s], specific: g.specific[s], count: g.count[s] }))}">не визначено</span>` : fmt(g[u][s].value)}</td>`)).join("")}</tr>`).join("") : `<tr><td colspan="11">${r ? "Споживачів за таблицями А.5–А.9 немає." : "Додайте споживачів."}</td></tr>`;
+  $("steps").innerHTML = r ? R.steps(shot).map(([t, rows]) => `<h3>${t}</h3>${rows.map((x) => `<p class="fx">${x}</p>`).join("")}`).join("") : "<p>Додайте споживачів.</p>";
+}
+
+/* ---------- Таблиці бібліотеки ---------- */
+
+async function unpack(encoded) {
+  if (encoded.length!==21540) throw new Error(`Пошкоджений набір таблиць: довжина ${encoded.length} замість 21540.`);
+  if (typeof DecompressionStream === "undefined") throw new Error("Браузер не підтримує розпакування gzip. Оновіть браузер.");
+  const binary = atob(encoded), bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
+// Нормативні таблиці сторінка не копіює, а бере з бібліотеки data/library/.
+const FILES = {
+  a1a2: "../data/library/normative/dbn-v2-5-64-tables-a1-a2.csv", a3: "../data/library/normative/dbn-v2-5-64-table-a3.csv", a4: "../data/library/normative/dbn-v2-5-64-table-a4.csv", t1: "../data/library/normative/dbn-v2-5-64-table-1.csv",
+  tables: "../data/library/normative/dbn-v2-5-64-tables-a5-a9.json.gz.b64", doubts: "../data/library/normative/dbn-v2-5-64-tables-a5-a9-doubts.csv",
+};
+async function load() {
+  const status = $("dbnDataStatus");
+  try {
+    const texts = await Promise.all(Object.entries(FILES).map(async ([key, url]) => { const x = await fetch(url); if (!x.ok) throw new Error(`HTTP ${x.status}`); return [key, await x.text()]; }));
+    const files = Object.fromEntries(texts);
+    files.tables = await unpack(files.tables.trim());
+    data = W.createData(files);
+  } catch (error) {
+    status.className = "notice"; status.textContent = `Не вдалося завантажити таблиці ДБН: ${error.message}. Розрахунок недоступний. Перевірте з’єднання й оновіть сторінку.`;
+    $("add").disabled = $("example").disabled = true; return;
+  }
+  status.textContent = "";
+  const option = (value, text) => new Option(text, value);
+  $("consumer").replaceChildren(...data.consumers.filter((d) => ["A1", "A2"].includes(d.type) && d.code !== W.SHOWER.code).map((d) => option(d.code, `${d.code}. ${d.name}`)), option(OWN, "Власний споживач: ввести норму"));
+  $("waterCode").replaceChildren(...data.consumers.filter((d) => ["DAILY", "RANGE"].includes(d.type)).map((d) => option(d.code, d.name))); $("waterCode").value = "60";
+  const names = { total_ls: "загальна або гаряча, л/с", total_m3h: "загальна або гаряча, м³/год", cold_ls: "холодна, л/с", cold_m3h: "холодна, м³/год" };
+  $("a5Doubts").innerHTML = htmlTable(["Клітинка", "У калькуляторі", "У ДБН", "Що не так"], data.doubts.map((d) => [`${d.table}, ${d.table === "А.8" ? `загальна, м³/год, U = ${d.n}` : `${names[d.key]}, N = ${fmt(d.n, 0)}, ${d.q} л/год`}`, fmt(d.used, 3), fmt(d.dbn, 3), esc(d.comment)]));
+  $("kdTable").innerHTML = htmlTable(["U або N", "до 10 л/год", "10–15", "15–20", "20–30", "30–80", "понад 80"], data.kd.map((x) => [`${fmt(x.from, 0)}–${fmt(x.to, 0)}`, ...x.k.map((k) => fmt(k))]));
+  addCycle({ used: 10 }); for (const s of S) put(`q0${s}`, W.SHOWER.q0[s]);
+  setStarts([]); drawFixtures({}); showForm(); render();
+}
+
+/* ---------- Звіт ---------- */
+
+const { M } = Calc, bar = (s, sup, sub) => `<msubsup><mover><mi>${s}</mi><mo>¯</mo></mover><mi>${sub}</mi><mtext>${sup}</mtext></msubsup>`, Qd = bar("Q", "", "T"), qd = bar("q", "", "T"), sup = (a, b, c) => `<msubsup><mi>${a}</mi><mtext>${c}</mtext><mi>${b}</mi></msubsup>`;
+const warm = (q) => M.m("1,16") + M.o("·") + q + M.o("·") + `<mo>(</mo>${M.m(55)}${M.o("−")}<msup><mi>t</mi><mi>c</mi></msup><mo>)</mo>` + M.o("+") + `<msup><mi>Q</mi><mi>ht</mi></msup>`;
+const FORMULAS = [
+  { no: "1", eq: M.t("Q", "max") + M.o("=") + Qd + M.o("·") + M.n("K", "d"), where: [[M.t("Q", "max"), "максимальна добова витрата, м³/добу"], [Qd, "середня добова витрата, м³/добу: норма, помножена на кількість U"], [M.n("K", "d"), "коефіцієнт добової нерівномірності за таблицею А.4"]] },
+  { no: "2", eq: qd + M.o("=") + M.f(Qd, M.i("T")), where: [[qd, "середня годинна витрата, м³/год"], ["T", "розрахунковий час водорозбору, год"]] },
+  { no: "3", eq: M.t("q", "hr,min") + M.o("=") + qd + M.o("·") + M.t("k", "min"), where: [[M.t("q", "hr,min"), "мінімальна годинна витрата, м³/год"], [M.t("k", "min"), "коефіцієнт за таблицею 1 залежно від k max"]] },
+  { no: "4", eq: M.t("k", "max") + M.o("=") + M.f(M.t("q", "hr"), qd), where: [[M.t("q", "hr"), "максимальна годинна витрата за таблицями А.5–А.9, м³/год"]] },
+  { no: "5", eq: bar("Q", "h", "T") + M.o("=") + warm(bar("q", "h", "T")), where: [[bar("Q", "h", "T"), "тепловий потік за середньою годинною витратою гарячої води, кВт"], ["<msup><mi>t</mi><mi>c</mi></msup>", "температура холодної води, °С"]] },
+  { no: "6", eq: sup("Q", "h", "hr") + M.o("=") + warm(sup("q", "h", "hr")), where: [[sup("Q", "h", "hr"), "тепловий потік за максимальною годинною витратою, кВт"]] },
+  { no: "7", eq: "<msup><mi>Q</mi><mi>ht</mi></msup>" + M.o("=") + M.f(M.t("q", "w,k") + M.o("·") + M.t("l", "w,k") + M.o("+") + M.t("q", "w,s") + M.o("·") + M.t("l", "w,s"), M.m(1000)), where: [["<msup><mi>Q</mi><mi>ht</mi></msup>", "тепловтрати труб, кВт; ділення на 1000 переводить ват у кіловат"], [M.t("q", "w,k"), "питомі тепловтрати труб у підвалах, техпідпіллях і на горищах, Вт/м; l — їхня довжина, м"], [M.t("q", "w,s"), "те саме для труб у шахтах, каналах і штрабах"]] },
+];
+$("book").innerHTML = Calc.formulas(FORMULAS);
+const printBook = `<div class="book eqs">${FORMULAS.map((f) => `<div class="eq"><math display="block">${f.eq}</math><span class="no">(${f.no})</span></div>`).join("")}</div><div class="symbols">${FORMULAS.flatMap((f) => f.where).map(([s, text]) => `<div><math><mrow>${s.includes("<") ? s : M.i(s)}</mrow></math> — ${text};</div>`).join("").replace(/;<\/div>$/, ".</div>")}</div>`;
+const fillReport = (mode) => { $("printReportRoot").innerHTML = shot ? R.html(shot, mode, printBook) : ""; $("printReportRoot").setAttribute("aria-hidden", "false"); };
+async function openReport(mode) {
+  if (!items.length || !shot) { say("Спершу додайте споживачів: звіт порожній.", "bad"); $("addState").scrollIntoView({ block: "center" }); return; }
+  fillReport(mode);
+  document.title = `Водоспоживання${shot.object ? `, ${shot.object.replace(/[\\/:*?"<>|]/g, " ").slice(0, 80)}` : ""}`;
+  await Promise.all([document.fonts.load('16px "STIX Two Math"', "KQq").catch(() => null), $("printReportRoot").querySelector("img").decode().catch(() => null)]);
+  window.print();
+}
+addEventListener("beforeprint", () => { if (!$("printReportRoot").innerHTML) fillReport("full"); });
+addEventListener("afterprint", () => { $("printReportRoot").innerHTML = ""; $("printReportRoot").setAttribute("aria-hidden", "true"); document.title = pageTitle; });
+
+/* ---------- Події ---------- */
+
+for (const b of all("[data-kind]")) b.onclick = () => { if (editing) editing = null; kind = b.dataset.kind; say("", "ok"); showForm(); };
+$("consumer").onchange = () => { put("duration", ""); put("qty", isFood() ? "" : num("qty") ?? 100); if (isFood()) $("shifts").replaceChildren(); showForm(); };
+$("add").onclick = save; $("cancel").onclick = stopEditing;
+$("clear").onclick = () => { items = []; stopEditing(); render(); };
+$("example").onclick = () => {
+  const blank = { hours: null, start: null, shifts: [], basis: "U", n: { tot: null, hot: null, cold: null }, food: null, title: "" };
+  items = [[6, 100], [22, 50]].map(([code, qty]) => ({ id: `i${seq++}`, kind: "consumer", code, qty, ...blank }));
+  stopEditing(); say("Приклад: 100 мешканців і дитячий садок на 50 дітей.", "ok"); render();
+};
+$("shiftAdd").onclick = () => { if (!$("shifts").children.length) addShift({ people: num("qty"), start: $("start").value, hours: num("duration") }); addShift({ hours: num("duration") }); showForm(); };
+$("shiftOff").onclick = () => { const [first] = lines("shifts"); put("qty", first?.people); put("start", first?.start); put("duration", first?.hours); $("shifts").replaceChildren(); showForm(); };
+for (const b of all("[data-shifts]")) b.onclick = () => { const people = lines("shifts")[0]?.people ?? num("qty"); $("shifts").replaceChildren(); for (const [start, hours] of TEMPLATES[b.dataset.shifts]) addShift({ people, start, hours }); showForm(); };
+$("cycleAdd").onclick = () => addCycle({ used: num("showerCount") }); $("cycleAuto").onclick = cyclesAfterShifts;
+let nets = 10;
+$("showerCount").oninput = () => { const now = num("showerCount"); for (const x of all('#cycles [data-field="used"]')) if (Number(x.value) === nets && now > 0) x.value = now; if (now > 0) nets = now; };
+$("q0reset").onclick = () => { for (const s of S) put(`q0${s}`, W.SHOWER.q0[s]); };
+$("waterTimes").oninput = () => setStarts(); $("a3type").onchange = () => drawFixtures();
+$("foodMode").onchange = () => { const f = W.FOOD[$("foodMode").value]; put("foodM", f?.m); put("foodPsi", f?.psi); showForm(); };
+document.querySelector(".input-panel").addEventListener("input", (e) => { e.target.removeAttribute?.("aria-invalid"); if (data && e.target.closest(".form")) showForm(); });
+$("waterCode").addEventListener("change", showForm);
+$("climate").addEventListener("change", () => { say("", "ok"); if (data) showForm(); render(); });
+$("residentialTable").onchange = render;
+for (const id of ["tcWinter", "tcSummer", "lengthK", "lengthS", "lossK", "lossS", "objectName"]) $(id).addEventListener("input", render);
+$("useClimate").onclick = () => { allowClimate(); render(); };
+for (const [id, mode] of [["printTable", "table"], ["printNote", "note"], ["printReport", "full"]]) $(id).onclick = () => openReport(mode);
+$("versions").textContent = `версія ${CALC_VERSION}, методика ${W.METHOD_VERSION}, набір даних ${W.DATA_VERSION}`;
+render(); load();
 </script>
 <script src="../assets/places.js"></script>
 <script>
@@ -236,9 +536,13 @@ $('book').innerHTML=Calc.formulas([
   let site=null,turn=0,typing;
   const say=text=>{$('siteStatus').textContent=text};
   const button=(text,onclick,className='btn')=>{const b=document.createElement('button');b.type='button';b.className=className;b.textContent=text;b.onclick=onclick;return b};
-  const setRow=row=>{if(field.value!==row){field.value=row;field.dispatchEvent(new Event('change'))}else showConditions()};
+  const setRow=row=>{if(field.value!==row){field.value=row;field.dispatchEvent(new Event('change'))}else render()};
   const rowName=row=>field.querySelector(`option[value="${row}"]`).textContent;
-  climateOrigin=()=>site?.row?(field.value===site.row?` за місцем: ${site.place.name}, район ${site.zone}, ${site.engineer?'вибрано інженером':'за схематичною картою'}, ${site.trait.basis} (${site.document})`:', змінено вручну'):site?`; для місця ${site.place.name} ${site.zone?`район ${site.zone}, норм для нього немає`:'район не визначено'}`:'';
+  climateOrigin=()=>site?.row?(field.value===site.row?` за місцем: ${site.place.name}, район ${site.zone}, ${site.engineer?'вибрано інженером':'за схематичною картою'}, ${site.trait.basis} (${site.document})`:', змінено вручну'):site?`; для місця ${site.place.name} ${site.zone?`район ${site.zone}, норм для нього немає`:'район не визначено'}${site.manual?'; розрахувати за цим районом вирішив інженер':''}`:'';
+  // Район V або не визначений: без рішення інженера не рахуємо, район сусіднього місця не підставляємо.
+  climateAllowed=()=>!site||!!site.row||site.manual;
+  allowClimate=()=>{if(site){site.manual=true;drawSite()}};
+  placeOf=()=>site?{code:site.place.code,name:VKPlaces.label(site.place),zone:site.zone,row:site.row,engineer:site.engineer,manual:site.manual,point:site.point,basis:site.trait.basis??null,document:site.document,dataset:site.trait.dataset}:null;
   function drawSite(){
     if(!site)return;
     const {place,zone,row,trait,engineer}=site,parts=[`${VKPlaces.label(place)}.`];
@@ -256,8 +560,8 @@ $('book').innerHTML=Calc.formulas([
     $('siteNow').textContent=zone?`${place.name}, район ${zone}${row&&field.value!==row?', змінено вручну':''}`:`${place.name}: виберіть район`;
   }
   function useZone(zone,engineer){
-    Object.assign(site,{zone,engineer,row:ROW[zone]??null});
-    if(site.row)setRow(site.row);else showConditions();
+    Object.assign(site,{zone,engineer,row:ROW[zone]??null,manual:false});
+    if(site.row)setRow(site.row);else render();
     drawSite();
   }
   async function useSite(place,{point=null,choice=null}={}){
@@ -266,11 +570,11 @@ $('book').innerHTML=Calc.formulas([
     try{[trait]=await VKPlaces.profile(place.code,{point,ids:['arch-climate']})}catch{return say(FAILED)}
     if(own!==turn)return;
     $('siteList').replaceChildren();
-    site={place,point,trait,zone:null,row:null,engineer:false,document:'ДСТУ-Н Б В.1.1-27:2010'};
+    site={place,point,trait,zone:null,row:null,engineer:false,manual:false,document:'ДСТУ-Н Б В.1.1-27:2010'};
     const [first]=trait.found;
     if(first?.status==='confirmed')useZone(first.value,false);
     else if(trait.found.some(x=>x.value===choice))useZone(choice,true);
-    else{showConditions();drawSite()}
+    else{render();drawSite()}
   }
   async function find(enter){
     clearTimeout(typing);
@@ -287,7 +591,7 @@ $('book').innerHTML=Calc.formulas([
   }
   $('siteSearch').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(find,250)});
   $('siteSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find(true)}});
-  field.addEventListener('change',drawSite);
+  field.addEventListener('change',()=>{if(site&&!site.row&&!site.manual){site.manual=true;render()}drawSite()});
   // Місце з проєкту або з карти приходить в адресі після #, тому на сервер не надсилається.
   async function fromAddress(){
     const params=new URLSearchParams(location.hash.slice(1)),code=params.get('place');

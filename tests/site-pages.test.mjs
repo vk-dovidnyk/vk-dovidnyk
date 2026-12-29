@@ -3,11 +3,12 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const url = (path) => new URL(`../${path}`, import.meta.url).href;
+const url = (path) => (path.startsWith("http://") ? path : new URL(`../${path}`, import.meta.url).href);
 let browser;
 
 before(async () => { browser = await chromium.launch(); });
@@ -252,12 +253,23 @@ test("радіус вигину: приклад, порахований вруч
 });
 
 test("водоспоживання: середньодобові витрати прикладу за нормами А.1 і А.2", async () => {
-  const { context, page } = await open("calculators/water-consumption-dbn-64.html");
+  // Таблиці норм сторінка завантажує з бібліотеки, тому потрібен справжній сервер, а не відкритий файл.
+  const types = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", svg: "image/svg+xml" };
+  const server = createServer((req, res) => {
+    const file = new URL(`..${new URL(req.url, "http://x").pathname}`, import.meta.url);
+    if (!existsSync(file)) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": types[file.pathname.split(".").pop()] ?? "application/octet-stream" }).end(readFileSync(file));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const { context, page, errors } = await open(`http://127.0.0.1:${server.address().port}/calculators/water-consumption-dbn-64.html`);
+  await page.waitForFunction(() => !document.getElementById("add").disabled);
   await page.click("#example");
   const text = await page.evaluate(() => document.body.innerText);
   assert.match(text, /мешканець\s+28,5\s+11,5\s+17\s/); // 100 · 285 / 1000, гаряча 100 · 115 / 1000
   assert.match(text, /дитина\s+2\s+1\s+1\s/); // 50 · 40 / 1000, гаряча 50 · 20 / 1000
+  assert.deepEqual(errors, []);
   await context.close();
+  server.close();
 });
 
 test("самопливна каналізація: неоднозначне лишається ручною перевіркою, розташування мережі враховується", async () => {

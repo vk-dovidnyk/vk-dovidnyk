@@ -228,19 +228,36 @@ test("перевірка діаметра й ухилу: межі, винятк�
   assert.equal(kind(page.checkSlope(0.003, 400, 400, "concrete", "storm", "", { v: 0.8, min: 0.8 })), "вручну");
 });
 
-test("таблиці 1 і А.1–А.4 у калькуляторі водоспоживання збігаються з бібліотекою", () => {
-  const { data } = pick(CORE, "const data=[", "const kdRows=[", "data");
-  assert.deepEqual(data.map((x) => x.map((v) => v ?? "").map(String)),
-    lib("normative/dbn-v2-5-64-tables-a1-a2.csv").map(({ table, ...x }) => Object.values(x)));
-  const { a3data } = pick(CORE, "const a3data=", "const data=[", "a3data");
-  assert.deepEqual(a3data.flatMap(([code, name, cells, drain]) => cells.map((c) => [code, name, ...(c ?? [null, null]), drain])),
-    lib("normative/dbn-v2-5-64-table-a3.csv").map((x) => [num(x.code), x.fixture, num(x.cold_l_h), num(x.hot_l_h), num(x.drain_max_l_s)]));
-  const { kdRows } = pick(CORE, "const kdRows=[", "function fmt", "kdRows");
-  assert.deepEqual(kdRows, lib("normative/dbn-v2-5-64-table-a4.csv").map(({ units_from, ...x }) => Object.values(x).map(num)));
-  const { kminNodes, kminValues } = pick(CORE, "const kminNodes", "function kminFor", "kminNodes,kminValues");
+test("водоспоживання бере таблиці 1 і А.1–А.9 з бібліотеки: копій у коді немає, ядро читає кожне число", () => {
+  const W = vm.runInNewContext(`${read(CORE)}\nWaterConsumption`);
+  // Перелік наборів у ядрі потрапляє у звіт, тому має збігатися з каталогом.
+  for (const x of Object.values(W.DATASETS)) {
+    const entry = catalog.find((c) => c.id === x.id);
+    assert.deepEqual([entry.file, entry.last_verified, entry.verification_status, entry.embedded_copies], [x.file, x.verified, x.status, ""], x.id);
+    assert.ok(read(WATER).includes(`../data/library/${x.file}`), `${x.id}: сторінка завантажує файл`);
+  }
+  const files = Object.fromEntries(Object.entries(W.DATASETS).map(([k, x]) => [k, read(LIB + x.file)]));
+  files.tables = JSON.parse(zlib.gunzipSync(Buffer.from(files.tables.trim(), "base64")));
+  const got = W.createData(files), plain = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(got.consumers.map((x) => [x.code, x.table, x.name, x.unit, ...x.first, ...x.other, x.factor, x.T, x.type])),
+    lib("normative/dbn-v2-5-64-tables-a1-a2.csv").map((x) => [num(x.code), x.table, x.consumer, x.unit, num(x.total_l_day_zone_1), num(x.hot_l_day_zone_1), num(x.total_l_day_zones_2_4), num(x.hot_l_day_zones_2_4), num(x.factor_zones_3_4), num(x.duration_h), x.calc_type]));
+  for (const x of lib("normative/dbn-v2-5-64-table-a3.csv")) {
+    const f = got.fixtures.find((y) => y.code === num(x.code));
+    assert.deepEqual(plain([f.name, f.drain, f.cells[x.building_type]]), [x.fixture, num(x.drain_max_l_s), x.cold_l_h === "" ? null : [num(x.cold_l_h), num(x.hot_l_h)]]);
+  }
+  // Kd і kmin: сама функція ядра для кожної клітинки й кожного вузла.
+  for (const x of lib("normative/dbn-v2-5-64-table-a4.csv")) for (const n of [num(x.units_from), num(x.units_to)])
+    for (const [q, column] of [[9.99, "kd_q_lt_10"], [10, "kd_q_10_15"], [15, "kd_q_15_20"], [20, "kd_q_20_30"], [30, "kd_q_30_80"], [80, "kd_q_30_80"], [80.01, "kd_q_gt_80"]])
+      assert.equal(W.kdFor(got, q, n).value, num(x[column]), `Kd ${n}, ${q}`);
   const t1 = lib("normative/dbn-v2-5-64-table-1.csv");
-  assert.deepEqual(kminNodes.map((x, i) => [x, kminValues[i]]), t1.slice(0, -1).map((x) => [num(x.kmax), num(x.kmin)]));
-  assert.ok(read(CORE).includes(`if(kmax>3)return ${t1.at(-1).kmin.slice(1)}`));
+  for (const x of t1.slice(0, -1)) assert.equal(W.kminFor(got, num(x.kmax)), num(x.kmin), `kmin ${x.kmax}`);
+  assert.equal(W.kminFor(got, 3.01), num(t1.at(-1).kmin));
+  // Копій немає: ні рядків таблиць, ні назв споживачів у коді.
+  for (const path of [CORE, WATER, "assets/water-consumption-report.js"]) {
+    const text = read(path);
+    assert.doesNotMatch(text, /const (data|a3data|kdRows|kminNodes) ?=/, path);
+    for (const row of lib("normative/dbn-v2-5-64-tables-a1-a2.csv")) if (row.consumer.length > 40) assert.ok(!text.includes(row.consumer), `${path}: «${row.consumer}»`);
+  }
 });
 
 test("довідник і вигин ПЕ труб збігаються з бібліотекою", () => {
