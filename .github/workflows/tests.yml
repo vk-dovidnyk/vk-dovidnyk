@@ -47,6 +47,8 @@ jobs:
         run: node --test tests/projects-water-pressure.test.mjs
       - name: Самопливна каналізація у проєктах
         run: node --test tests/projects-sewer-hydraulics.test.mjs
+      - name: Дощовий стік з покрівлі у проєктах
+        run: node --test tests/projects-roof-runoff.test.mjs
       - name: Сторінка «Проєкти»
         run: node --test tests/projects-page.test.mjs
       - name: PDF-звіт проєкту
@@ -74,12 +76,18 @@ jobs:
       - name: Самопливна каналізація у проєктах у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-sewer-hydraulics.test.mjs
+      - name: Дощовий стік з покрівлі у проєктах у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=240000 --test-force-exit tests/projects-roof-runoff.test.mjs
       - name: Сторінка «Проєкти» у Firefox
         if: ${{ !cancelled() }}
         run: BROWSER=firefox node --test --test-timeout=180000 --test-force-exit tests/projects-page.test.mjs
       - name: PDF-звіт проєкту у Firefox
         if: ${{ !cancelled() }}
         run: BROWSER=firefox node --test --test-timeout=180000 --test-force-exit tests/projects-report.test.mjs
+      - name: Дощовий стік з покрівлі у проєктах у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-roof-runoff.test.mjs
       - name: Сторінка «Проєкти» у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=180000 --test-force-exit tests/projects-page.test.mjs
