@@ -21,7 +21,6 @@
 | `tests/water-consumption-core.test.mjs`, `tests/water-consumption.test.mjs`, `tests/lib/`, `tests/reference/water_consumption_reference.py`, `tests/data/water-consumption-*.json` | тести, незалежна програма, очікувані числа |
 | `tests/library.test.mjs`, `tests/site-pages.test.mjs`, `tests/README.md`, `.github/workflows/tests.yml` | підключення тестів |
 | `about.html`, `index.html` | опис калькулятора |
-
 | `assets/projects-water-consumption-dbn-64.js` | новий: перехідник між калькулятором і «Проєктами» |
 | `assets/projects.js` | поля та звірка запису водоспоживання; решти не змінено |
 | `assets/projects-calculator.js` | порівняння без прихованої копії сторінки для калькуляторів, які вміють рахувати окремою функцією |
