@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/calc.css">
 <style>
+#objectNow{overflow-wrap:anywhere}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
 .tabs button{min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:600 16px var(--sans);cursor:pointer}
 .tabs button[aria-selected=true]{border-color:var(--accent);color:var(--ink)}
@@ -93,6 +94,7 @@
 <p><strong>Звірено 28.12.2026</strong> з чинним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (21)–(23), таблиці 17 і 18, пп. 22.1.5, 22.1.11, 22.1.12. Параметри дощу звірено з таблицею А.1 ДБН В.2.5-75:2013.</p>
 <p><strong>Перевірено частково:</strong> графік K оцифровано з рисунка 1. Чотири точки незалежно зчитав ChatGPT, розбіжність у K до 0,005. Ще 16 точок Claude прочитав повторно, розбіжність до 0,01. Усіх 438 координат графіка це не підтверджує.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel no-print" id="projectContext" aria-label="Контекст розрахунку" hidden></section>
 <section class="panel project-bar no-print" id="projectBar" aria-label="Проєкт" hidden></section>
 <section class="panel no-print" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <div class="tabs" role="tablist" aria-label="Розділи калькулятора"><button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="paneCalc">Розрахунок</button><button id="tabNorm" type="button" role="tab" aria-selected="false" aria-controls="paneNorm" tabindex="-1">Нормативні дані</button></div>
@@ -205,7 +207,8 @@
 <script src="../assets/roof-runoff-core.js"></script>
 <script src="../assets/places.js"></script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-calculator.js?v=140aeb89"></script>
+<script src="../assets/projects-context.js?v=0645be14"></script>
+<script src="../assets/projects-calculator.js?v=368702bb"></script>
 <script src="../assets/projects-roof-runoff.js?v=176b68a9"></script>
 <script>
 (() => {
@@ -298,6 +301,8 @@ function calculateAll() {
 
 /* ---------- Збереження в браузері ---------- */
 
+// Панель «Контекст розрахунку», якщо її файл завантажено.
+let projectContext = null;
 let lastSaved = null, storageProblem = "", printProblem = "", onSheetChange = () => {};
 function restore(raw) {
   const x = JSON.parse(raw), text = (v, max = 240) => (typeof v === "string" ? v.slice(0, max) : ""), number = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -423,7 +428,10 @@ function drawPlace() {
   const place = (text, buttons) => drawNote("placeNote", moved + text, buttons);
   $("placeNote").classList.toggle("moved", Boolean(moved));
   const used = site && !site.failed && [site.target, ...site.options].find((o) => o?.city && recordKey(o.city) === now);
-  if (!site) drawNote("placeNote", "");
+  // Вибраний проєкт місця не має, а дощ узято для місця іншого проєкту: кажемо прямо, числа лишаються.
+  const astray = !site && origin && origin.place !== "own" && projectContext?.current().mode === "project";
+  if (astray) $("placeNote").classList.add("moved");
+  if (!site) drawNote("placeNote", astray ? `Для вибраного проєкту місце будівництва не задано. Параметри дощу в розрахунку взято для «${origin.name}». Перевірте, чи вони підходять: числа не змінено.` : "");
   else if (site.failed) drawNote("placeNote", site.failed);
   else if (used && here && (!used.note || used.note === rain.note)) place(`Місце будівництва: ${site.name}. ${used.note || "Параметри дощу взято для цього місця."}`);
   else if (state.mode === "manual" && here) place(`Місце будівництва: ${site.name}. Параметри дощу для нього введено вручну.`, site.target ? [take(site.target, `Взяти: ${site.target.title}`)] : []);
@@ -446,6 +454,12 @@ function fromAddress() {
   const [lat, lon] = (params.get("point") ?? "").split(",").map(Number), point = params.has("point") && inUkraine({ lat, lon }) ? { lat, lon } : null;
   // Назва об'єкта є в адресі лише тоді, коли місце задано саме для нього.
   usePlace({ code, point, from: params.has("object") ? "object" : params.has("project") ? "project" : "own", choice: (params.get("set") ?? "").split(";").find((x) => x.startsWith("rain-a1:"))?.slice(8) ?? null });
+}
+
+// Місце з панелі контексту: проєкту, об'єкта або вибране на карті. Уже введений дощ від цього не змінюється.
+function fromContext({ place }) {
+  if (place) usePlace({ code: place.code, point: inUkraine(place.point) ? place.point : null, from: place.from, choice: place.decisions.find((x) => x.id === "rain-a1")?.value ?? null });
+  else { siteTurn++; site = null; render(); }
 }
 
 /* ---------- Форма ---------- */
@@ -597,6 +611,7 @@ const FORMULAS = [
   { no: "22", eq: M.i("r") + M.o("=") + M.f(M.i("K") + M.o("·") + M.n("q", 20), M.m("10 000")), where: [["r", "мінімальна розрахункова інтенсивність дощу, л/(с·м²)"], ["K", "коефіцієнт за рисунком 1 залежно від n та B; враховує дощі, коротші за 20 хвилин"], [M.n("q", 20), "інтенсивність дощу тривалістю 20 хвилин за P = 1 рік, л/(с·га)"]] },
   { no: "23", eq: M.i("B") + M.o("=") + M.f(M.m(100) + M.o("·") + M.p(M.i("L"), M.m(2)), M.i("I") + M.o("·") + `<msubsup><mi>q</mi><mn>20</mn><mn>1,5</mn></msubsup>`), where: [["B", "параметр для рисунка 1"], ["L", "довжина, на якій вода рухається по покрівлі від гребеня до розжолобка або жолоба, по меншій стороні, м"], ["I", "середній ухил поверхні покрівлі, %"], ["n", "параметр з таблиці А.1 ДБН В.2.5-75; для P = 1 рік це n₃"]] },
 ];
+const projectName = () => projectContext?.current().project?.name ?? "";
 const problemOf = (all) => {
   const open = all.list.filter((e) => !e.ready);
   if (!open.length) return "";
@@ -609,7 +624,7 @@ const rainText = (rain) => (rain.manual ? `${esc(rainPlace(rain))}. Ручне �
 const STATES = { ok: R.INLETS_OK, warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
 
 function tablePage(all) {
-  return `<section class="page landscape">${reportHead("Дощовий стік з покрівлі. Таблиця результатів")}${state.objectName.trim() ? `<p><b>Об’єкт:</b> ${esc(state.objectName.trim())}</p>` : ""}<p><b>Параметри дощу:</b> ${rainText(all.rain)} q₂₀ = ${fmt(all.rain.q20)} л/(с·га), n₃ = ${fmt(all.rain.n, 4)}, P = 1 рік.</p>
+  return `<section class="page landscape">${reportHead("Дощовий стік з покрівлі. Таблиця результатів")}${projectName() ? `<p><b>Проєкт:</b> ${esc(projectName())}</p>` : ""}${state.objectName.trim() ? `<p><b>Об’єкт:</b> ${esc(state.objectName.trim())}</p>` : ""}<p><b>Параметри дощу:</b> ${rainText(all.rain)} q₂₀ = ${fmt(all.rain.q20)} л/(с·га), n₃ = ${fmt(all.rain.n, 4)}, P = 1 рік.</p>
 <table><thead><tr><th>№</th><th>Зона</th><th>F<sub>к</sub>, м²</th><th>F<sub>ст</sub>, м²</th><th>F, м²</th><th>L, м</th><th>I, %</th><th>k<sub>R</sub></th><th>B</th><th>K</th><th>r, л/(с·м²)</th><th>Q, л/с</th><th>Зауваження</th></tr></thead><tbody>${all.list.map((e, i) => `<tr><td>${i + 1}</td>${cells(e)}</tr>`).join("")}</tbody><tfoot>${foot(all, 1).replace('colspan="3"', 'colspan="4"')}</tfoot></table>
 <p>F = F<sub>к</sub> + 0,30·F<sub>ст</sub>; B = 100·L²/(I·q₂₀<sup>1,5</sup>); r = K·q₂₀/10 000; Q = k<sub>R</sub>·F·r. ДБН В.2.5-64:2012 зі Зміною № 1, пп. 22.1.10 і 22.1.12. K зчитано з рисунка 1, похибка близько ±0,02. Таблиця визначає лише витрату. Розрахунок не перевіряє: ${R.NOT_CHECKED.join("; ")}.</p>
 <div class="outcome">${totalText(all)}${all.list.some((e) => e.notes.some((n) => n.state !== "info" && n.state !== "ok")) || all.twins.length ? " До розрахунку є зауваження, їх наведено в пояснювальній записці." : ` ${R.NO_REMARKS}.`}</div></section>`;
@@ -632,7 +647,7 @@ function notePage(all) {
   const eqs = FORMULAS.map((f) => `<div class="eq"><math display="block">${f.eq}</math><span class="no">(${f.no})</span></div>`).join("");
   const symbols = FORMULAS.flatMap((f) => f.where).map(([s, text]) => `<div><math><mrow>${s.includes("<") ? s : M.i(s)}</mrow></math> — ${text};</div>`).join("").replace(/;<\/div>$/, ".</div>");
   const sections = [
-    ["Загальні відомості", `<p>Розрахункова витрата дощових вод з покрівлі для внутрішніх водостоків.${state.objectName.trim() ? ` <b>Об’єкт:</b> ${esc(state.objectName.trim())}.` : ""} <b>Водозбірних зон:</b> ${list.length}.</p>`],
+    ["Загальні відомості", `<p>Розрахункова витрата дощових вод з покрівлі для внутрішніх водостоків.${projectName() ? ` <b>Проєкт:</b> ${esc(projectName())}.` : ""}${state.objectName.trim() ? ` <b>Об’єкт:</b> ${esc(state.objectName.trim())}.` : ""} <b>Водозбірних зон:</b> ${list.length}.</p>`],
     ["Параметри дощу", `<table><tbody>${rows.map(([k, v]) => `<tr><td style="width:34%">${k}</td><td>${v}</td></tr>`).join("")}</tbody></table>`],
     ["Методика", `<p>ДБН В.2.5-64:2012 зі Зміною № 1, п. 22.1.10. Номери формул з ДБН.</p><div class="book eqs">${eqs}</div><div class="symbols">${symbols}</div><p>K зчитано з оцифрованого рисунка 1 з двома знаками після коми, між сусідніми ізолініями пропорційно до B. Похибка близько ±0,02. Поза межами рисунка K не визначається.</p>`],
     ["Розрахунок зон", list.map(zoneBlock).join("") + (list.length > 1 && all.known.length ? `<p><b>Уся покрівля:</b> <span class="fx">Q<sub>Σ</sub> = ${all.known.map((e) => fmt(e.result.Q)).join(" + ")} = <b>${fmt(all.total)} л/с</b></span>${all.complete ? "" : ". Це сума лише тих зон, для яких визначено K."}</p>` : "")],
@@ -692,15 +707,16 @@ city.addEventListener("blur", () => { closeList(); city.value = state.rain ? cit
 $("cityList").addEventListener("pointerdown", (event) => event.preventDefault());
 $("cityList").addEventListener("click", (event) => { const li = event.target.closest("[data-i]"); if (li) choose(Number(li.dataset.i)); });
 
-const hasData = () => Boolean(state.objectName || state.zones.length > 1 || state.zones.some((z) => TEXT_FIELDS.slice(1).some((f) => z[f]) || z.walls));
-$("reset").addEventListener("click", () => { if (hasData() && !confirm(PROJECT_MODE ? "Прибрати всі зони з розрахунку? Збережені редакції лишаться." : "Прибрати всі зони й почати новий розрахунок? Дані цієї покрівлі буде видалено з браузера.")) return; const { objectName } = state; state = emptyState(); if (PROJECT_MODE) state.objectName = objectName; explore.own = false; $("inletDetails").open = false; fillForm(); changed(); });
+// Назва, яку підставлено з вибраного об'єкта, введеними даними не вважається.
+const hasData = () => Boolean((state.objectName && state.objectName !== projectContext?.current().object) || state.zones.length > 1 || state.zones.some((z) => TEXT_FIELDS.slice(1).some((f) => z[f]) || z.walls));
+$("reset").addEventListener("click", () => { if (hasData() && !confirm(PROJECT_MODE ? "Прибрати всі зони з розрахунку? Збережені редакції лишаться." : "Прибрати всі зони й почати новий розрахунок? Дані цієї покрівлі буде видалено з браузера.")) return; const { objectName } = state; state = emptyState(); if (PROJECT_MODE) state.objectName = objectName; explore.own = false; $("inletDetails").open = false; fillForm(); changed(); projectContext?.renewName(); });
 $("example").addEventListener("click", () => {
   const kyiv = cities?.find((c) => c.name === "Київ");
   if (!kyiv || hasData() && !confirm("Замінити введені дані прикладом?")) return;
   const { find, ...city } = kyiv, rain = { ...city, note: "", verified: RAIN_SET.verified }, zone = (name, roofArea, walls, wallArea, length, slope) => ({ ...newZone(name), roofArea, walls, wallArea, length, slope, risk: "flat" });
   const zones = [zone("Основна покрівля", "1200", "no", "", "24", "2"), zone("Покрівля прибудови", "180", "yes", "96", "7,5", "3")];
   state = { ...emptyState(), rain, objectName: PROJECT_MODE ? state.objectName : "", zones, active: zones[0].id }; explore.own = false;
-  fillForm(); changed();
+  fillForm(); changed(); projectContext?.renewName();
 });
 $("printTable").addEventListener("click", () => print("table"));
 $("printNote").addEventListener("click", () => print("note"));
@@ -768,8 +784,9 @@ if (!PROJECT_MODE && !COMPARE_MODE) load();
 $("objectDetails").hidden = PROJECT_MODE;
 fillForm(); render();
 const citiesReady = COMPARE_MODE ? null : loadCities().then(render);
+if (typeof VKProjects !== "undefined" && typeof VKProjectContext !== "undefined" && !COMPARE_MODE) projectContext = VKProjectContext.connect({ page: "roof-runoff", saves: true, usesPlace: true, reportField: "objectName", onChange: fromContext });
 if (typeof VKProjects !== "undefined" && typeof VKRoofRunoff !== "undefined") VKRoofRunoff.connect({
-  COMPARE_MODE, PROJECT_MODE, CALC_VERSION, METHOD_VERSION: R.METHOD_VERSION, projectSheet: null,
+  COMPARE_MODE, PROJECT_MODE, CALC_VERSION, METHOD_VERSION: R.METHOD_VERSION, projectSheet: null, context: projectContext,
   getHistory: records, setRecords, showProject, notices: () => calculateAll().twins, keepSaved: (keep) => { if (!keep) for (const z of state.zones) z.saved = null; },
   captureInputs: () => activeRecord().inputs, editingKey: () => active().itemId ?? null, formChanged: () => false, markFormClean() {}, stopEditing() {}, addToSheet() {},
   startEditing(itemId) { state.active = (state.zones.find((z) => z.itemId === itemId) ?? state.zones[0]).id; fillForm(); render(); },
@@ -778,7 +795,8 @@ if (typeof VKProjects !== "undefined" && typeof VKRoofRunoff !== "undefined") VK
   suggestedObject: () => state.objectName.trim(), watch: (f) => { onSheetChange = f; }, formatNumber: sig,
 });
 else if (PROJECT_MODE) { $("projectBar").textContent = "Не вдалося завантажити модуль проєктів. Оновіть сторінку. Збережені розрахунки не змінено."; $("projectBar").hidden = false; }
-if (!PROJECT_MODE && !COMPARE_MODE) { addEventListener("hashchange", fromAddress); fromAddress(); }
+// З панеллю контексту адресу читає вона.
+if (!PROJECT_MODE && !COMPARE_MODE && !projectContext) { addEventListener("hashchange", fromAddress); fromAddress(); }
 })();
 </script>
 </body></html>

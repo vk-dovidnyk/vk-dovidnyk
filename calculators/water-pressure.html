@@ -200,6 +200,7 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 <p><strong>Звірено 26.12.2026</strong> з офіційним текстом ДБН В.2.5-74:2013 зі Зміною №1: формули (К.1) і (К.2), коефіцієнти таблиці К.1, межі швидкості таблиці 36 для насосних станцій.</p>
 <p><strong>Ще не звірено:</strong> розміри труб PE і сталі зі стандартами, рядок за рядком. Перевіряйте діаметр і товщину стінки за документацією на трубу.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel no-print" id="projectContext" aria-label="Контекст розрахунку" hidden></section>
 <section class="panel project-bar" id="projectBar" aria-label="Проєкт" hidden></section>
 <section class="panel" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <div class="work">
@@ -842,7 +843,9 @@ function reportFormulas(c){
 }
 // Шрифт формул завантажуємо заздалегідь, щоб він був готовий до друку.
 if(!COMPARE_MODE)document.fonts.load('16px "STIX Two Math"','iλ');
-function reportBrand(title){return '<div class="report-brand"><div class="report-brand-main"><img src="../assets/brand-mark.svg" alt="" class="report-logo"><div><strong>ВК / ЗВК Довідник</strong><div class="report-sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div></div><div class="report-sub report-meta">Калькулятор: версія '+CALC_VERSION+'<br>Методика: версія '+METHOD_VERSION+'<br>Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</div></div><h1>'+title+'</h1>'}
+function reportBrand(title){return '<div class="report-brand"><div class="report-brand-main"><img src="../assets/brand-mark.svg" alt="" class="report-logo"><div><strong>ВК / ЗВК Довідник</strong><div class="report-sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div></div><div class="report-sub report-meta">Калькулятор: версія '+CALC_VERSION+'<br>Методика: версія '+METHOD_VERSION+'<br>Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</div></div><h1>'+title+'</h1>'+reportContext()}
+// Проєкт і об’єкт з панелі контексту. Без проєкту звіт такий, як був.
+function reportContext(){const list=projectContext?.lines()??[];return list.length?'<p class="report-context">'+list.map(([k,v])=>'<b>'+k+':</b> '+reportSafe(v)).join(' · ')+'</p>':''}
 const reportSig=v=>Number.isFinite(v)?Number(v.toPrecision(5)).toLocaleString('uk-UA',{maximumFractionDigits:10}).replace('-','−'):'—';
 const reportSafe=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const reportText=v=>String(v).replace(/<[^>]*>/g,'');
@@ -948,12 +951,15 @@ run();markFormClean();
 </script>
 <script src="../assets/site.js"></script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-calculator.js?v=140aeb89"></script>
+<script src="../assets/projects-context.js?v=0645be14"></script>
+<script src="../assets/projects-calculator.js?v=368702bb"></script>
 <script src="../assets/projects-water-pressure.js?v=cd68ee4e"></script>
 <script>
 // Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно.
 const projectsLoaded=typeof VKProjects!=="undefined"&&typeof VKWaterPressure!=="undefined";
+const projectContext=projectsLoaded&&typeof VKProjectContext!=="undefined"&&!COMPARE_MODE?VKProjectContext.connect({page:"water-pressure",saves:true}):null;
 const projectAdapter=projectsLoaded&&VKWaterPressure.connect({
+ context:projectContext,
  COMPARE_MODE,PROJECT_MODE,CALC_VERSION,METHOD_VERSION,projectSheet,
  result:()=>lastResult,statusText:()=>$("resultIntro").textContent,captureInputs,restoreInputs,formChanged,markFormClean,fieldLabel,
  editingKey:()=>editing?.key??null,startEditing,stopEditing,addToSheet,getHistory,renderHistory,hasInputs,watch:f=>{onSheetChange=f;},

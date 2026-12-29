@@ -90,6 +90,7 @@
 <p><strong>Відкриті питання:</strong> у таблиці А.5 п’ять клітинок калькулятора відрізняються від надрукованих, ще 21 збігається з ДБН, але випадає з ряду, як і по одній клітинці в А.7 та А.9. У таблиці А.8 для одного мешканця надруковано підозріле 9,35 м³/год. Коли розрахунок бере такі числа, він про це попереджає.</p>
 <p><strong>Секундна витрата групових душових</strong> взята з довідника 1990 року, а не з ДБН.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel no-print" id="projectContext" aria-label="Контекст розрахунку" hidden></section>
 <section class="panel project-bar no-print" id="projectBar" aria-label="Проєкт" hidden></section>
 <section class="panel no-print" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <div class="work">
@@ -233,7 +234,7 @@
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/water-consumption-core.js?v=56dda2f4"></script>
-<script src="../assets/water-consumption-report.js?v=01518d04"></script>
+<script src="../assets/water-consumption-report.js?v=907bb319"></script>
 <script>
 const CALC_VERSION = "0.2.0";
 const W = WaterConsumption, R = WaterReport, { esc, fmt } = R, S = W.STREAMS, $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)];
@@ -243,7 +244,9 @@ const OWN = "own";
 const PROJECT_MODE = /^#(calculation|draft)=/.test(location.hash);
 let data = null, items = [], seq = 1, kind = "consumer", editing = null, shot = null;
 // Заповнює блок «Кліматичний район за місцем» у кінці сторінки: опис району й чи можна за ним рахувати.
-let climateOrigin = () => "", climateAllowed = () => true, allowClimate = () => {}, placeOf = () => null, restoreSite = () => {}, showPlace = () => {};
+let climateOrigin = () => "", climateAllowed = () => true, allowClimate = () => {}, placeOf = () => null, restoreSite = () => {}, showPlace = () => {}, contextPlace = () => {}, addressPlace = () => {};
+// Панель «Контекст розрахунку», якщо її файл завантажено.
+let projectContext = null;
 // record.saved — запис зі збереженої редакції: доки введене не змінено, показуємо й друкуємо саме його числа. sets — відбитки файлів бібліотеки.
 let record = { itemId: crypto.randomUUID?.(), saved: null }, sets = Object.values(W.DATASETS).map((x) => ({ ...x, sha256: null })), lastInputs = "", onSheetChange = () => {};
 
@@ -508,7 +511,7 @@ const FORMULAS = [
 ];
 $("book").innerHTML = Calc.formulas(FORMULAS);
 const printBook = `<div class="book eqs">${FORMULAS.map((f) => `<div class="eq"><math display="block">${f.eq}</math><span class="no">(${f.no})</span></div>`).join("")}</div><div class="symbols">${FORMULAS.flatMap((f) => f.where).map(([s, text]) => `<div><math><mrow>${s.includes("<") ? s : M.i(s)}</mrow></math> — ${text};</div>`).join("").replace(/;<\/div>$/, ".</div>")}</div>`;
-const fillReport = (mode) => { $("printReportRoot").innerHTML = shot ? R.html(shot, mode, printBook) : ""; $("printReportRoot").setAttribute("aria-hidden", "false"); };
+const fillReport = (mode) => { $("printReportRoot").innerHTML = shot ? R.html({ ...shot, project: projectContext?.current().project?.name ?? "" }, mode, printBook) : ""; $("printReportRoot").setAttribute("aria-hidden", "false"); };
 async function openReport(mode) {
   if (!items.length || !shot) { say("Спершу додайте споживачів: звіт порожній.", "bad"); $("addState").scrollIntoView({ block: "center" }); return; }
   fillReport(mode);
@@ -559,10 +562,11 @@ const dataReady = load();
   'use strict';
   const ROW={I:'1',II:'2','IIIА':'3','IIIБ':'3',IV:'4'}; // Району V у таблицях А.1 і А.2 немає.
   const field=$('climate'),FAILED='Не вдалося завантажити довідник. Перевірте з’єднання або виберіть район самі.';
-  let site=null,target=null,turn=0,typing;
+  // byContext — місце підставила панель контексту; touched — район у полі змінила людина.
+  let site=null,target=null,turn=0,typing,byContext=false,touched=false,setting=false;
   const say=text=>{$('siteStatus').textContent=text};
   const button=(text,onclick,className='btn')=>{const b=document.createElement('button');b.type='button';b.className=className;b.textContent=text;b.onclick=onclick;return b};
-  const setRow=row=>{if(field.value!==row){field.value=row;field.dispatchEvent(new Event('change'))}else render()};
+  const setRow=row=>{if(field.value!==row){field.value=row;setting=true;field.dispatchEvent(new Event('change'));setting=false}else render()};
   const rowName=row=>field.querySelector(`option[value="${row}"]`).textContent;
   climateOrigin=()=>site?.row?(field.value===site.row?` за місцем: ${site.place.name}, район ${site.zone}, ${site.engineer?'вибрано інженером':'за схематичною картою'}, ${site.basis} (${site.standard})`:', змінено вручну'):site?`; для місця ${site.place.name} ${site.zone?`район ${site.zone}, норм для нього немає`:'район не визначено'}${site.manual?'; розрахувати за цим районом вирішив інженер':''}`:'';
   // Район V або не визначений: без рішення інженера не рахуємо, район сусіднього місця не підставляємо.
@@ -591,8 +595,9 @@ const dataReady = load();
     if(site.row)setRow(site.row);else render();
     drawSite();
   }
-  async function useSite(place,{point=null,choice=null,from='own'}={}){
+  async function useSite(place,{point=null,choice=null,from='own',context=false}={}){
     const own=++turn;
+    byContext=context;touched=false;
     let trait;
     try{[trait]=await VKPlaces.profile(place.code,{point,ids:['arch-climate']})}catch{return say(FAILED)}
     if(own!==turn)return;
@@ -613,29 +618,38 @@ const dataReady = load();
     if(site)VKPlaces.profile(saved.code,{point:saved.point,ids:['arch-climate']}).then(([trait])=>{if(own===turn){site.trait=trait;drawSite()}}).catch(()=>{});
   };
   // Місце з картки проєкту: порівнюємо з тим, для якого взято норми. Самі нічого не підставляємо.
-  let asked=0;
-  showPlace=async({project,labels})=>{
-    const own=++asked,object=project.objectSites?.find(x=>x.object===labels.object)?.site,x=object??project.site;
+  let asked=0,astray=false;
+  showPlace=({project,labels})=>{const object=project.objectSites?.find(x=>x.object===labels.object)?.site;return offerPlace(object??project.site,object?'object':'project')};
+  async function offerPlace(x,from){
+    const own=++asked;
     target=null;drawNote();
     if(!x)return;
     try{
       const [place,[trait]]=await Promise.all([VKPlaces.place(x.code),VKPlaces.profile(x.code,{point:x.point,ids:['arch-climate']})]),choice=x.decisions.find(d=>d.id==='arch-climate')?.value??null,[first]=trait.found;
       if(own!==asked||!place)return;
       const engineer=first?.status!=='confirmed';
-      target={place,name:VKPlaces.label(place),point:x.point,choice,from:object?'object':'project',zone:engineer?trait.found.find(y=>y.value===choice)?.value??null:first.value};
+      target={place,name:VKPlaces.label(place),point:x.point,choice,from,zone:engineer?trait.found.find(y=>y.value===choice)?.value??null:first.value};
       drawNote();
     }catch{if(own===asked){target={failed:true};drawNote()}}
+  }
+  // Місце вибраного проєкту чи об'єкта. У порожній розрахунок його підставляємо, а введене лише порівнюємо й пропонуємо кнопку.
+  contextPlace=async({mode,place})=>{
+    astray=false;
+    if(!place){asked++;target=null;astray=mode==='project';return drawNote()}
+    if(place.from==='own'||(!items.length&&!touched&&(!site||byContext))){asked++;target=null;drawNote();return takePlace(place)}
+    return offerPlace(place,place.from);
   };
   const spot=p=>p?`${p.lat};${p.lon}`:'',district=zone=>zone?`район ${zone}`:'кліматичний район не визначено';
   function drawNote(){
     const box=$('placeNote'),same=site&&target&&!target.failed&&site.place.code===target.place.code&&spot(site.point)===spot(target.point)&&site.zone===target.zone,where=target?.from==='object'?'для об’єкта':'у проєкті';
     let text='',take='';
-    if(target?.failed)text='Місце з проєкту не перевірено: не вдалося завантажити довідник місць. Збережених чисел це не змінює.';
+    if(astray&&site&&site.from!=='own')text=`Для вибраного проєкту місце будівництва не задано. Норми в розрахунку взято для «${site.name}», ${district(site.zone)}. Перевірте, чи вони підходять: числа не змінено.`;
+    else if(target?.failed)text='Місце з проєкту не перевірено: не вдалося завантажити довідник місць. Збережених чисел це не змінює.';
     else if(same)text=`Місце будівництва: ${target.name}, ${district(target.zone)}. Норми взято для цього місця.`;
     else if(target&&!site){text=`Місце будівництва ${where}: ${target.name}, ${district(target.zone)}. У розрахунку місця не записано, норми взято для району ${rowName(field.value)}.`;take='Взяти це місце'}
     else if(target){text=`${site.from==='own'?'Місце в розрахунку інше, ніж у проєкті':'Місце змінилося'}. Норми в розрахунку взято для «${site.name}», ${district(site.zone)}, а тепер ${where} вказано «${target.name}», ${district(target.zone)}${site.place.code===target.place.code&&spot(site.point)!==spot(target.point)?', інша точка будівництва':''}. Числа розрахунку не змінено.`;take='Взяти нове місце'}
     const key=text+take;
-    box.hidden=!text;box.classList.toggle('moved',!!take&&!!site);
+    box.hidden=!text;box.classList.toggle('moved',!!site&&(!!take||astray&&!!text));
     if(box.dataset.key===key)return;
     box.dataset.key=key;
     const p=document.createElement('p'),row=document.createElement('div');p.textContent=text;row.className='actions';
@@ -657,29 +671,36 @@ const dataReady = load();
   }
   $('siteSearch').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(find,250)});
   $('siteSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find(true)}});
-  field.addEventListener('change',()=>{if(site&&!site.row&&!site.manual){site.manual=true;render()}drawSite()});
+  field.addEventListener('change',()=>{if(!setting)touched=true;if(site&&!site.row&&!site.manual){site.manual=true;render()}drawSite()});
   // Місце з проєкту або з карти приходить в адресі після #, тому на сервер не надсилається.
   async function fromAddress(){
     const params=new URLSearchParams(location.hash.slice(1)),code=params.get('place');
     if(!code)return;
     const [lat,lon]=(params.get('point')??'').split(',').map(Number),point=params.has('point')&&Math.abs(lat-48)<8&&Math.abs(lon-31)<13?{lat,lon}:null;
     const choice=(params.get('set')??'').split(';').find(x=>x.startsWith('arch-climate:'))?.slice(13)??null;
-    $('siteMore').open=true;
-    try{const place=await VKPlaces.place(code);if(place)await useSite(place,{point,choice,from:params.has('object')?'object':params.has('project')?'project':'own'});else say('Пункту за цією адресою немає в довіднику. Знайдіть його за назвою.')}catch{say(FAILED)}
+    return takePlace({code,point,decisions:[{id:'arch-climate',value:choice}],from:params.has('object')?'object':params.has('project')?'project':'own'});
   }
-  addEventListener('hashchange',fromAddress);
-  fromAddress();
+  async function takePlace({code,point,decisions,from}){
+    const choice=decisions.find(x=>x.id==='arch-climate')?.value??null,inside=point&&Math.abs(point.lat-48)<8&&Math.abs(point.lon-31)<13?{lat:point.lat,lon:point.lon}:null;
+    $('siteMore').open=true;
+    try{const place=await VKPlaces.place(code);if(place)await useSite(place,{point:inside,choice,from,context:true});else say('Пункту за цією адресою немає в довіднику. Знайдіть його за назвою.')}catch{say(FAILED)}
+  }
+  // Адресу читає панель контексту. Якщо її немає, місце беремо звідти самі.
+  addressPlace=()=>{addEventListener('hashchange',fromAddress);fromAddress()};
 })();
 </script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-calculator.js?v=140aeb89"></script>
+<script src="../assets/projects-context.js?v=0645be14"></script>
+<script src="../assets/projects-calculator.js?v=368702bb"></script>
 <script src="../assets/projects-water-consumption-dbn-64.js?v=23c63a3f"></script>
 <script>
+if (typeof VKProjects !== "undefined" && typeof VKProjectContext !== "undefined") projectContext = VKProjectContext.connect({ page: "water-consumption", saves: true, usesPlace: true, reportField: "objectName", onChange: (x) => contextPlace(x) });
+else addressPlace();
 // Збереження в «Проєкти». Якщо ці файли не завантажилися, калькулятор працює як звичайно, лише без кнопки збереження.
 if (typeof VKProjects !== "undefined" && typeof VKWaterConsumption !== "undefined") {
   const records = () => [{ ...record, inputs: inputsNow(), shot, sets }], item = () => VKWaterConsumption.SPEC.toItem(records()[0], host);
   const host = {
-    COMPARE_MODE: false, PROJECT_MODE, CALC_VERSION, METHOD_VERSION: W.METHOD_VERSION, projectSheet: null, getHistory: records, sets: () => sets,
+    COMPARE_MODE: false, PROJECT_MODE, CALC_VERSION, METHOD_VERSION: W.METHOD_VERSION, projectSheet: null, context: projectContext, getHistory: records, sets: () => sets,
     setRecords([{ itemId, inputs, saved = null }]) {
       record = { itemId, saved };
       items = JSON.parse(JSON.stringify(inputs.items)); seq = 1 + Math.max(0, ...items.map((x) => Number(/^i(\d+)$/.exec(x.id)?.[1] ?? 0)));

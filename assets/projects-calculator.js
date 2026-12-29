@@ -22,6 +22,7 @@
 //   spec.reasonsOf(item, host)      чому збережені числа могли розійтися, крім змін версії калькулятора
 //   host.recalculate(item)          перераховує збережений запис чистою функцією, тому ізольована копія сторінки не потрібна: { ok, unsupported, results, checks, status }.
 //                                   Тоді порівняння виконується за кожного відкриття, а сторінка й далі показує збережені числа, доки користувач не візьме поточних
+//   host.context                    панель «Контекст розрахунку» (assets/projects-context.js): вибрані на ній проєкт і об'єкт пропонуються у вікні збереження
 //   host.suggestedObject()          назва об'єкта, якою заповнити вікно збереження
 const VKProjectCalculator = (() => {
   "use strict";
@@ -207,6 +208,9 @@ const VKProjectCalculator = (() => {
     };
     const adapter = createAdapter(host, editor, spec);
     if (host.projectSheet) host.projectSheet.save = (records) => editor.setItems(records.map(itemOf));
+
+    // Проєкт і об'єкт відкритого запису: їх показують панель контексту й сама сторінка.
+    function showProject(project, labels) { host.context?.show({ project, object: labels.object }); host.showProject?.({ project, labels }); }
 
     const openStore = () => storePromise ??= VKProjects.open({
       onBlocked: (message) => { state.notice = message; render(); },
@@ -397,7 +401,7 @@ const VKProjectCalculator = (() => {
       const { items } = await store.getSnapshot(revision.id);
       Object.assign(state, { project, calculation, revision, baseItems: items, labels: { title: calculation.title, object: calculation.object, system: calculation.system } });
       editor.setItems(items);
-      host.showProject?.({ project, labels: state.labels });
+      showProject(project, state.labels);
       // Єдину ділянку одразу показуємо у формі: тоді на екрані видно її дані й результат.
       host.markFormClean();
       if (!spec.live && items.length === 1 && items[0].inputs) host.startEditing(items[0].itemId, true);
@@ -422,7 +426,7 @@ const VKProjectCalculator = (() => {
       const draft = await store.continueDraft(id), { project } = await store.getProject(draft.projectId);
       state.project = project;
       state.labels = { title: draft.calculationTitle, object: draft.object, system: draft.system };
-      host.showProject?.({ project, labels: state.labels });
+      showProject(project, state.labels);
       if (draft.calculationId) { const { calculation } = await store.getCalculation(draft.calculationId); state.calculation = calculation; }
       await applyDraft(store, draft);
       setAddress();
@@ -474,8 +478,8 @@ const VKProjectCalculator = (() => {
 
     const dialog = $("saveDialog"), NEW_PROJECT = "new";
     let mode = "new", busy = false;
-    // Калькулятор відкрито з картки проєкту: у вікні збереження одразу пропонуємо цей проєкт і об'єкт.
-    const address = new URLSearchParams(location.hash.slice(1)), asked = { project: address.get("project"), object: address.get("object") };
+    // Проєкт і об'єкт, вибрані на панелі контексту: у вікні збереження вони вже стоять. Назва для звіту прив'язки не замінює.
+    const picked = () => { const x = host.context?.current(); return !host.PROJECT_MODE && x?.project ? x : null; };
     const suggestedTitle = () => { const items = editor.items(), title = items.find((x) => x.title)?.title ?? spec.title; return spec.live ? spec.title : items.length > 1 ? `${title}, ${count(items.length)}` : title; };
 
     async function openDialog(kind) {
@@ -486,7 +490,7 @@ const VKProjectCalculator = (() => {
       if (mode !== "revision") {
         const known = state.labels.title;
         $("saveCalculationTitle").value = known ? (mode === "copy" ? `${known}, копія` : known) : suggestedTitle();
-        $("saveObject").value = state.labels.object || asked.object || host.suggestedObject?.() || "";
+        $("saveObject").value = state.labels.object || (picked() ? picked().object : host.suggestedObject?.()) || "";
         $("saveSystem").value = state.labels.system;
         $("saveProjectName").value = "";
       }
@@ -520,7 +524,7 @@ const VKProjectCalculator = (() => {
       try {
         const projects = await (await openStore()).listProjects();
         select.replaceChildren(...projects.map((x) => el("option", { value: x.id }, x.name)), el("option", { value: NEW_PROJECT }, "Новий проєкт…"));
-        const own = projects.find((x) => x.id === (state.project?.id ?? asked.project)) ?? projects[0];
+        const own = projects.find((x) => x.id === (state.project?.id ?? picked()?.project.id)) ?? projects[0];
         select.value = own?.id ?? NEW_PROJECT;
       } catch (error) { showError(error); }
       select.disabled = false;
@@ -594,7 +598,7 @@ const VKProjectCalculator = (() => {
       if (!host.PROJECT_MODE) return showSaved(project, calculation, revision, replaced);
       const kept = state.calculation && `Попередній розрахунок ${quoted(state.labels.title)} лишився без змін. `;
       Object.assign(state, { project, calculation, revision, baseItems: snapshot.items, draftSavedAt: null, draftError: "", labels: { title: calculation.title, object: calculation.object, system: calculation.system } });
-      host.showProject?.({ project, labels: state.labels });
+      showProject(project, state.labels);
       state.notice = `Збережено як новий розрахунок, редакція ${revision.number}. ${kept || ""}`.trim() + replacedNote(replaced);
       setAddress();
       await takeLock();
@@ -605,6 +609,7 @@ const VKProjectCalculator = (() => {
     function keepUnfinished() { clearTimeout(draftTimer); draftTimer = setTimeout(writeDraft, 0); }
     // Звичайна відомість лишається на місці; розрахунок у проєкті відкривається окремою дією.
     function showSaved(project, calculation, revision, replaced) {
+      host.context?.reload();
       $("projectSaved").replaceChildren(line("", `Збережено, редакція ${revision.number}: ${count(revision.summary.itemCount)}. Проєкт `, projectLink(project, quoted(project.name)), `, розрахунок ${quoted(calculation.title)}.${replacedNote(replaced)}`),
         button("Відкрити розрахунок у проєкті", () => {
           if (host.formChanged() && !confirm("Ділянку у формі не додано до відомості, і вона зникне. Відкрити розрахунок?")) return;
