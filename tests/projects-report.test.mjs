@@ -17,7 +17,7 @@ const ORIGIN = "https://projects.test", PAGE = ORIGIN + "/projects.html";
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
 const LONG = "Щ".repeat(120);
 const snapshots = (name) => JSON.parse(read(`tests/data/projects/${name}.vk-project.json`)).payload.revisions.map((x) => x.snapshot);
-const [one, two] = snapshots("zrazok-v1"), [sewer] = snapshots("zrazok-kanalizatsiia-v1");
+const [one, two] = snapshots("zrazok-v1"), [sewer] = snapshots("zrazok-kanalizatsiia-v1"), [roof] = snapshots("zrazok-pokrivlia-v1");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 let browser, context, requests, errors;
 
@@ -179,7 +179,7 @@ test("самопливна каналізація: параметри з пох�
 });
 
 test("підстановки: якщо порахувати записаний вираз, виходить записаний результат", async () => {
-  const page = await project([calc("Вода", two), calc("Стоки", sewer)]);
+  const page = await project([calc("Вода", two), calc("Стоки", sewer), calc("Дощ", roof)]);
   await report(page, "note");
   // Незалежний обчислювач записаного тексту: степені, корені, логарифм і десяткові коми.
   const digits = "⁰¹²³⁴⁵⁶⁷⁸⁹", value = (text) => {
@@ -196,13 +196,82 @@ test("підстановки: якщо порахувати записаний �
   let checked = 0;
   for (const [name, substitution, result] of rows) {
     // Без обчислення: перша витрата лише переводиться в м³/с, а нижче — «не визначено» й «не враховано».
-    if (/ л\/с$|^не /.test(substitution)) continue;
+    if (/ л\/с$|^не |ізолініями/.test(substitution)) continue;
     const parts = substitution.split(" = "), written = value(parts.at(-1)), expected = value(result.match(/^[−\d][\d ]*(?:,\d+)?(?:·10⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/)[0]);
     const inverse = parts[0].startsWith("1/√"), actual = inverse ? 1 / written ** 2 : written;
-    assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 2e-3 + 1.1e-3 * (/ м( вод\. ст\.)?$/.test(result) && !/діаметр|радіус/.test(name)), `${name}: ${substitution} → ${actual}, записано ${result}`);
+    assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 2e-3 + 1.1e-3 * (/ м( вод\. ст\.)?$/.test(result) && !/діаметр|радіус/.test(name)) + 5.1e-3 * /^Витрата Q, формула \(21\)/.test(name), `${name}: ${substitution} → ${actual}, записано ${result}`);
     checked++;
   }
   assert.ok(checked > 35, `перевірено підстановок: ${checked}`);
+});
+
+test("дощовий стік з покрівлі: зони, дощ, хід розрахунку й застереження зі знімка, без загального висновку про водостік", async () => {
+  const page = await project([calc("Дах", roof, { object: "Будинок 1" }), calc("Вода", one), calc("Стоки", sewer)]);
+  await report(page);
+  const pages = page.locator("#projectReport .vkr-page"), note = plain(await pages.nth(2).textContent()), sheet = plain(await pages.nth(1).textContent()), cover = plain(await pages.nth(0).textContent());
+  assert.deepEqual((await kinds(page)).map(([x]) => x), ["книжкова", "альбомна", "книжкова", "альбомна", "книжкова", "альбомна", "книжкова"]);
+  has(cover, "5 зон"); has(cover, "Q лише 4 з 5 зон = 91 л/с"); has(cover, "витрату не визначено: 1; не виконано вимоги: 1; перевірити вручну: 1; є застереження: 1");
+  has(sheet, "Параметри дощу: Київ, Північні області, таблиця А.1 ДБН В.2.5-75:2013; q₂₀ = 104 л/(с·га), n₃ = 0,69, P = 1 рік."); has(sheet, "Це не повна витрата з покрівлі."); has(sheet, "У відомості наведено всі зони редакції: 5.");
+  assert.doesNotMatch(note + sheet, /ділян/i);
+  roof.items.forEach((item, i) => {
+    has(note, `Зона ${i + 1} «${item.title}»`);
+    for (const x of item.parameters) { has(note, x.text, x.name); if (x.note) has(note, x.note); }
+    for (const x of item.steps) { has(note, x.title.replace(/[_^]\{(.*?)\}/g, "$1")); has(note, x.substitution.replace(/[_^]\{(.*?)\}/g, "$1")); has(note, x.result); }
+    for (const x of item.checks) for (const part of [x.label, x.title, x.detail, x.source]) has(note, part);
+    has(note, item.status);
+  });
+  has(note, roof.items[4].reading.text);
+  has(note, "Для 3 з 5 зон пропускну здатність воронок не перевірено"); has(note, "Це розрахункова витрата, а не перевірка всього внутрішнього водостоку."); has(note, "DBN64-FIG1");
+  has(note, "Потребують зміни рішення або обґрунтування: Навіс, Довгий скат."); has(note, "Частину вимог треба перевірити вручну: Прибудова.");
+  // Чого розрахунок не перевіряє, сказано і в записці, і під таблицею.
+  for (const x of ["геометрію водозбірної площі та фактичні напрямки стоку", "розташування й фактичне навантаження кожної воронки", "гідравліку жолобів", "пропускну здатність стояків і відвідних трубопроводів", "роботу водостоку при засміченні", "аварійне водовідведення як повноцінну систему"]) { has(note, x); has(sheet, x); }
+  has(note, "Порівняння з паспортною продуктивністю воронок не підтверджує працездатності всієї системи.");
+  has(note, "Паспортна продуктивність за прийнятим розподілом — достатня"); has(note, "за умови рівномірного розподілу витрати");
+  has(sheet, "Не виявлено зауважень у межах реалізованих перевірок"); has(note, "Витрату пораховано. Не виявлено зауважень у межах реалізованих перевірок.");
+  assert.doesNotMatch(note + sheet + cover, /[Зз]ауважень немає|Застережень до даних|У межах паспорта/);
+  assert.doesNotMatch(note, /вимоги ДБН виконано|відповідає (нормам|ДБН)|\bnull\b|undefined|NaN/);
+  await done(page);
+
+  // Окремо таблиця й записка: ті самі числа.
+  const short = await project([calc("Дах", roof)], { name: "Види" });
+  for (const [mode, count, expected] of [["table", 1, "альбомна"], ["note", 2, "книжкова"]]) {
+    await report(short, mode, count);
+    assert.deepEqual((await kinds(short)).map(([x]) => x), ["книжкова", expected]);
+    const text = plain(await short.locator("#projectReport").textContent());
+    for (const item of roof.items) if (item.display.Q) for (const key of ["F", "K", "Q"]) has(text, item.display[key]);
+    await done(short);
+  }
+
+  // Після збереження місце проєкту змінили: титул називає обидва місця, числа лишаються.
+  const at = (code, name) => ({ code, name, category: "", region: "", raion: "", hromada: "", lat: 48.6191, lon: 22.2716, point: null, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] }), rainAt = { ...roof.items[0].inputs.rain, origin: { name: "Ужгород", code: "UA21100230010016545", point: null, place: "project", choice: "confirmed" } };
+  const own = { ...roof, items: roof.items.map((x) => ({ ...x, inputs: { ...x.inputs, rain: rainAt }, rows: [...x.rows, ["Місце, для якого взято дощ", "Ужгород, код КАТОТТГ UA21100230010016545, з картки проєкту"], ["Як визначено параметри дощу", "запис таблиці А.1 однозначно відповідає місцю будівництва"]] })) }, warning = "Місце змінилося. «Дах»: параметри дощу взято для «Ужгород», а в картці проєкту тепер вказано «Бровари». Числа розрахунку відповідають попередньому місцю.";
+  for (const [code, name, expected] of [["UA21100230010016545", "Ужгород", false], ["UA32060050010081797", "Бровари", true]]) {
+    const placed = await project([calc("Дах", own)], { name });
+    await placed.evaluate(async ([name, site]) => { const s = await VKProjects.open(); const { id } = (await s.listProjects()).find((x) => x.name === name), { project } = await s.getProject(id); await s.setSite(id, project.metaVersion, { site }); s.close(); }, [name, at(code, name)]);
+    await placed.reload();
+    await report(placed);
+    assert.equal(plain(await placed.locator("#projectReport .vkr-page").first().textContent()).includes(warning), expected, name);
+    await done(placed);
+  }
+
+  // 24 зони, ручний дощ, однакові зони: дивимося, що нічого не губиться й не виходить за край аркуша.
+  // Редакцію складає сам калькулятор: вигадані тексти сховище не прийняло б.
+  const rain = { ...roof.items[0].inputs.rain, mode: "manual", name: "Селище", currentName: "", region: "", dataset: "", verified: "", source: "Лист гідрометеоцентру", q20Text: "104", nText: "0,69", gamma: null, mr: null, n1: null, n2: null, n4: null };
+  await context.route("**/calculators/roof-runoff.html", (route) => route.fulfill({ contentType: "text/html", body: readFileSync(new URL("calculators/roof-runoff.html", root), "utf8").replace("VKRoofRunoff.connect({", "window.adapter = VKRoofRunoff.connect(window.host = {") }));
+  const maker = await context.newPage();
+  await maker.goto(ORIGIN + "/calculators/roof-runoff.html");
+  const many = await maker.evaluate((list) => { host.setRecords(list); return adapter.createSnapshot(); }, Array.from({ length: 24 }, (_, i) => ({ itemId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, inputs: { ...roof.items[0].inputs, name: `Зона ${i} ${LONG}`.trim(), rain } }))), { items } = many;
+  await maker.close();
+  assert.ok(many.notices.length);
+  const big = await project([calc("Великий дах", many)], { name: "Великий" });
+  await report(big);
+  const text = await textOf(big);
+  for (const x of items) has(text, x.title);
+  has(text, "Селище, введено вручну"); has(text, "Лист гідрометеоцентру"); for (const x of many.notices) has(text, x);
+  assert.doesNotMatch(text, /таблиця А\.1 ДБН В\.2\.5-75:2013; q₂₀/);
+  await big.emulateMedia({ media: "print" });
+  const outside = await big.locator("#projectReport .vkr-page").evaluateAll((all) => all.flatMap((x) => { const edge = x.getBoundingClientRect().right + 1; return [...x.querySelectorAll("*")].filter((y) => y.getBoundingClientRect().right > edge).map((y) => y.textContent.slice(0, 60)); }));
+  assert.deepEqual(outside, []);
 });
 
 test("три види звіту й вибір розрахунків у змішаному проєкті", async () => {

@@ -16,6 +16,7 @@
 .combo li{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1.35}.combo li small{display:block;font-size:13px;color:var(--muted)}
 .combo li[aria-selected=true]{background:var(--tint)}.combo li.none{color:var(--muted);cursor:default}
 .rain-now{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;font-size:14px}.rain-now b{font-weight:600}.rain-now .warn{color:var(--warn)}
+.place-note{padding:10px 12px;border-radius:8px;background:var(--tint);font-size:14px}.place-note p{margin:0;overflow-wrap:anywhere}.place-note .actions{margin-top:8px}.place-note.moved{background:var(--warn-bg)}
 .zone-tabs{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;margin:-3px;padding:3px;overflow-y:auto}
 .zone-tabs button{min-height:var(--field-h);max-width:min(230px,100%);padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:500 14px/1.25 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .zone-tabs button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);font-weight:600}
@@ -70,7 +71,7 @@
  #printReportRoot .outcome{padding:5px 8px;border:1px solid #9eabb3;border-left:3px solid #1b8b88;break-inside:avoid}
  #printReportRoot .kgraph .name{font-size:19px}#printReportRoot .kgraph text:not(.name):not(.axis){font-size:14px}
 }
-.checks .ok::before{content:"У межах паспорта."}
+.checks .ok::before{content:"Паспортна продуктивність за прийнятим розподілом — достатня."}
 </style>
 <script>document.documentElement.classList.add("js")</script></head><body>
 <a class="skip" href="#main">До розрахунку</a>
@@ -92,6 +93,8 @@
 <p><strong>Звірено 28.12.2026</strong> з чинним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (21)–(23), таблиці 17 і 18, пп. 22.1.5, 22.1.11, 22.1.12. Параметри дощу звірено з таблицею А.1 ДБН В.2.5-75:2013.</p>
 <p><strong>Перевірено частково:</strong> графік K оцифровано з рисунка 1. Чотири точки незалежно зчитав ChatGPT, розбіжність у K до 0,005. Ще 16 точок Claude прочитав повторно, розбіжність до 0,01. Усіх 438 координат графіка це не підтверджує.</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel project-bar no-print" id="projectBar" aria-label="Проєкт" hidden></section>
+<section class="panel no-print" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <div class="tabs" role="tablist" aria-label="Розділи калькулятора"><button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="paneCalc">Розрахунок</button><button id="tabNorm" type="button" role="tab" aria-selected="false" aria-controls="paneNorm" tabindex="-1">Нормативні дані</button></div>
 
 <div class="tab" id="paneCalc" role="tabpanel" aria-labelledby="tabCalc">
@@ -111,6 +114,8 @@
 <div class="field full"><label for="manualSource">Звідки взято значення</label><input id="manualSource" type="text" maxlength="240" placeholder="Документ, таблиця, лист гідрометеоцентру"></div>
 </div>
 <p class="rain-now" id="rainNow" hidden></p>
+<div class="place-note" id="placeNote" role="status" hidden></div>
+<div class="place-note" id="rainUpdate" role="status" hidden></div>
 <details class="more" id="rainDetails" hidden><summary>Усі параметри й вибір n</summary><div class="rest" id="rainAll"></div><p class="sheet-note">За п. 22.1.10 ДБН В.2.5-64 q₂₀ беруть для періоду перевищення P = 1 рік. У таблиці А.1 для 1,4 &gt; P ≥ 0,7 діє n₃, тому калькулятор завжди бере n₃.</p></details>
 </div>
 <div class="block" role="group" aria-labelledby="zoneTitle">
@@ -132,7 +137,7 @@
 <div class="field full hint">Витрату зони ділимо між воронками порівну. Якщо вони навантажені по-різному, створіть для них окремі зони.</div>
 </div></details>
 </div>
-<details class="more"><summary>Для звіту <span class="now" id="objectNow"></span></summary><div class="fields"><div class="field full"><label for="objectName">Назва об’єкта</label><input id="objectName" type="text" maxlength="160" placeholder="Необов’язково"></div></div></details>
+<details class="more" id="objectDetails"><summary>Для звіту <span class="now" id="objectNow"></span></summary><div class="fields"><div class="field full"><label for="objectName">Назва об’єкта</label><input id="objectName" type="text" maxlength="160" placeholder="Необов’язково"></div></div></details>
 </section>
 <section class="panel result-panel" id="result">
 <h2>Результат</h2>
@@ -148,8 +153,8 @@
 </div>
 <section class="panel steps-panel" id="stepsPanel" hidden><h2 id="stepsTitle">Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
 <section class="panel history-panel">
-<div class="history-head"><div><h2>Усі зони покрівлі</h2><p id="stored">Дані зберігаються в цьому браузері.</p></div><div class="actions"><button class="btn" id="printTable" type="button">Лише таблиця</button><button class="btn" id="printNote" type="button">Пояснювальна записка</button><button class="btn primary" id="printFull" type="button">Повний звіт у PDF</button></div></div>
-<p class="history-state" id="state" role="status" hidden></p>
+<div class="history-head"><div><h2>Усі зони покрівлі</h2><p id="stored">Дані зберігаються в цьому браузері.</p></div><div class="actions"><button class="btn primary" id="saveToProject" type="button" hidden>Зберегти в проєкт</button><button class="btn" id="printTable" type="button">Лише таблиця</button><button class="btn" id="printNote" type="button">Пояснювальна записка</button><button class="btn" id="printFull" type="button">Повний звіт у PDF</button></div></div>
+<p class="history-state" id="state" role="status" hidden></p><div class="project-saved no-print" id="projectSaved" role="status" hidden></div>
 <div class="table-wrap"><table class="history-table zones-table"><thead><tr><th>Зона</th><th>F<sub>к</sub>,<br>м²</th><th>F<sub>ст</sub>,<br>м²</th><th>F,<br>м²</th><th>L,<br>м</th><th>I,<br>%</th><th>k<sub>R</sub></th><th>B</th><th>K</th><th>r,<br>л/(с·м²)</th><th>Q,<br>л/с</th><th>Зауваження</th><th>Дія</th></tr></thead><tbody id="zonesBody"></tbody><tfoot id="zonesFoot"></tfoot></table></div>
 </section>
 </div>
@@ -192,18 +197,23 @@
 </div>
 </main>
 <a class="quick no-print" id="quick" href="#result" hidden></a>
-<footer>Допоміжний розрахунковий інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта. Версія <span id="calcVersion">0.1.0</span>.</footer>
+<footer>Допоміжний розрахунковий інструмент. Перевіряйте вихідні дані та нормативні вимоги для конкретного об’єкта. Версія <span id="calcVersion">0.2.0</span>.</footer>
 </div></div>
 <div id="printReportRoot" aria-hidden="true"></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/roof-runoff-core.js"></script>
 <script src="../assets/places.js"></script>
+<script src="../assets/projects.js?v=f3231621"></script>
+<script src="../assets/projects-calculator.js?v=603fecfd"></script>
+<script src="../assets/projects-roof-runoff.js?v=176b68a9"></script>
 <script>
 (() => {
 "use strict";
 const $ = (id) => document.getElementById(id), R = RoofRunoff, { M, esc } = Calc, { fmt, sig, k2 } = R;
 const CALC_VERSION = $("calcVersion").textContent, KEY = "vk-roof-runoff-v1", RAIN_SET = VKPlaces.DATASETS.rain;
+// Розрахунок із проєкту має адресу #calculation= або #draft=. Режим порівняння: прихована ізольована копія сторінки, яка лише рахує надіслані зони.
+const COMPARE_MODE = parent !== window && location.hash === "#compare" && new URLSearchParams(location.search).has("compare"), PROJECT_MODE = !COMPARE_MODE && /^#(calculation|draft)=/.test(location.hash);
 const setQuick = Calc.quick($("quick"), $("result"));
 
 /* ---------- Дані ---------- */
@@ -211,7 +221,9 @@ const setQuick = Calc.quick($("quick"), $("result"));
 const TEXT_FIELDS = ["name", "roofArea", "wallArea", "length", "slope", "risk", "inletCount", "inletCapacity", "inletNote"];
 const RAIN_FIELDS = ["gamma", "q20", "mr", "n1", "n2", "n3", "n4"];
 let nextId = 1, cities = null;
-const newZone = (name) => ({ id: nextId++, walls: "", ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, ""])), name });
+// itemId: сталий ID зони в проєкті. saved: запис зі збереженої редакції, діє, доки введене не змінено.
+const newItemId = () => crypto.randomUUID?.();
+const newZone = (name) => ({ id: nextId++, itemId: newItemId(), saved: null, walls: "", ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, ""])), name });
 const freeName = () => { let i = 1; while (state.zones.some((z) => z.name === `Зона ${i}`)) i++; return `Зона ${i}`; };
 const emptyState = () => { const zone = newZone("Зона 1"); return { mode: "table", rain: null, manual: { name: "", q20: "", n: "", source: "" }, objectName: "", zones: [zone], active: zone.id }; };
 let state = emptyState();
@@ -286,17 +298,20 @@ function calculateAll() {
 
 /* ---------- Збереження в браузері ---------- */
 
-let lastSaved = null, storageProblem = "", printProblem = "";
+let lastSaved = null, storageProblem = "", printProblem = "", onSheetChange = () => {};
 function restore(raw) {
   const x = JSON.parse(raw), text = (v, max = 240) => (typeof v === "string" ? v.slice(0, max) : ""), number = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   if (!x || !Array.isArray(x.zones) || !x.zones.length) throw new Error("немає зон");
+  // Походження дощу з'явилося пізніше: у старих записах його немає, пошкоджене не беремо.
+  const origin = (o) => (o && ["project", "object", "own"].includes(o.place) && ["confirmed", "engineer", "manual"].includes(o.choice) && (o.code === null || /^UA\d{17}$/.test(o.code)) && (o.code !== null || o.place === "own")
+    ? { origin: { name: text(o.name), code: o.code, point: o.code && inUkraine(o.point) ? { lat: o.point.lat, lon: o.point.lon } : null, place: o.place, choice: o.choice } } : {});
   const zones = x.zones.map((z) => ({ ...newZone(""), ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, text(z?.[f])])), walls: ["yes", "no"].includes(z?.walls) ? z.walls : "" }));
   let rain = null;
   if (x.rain) {
-    rain = { name: text(x.rain.name), currentName: text(x.rain.currentName), region: text(x.rain.region), ...Object.fromEntries(RAIN_FIELDS.map((f) => [f, number(x.rain[f])])) };
+    rain = { name: text(x.rain.name), currentName: text(x.rain.currentName), region: text(x.rain.region), note: text(x.rain.note), verified: text(x.rain.verified) || "2026-12-28", ...Object.fromEntries(RAIN_FIELDS.map((f) => [f, number(x.rain[f])])), ...(x.rain.origin?.choice !== "manual" && origin(x.rain.origin)) };
     if (!(rain.name && rain.q20 > 0 && ["n1", "n2", "n3", "n4"].every((f) => rain[f] > 0))) rain = null;
   }
-  return { mode: x.mode === "manual" ? "manual" : "table", rain, manual: Object.fromEntries(["name", "q20", "n", "source"].map((f) => [f, text(x.manual?.[f])])), objectName: text(x.objectName), zones, active: (zones[x.activeIndex] ?? zones[0]).id };
+  return { mode: x.mode === "manual" ? "manual" : "table", rain, manual: { ...Object.fromEntries(["name", "q20", "n", "source"].map((f) => [f, text(x.manual?.[f])])), ...(x.manual?.origin?.choice === "manual" && origin(x.manual.origin)) }, objectName: text(x.objectName), zones, active: (zones[x.activeIndex] ?? zones[0]).id };
 }
 function load() {
   let raw = null;
@@ -310,7 +325,7 @@ function load() {
 // Якщо інша вкладка змінила розрахунок, ця його не затирає.
 function save() {
   if (lastSaved === undefined) return;
-  const { active: id, zones, ...rest } = state, text = JSON.stringify({ ...rest, zones: zones.map(({ id, ...z }) => z), activeIndex: zones.findIndex((z) => z.id === id) });
+  const { active: id, zones, ...rest } = state, text = JSON.stringify({ ...rest, zones: zones.map(({ id, itemId, saved, ...z }) => z), activeIndex: zones.findIndex((z) => z.id === id) });
   try {
     const now = localStorage.getItem(KEY);
     if (now !== null && now !== lastSaved) { storageProblem = "Цей розрахунок змінено в іншій вкладці. Щоб не затерти його, зміни тут у браузері не зберігаються. Оновіть сторінку, щоб побачити збережене."; return; }
@@ -350,7 +365,88 @@ function move(step) {
   const li = $("cityList").children[option];
   li.setAttribute("aria-selected", "true"); li.scrollIntoView({ block: "nearest" }); $("city").setAttribute("aria-activedescendant", li.id);
 }
-function choose(i) { const { find, ...rain } = options[i]; state.rain = rain; closeList(); $("city").value = cityName(rain); changed(); }
+function takeRain({ find, ...rain }, note, origin) { state.rain = { ...rain, note, verified: RAIN_SET.verified, ...(origin && { origin }) }; state.mode = "table"; $("city").value = cityName(rain); changed(); }
+// Пункт зі списку без підтвердження місця будівництва: місце невідоме. Якщо пункт і є записом цього місця, діє підтверджений зв'язок.
+function choose(i) { const city = options[i], sure = site?.sure && site.target?.city && recordKey(site.target.city) === recordKey(city); closeList(); takeRain(city, "", sure ? site.target.origin : originOf("engineer", null)); }
+
+/* ---------- Місце будівництва ----------
+   Місце приходить з картки проєкту або з карти. Запис таблиці А.1 дає спільний сервіс assets/places.js.
+   Введений або збережений дощ сам не змінюється: пункт підставляється лише тоді, коли його ще немає. */
+
+let site = null, siteTurn = 0;
+const recordKey = (r) => `${r.name}|${r.region}`;
+const inUkraine = (p) => Math.abs(p?.lat - 48) < 8 && Math.abs(p?.lon - 31) < 13;
+// Для якого місця взято дощ і хто визначив запис: confirmed — запис однозначний, engineer — вибрав інженер, manual — значення введено вручну.
+const originOf = (choice, at = site) => (at?.code ? { name: at.name, code: at.code, point: at.point, place: at.from, choice } : { name: "", code: null, point: null, place: "own", choice });
+const samePlace = (origin, at) => origin?.code === at.code && JSON.stringify(origin.point) === JSON.stringify(at.point);
+// from: project або object — місце з картки проєкту чи об'єкта, own — вибране самостійно, наприклад на карті.
+async function usePlace({ code, point = null, choice = null, from }) {
+  const own = ++siteTurn;
+  let place, trait, all = [];
+  try {
+    [place] = await Promise.all([VKPlaces.place(code), citiesReady]);
+    if (own !== siteTurn || !cities) return;
+    if (!place) { site = { failed: "Цього місця немає в довіднику населених пунктів. Виберіть пункт таблиці А.1 самі." }; return render(); }
+    [trait] = await VKPlaces.profile(code, { point, ids: ["rain-a1"] });
+    if (!trait.found.some((x) => x.status === "confirmed")) all = await VKPlaces.nearest("rain-a1", point ?? place, Infinity);
+  } catch (e) { if (own === siteTurn) { site = { failed: "Не вдалося завантажити довідник місць. Виберіть пункт таблиці А.1 самі." }; render(); } return; }
+  if (own !== siteTurn) return;
+  const name = VKPlaces.label(place), at = { name, code, point: point && { lat: point.lat, lon: point.lon }, from }, option = (value, title, note, way = "engineer") => ({ city: cities.find((c) => recordKey(c) === value), title, note, origin: originOf(way, at) });
+  const near = (x) => option(x.value, `${x.name}, ${VKPlaces.formatKm(x.distanceKm)}`, `Пункт вибрав інженер для місця будівництва «${name}»: у таблиці А.1 цього місця немає, відстань ${VKPlaces.formatKm(x.distanceKm)}.`);
+  const check = (x) => option(x.value, `${x.name}, ${x.region}`, `Інженер підтвердив, що запис таблиці А.1 стосується місця будівництва «${name}».`);
+  const sure = trait.found.find((x) => x.status === "confirmed"), chosen = trait.found.find((x) => x.value === choice), chosenNear = all.find((x) => x.value === choice);
+  site = {
+    ...at, sure: Boolean(sure), target: sure ? option(sure.value, sure.name, "", "confirmed") : chosen ? check(chosen) : !trait.found.length && chosenNear ? near(chosenNear) : null,
+    options: sure ? [] : trait.found.length ? trait.found.map(check) : all.slice(0, 3).map(near), doubt: trait.found.map((x) => x.note).filter(Boolean).join(" "), absent: !trait.found.length,
+  };
+  // У розрахунку з проєкту нічого не підставляємо самі.
+  if (site.target && !PROJECT_MODE && state.mode === "table" && !state.rain) takeRain(site.target.city, site.target.note, site.target.origin);
+  // Той самий пункт уже вибрано, і зв'язок однозначний: числа ті самі, дописуємо лише місце.
+  else if (site.sure && !PROJECT_MODE && state.mode === "table" && recordKey(state.rain) === recordKey(site.target.city) && !samePlace(state.rain.origin, site)) { state.rain.origin = site.target.origin; changed(); }
+  else render();
+}
+function drawNote(id, text, buttons = []) {
+  const box = $(id), key = JSON.stringify([text, buttons.map(([title]) => title)]);
+  box.hidden = !text;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const p = document.createElement("p"), row = document.createElement("div");
+  p.textContent = text; row.className = "actions";
+  row.append(...buttons.map(([title, onclick]) => Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: title, onclick })));
+  box.replaceChildren(p, ...(buttons.length ? [row] : []));
+}
+function drawPlace() {
+  const rain = state.mode === "table" ? state.rain : null, now = rain && recordKey(rain), take = (o, title) => [title, () => takeRain(o.city, o.note, o.origin)];
+  const origin = rain ? rain.origin : state.mode === "manual" ? state.manual.origin : null, here = Boolean(site && !site.failed && origin && samePlace(origin, site));
+  // Розрахунок зроблено для іншого місця, ніж тепер у картці: це видно першим реченням, числа лишаються.
+  const moved = site && !site.failed && origin?.code && !here ? `Місце змінилося. Параметри дощу в розрахунку взято для «${origin.name}»${origin.code === site.code ? " з іншою точкою будівництва" : ""}, а тепер ${{ project: "у проєкті", object: "для об’єкта", own: "вибрано" }[site.from]} «${site.name}». Збережений дощ не змінено. ` : "";
+  const place = (text, buttons) => drawNote("placeNote", moved + text, buttons);
+  $("placeNote").classList.toggle("moved", Boolean(moved));
+  const used = site && !site.failed && [site.target, ...site.options].find((o) => o?.city && recordKey(o.city) === now);
+  if (!site) drawNote("placeNote", "");
+  else if (site.failed) drawNote("placeNote", site.failed);
+  else if (used && here && (!used.note || used.note === rain.note)) place(`Місце будівництва: ${site.name}. ${used.note || "Параметри дощу взято для цього місця."}`);
+  else if (state.mode === "manual" && here) place(`Місце будівництва: ${site.name}. Параметри дощу для нього введено вручну.`, site.target ? [take(site.target, `Взяти: ${site.target.title}`)] : []);
+  // Однозначний запис уже в розрахунку, лише місця в ньому ще не записано.
+  else if (used && site.sure) place(`Місце будівництва: ${site.name}. У розрахунку вже той самий пункт таблиці А.1, але це місце ще не записано.`, [take(used, "Записати це місце")]);
+  // Пункт збігається, але рішення інженера про нього ще не записано.
+  else if (used) place(`Місце будівництва: ${site.name}. ${site.absent ? `Самого місця в таблиці А.1 немає, у розрахунку пункт ${used.title}.` : `Чи стосується його запис ${used.title}, треба підтвердити. ${site.doubt}`} Вибір підтверджує інженер.`, [take(used, "Підтвердити вибір")]);
+  else if (site.target) place(`Місце будівництва: ${site.name}. У розрахунку інші параметри дощу.`, [take(site.target, `Взяти: ${site.target.title}`)]);
+  else if (site.absent) place(`Місця будівництва «${site.name}» у таблиці А.1 немає. ${site.options.length ? "Нижче найближчі пункти таблиці. Відстань не доводить, що умови однакові: пункт вибирає інженер." : "Виберіть пункт самі або введіть підтверджені значення вручну."}`, site.options.map((o) => take(o, o.title)));
+  else place(`Місце будівництва: ${site.name}. Чи стосується його запис таблиці А.1, має підтвердити інженер. ${site.doubt}`, site.options.map((o) => take(o, `Підтвердити: ${o.title}`)));
+  // Таблицю А.1 на сайті могли оновити після вибору пункту.
+  const fresh = rain && cities?.find((c) => recordKey(c) === now), names = { gamma: "γ", q20: "q₂₀", mr: "mᵣ", n1: "n₁", n2: "n₂", n3: "n₃", n4: "n₄" }, show = (v) => (v === null ? "—" : fmt(v));
+  const changes = fresh ? RAIN_FIELDS.filter((f) => fresh[f] !== rain[f]).map((f) => `${names[f]} було ${show(rain[f])}, стало ${show(fresh[f])}`) : [];
+  drawNote("rainUpdate", changes.length ? `Таблицю А.1 на сайті оновлено: ${changes.join("; ")}. Розрахунок лишився з попередніми числами.` : "", changes.length ? [["Взяти нові числа", () => takeRain(fresh, rain.note, rain.origin)]] : []);
+}
+// Адреса з картки проєкту або карти: усе після #, тому на сервер не надсилається.
+function fromAddress() {
+  const params = new URLSearchParams(location.hash.slice(1)), code = params.get("place");
+  if (!code) return;
+  const [lat, lon] = (params.get("point") ?? "").split(",").map(Number), point = params.has("point") && inUkraine({ lat, lon }) ? { lat, lon } : null;
+  // Назва об'єкта є в адресі лише тоді, коли місце задано саме для нього.
+  usePlace({ code, point, from: params.has("object") ? "object" : params.has("project") ? "project" : "own", choice: (params.get("set") ?? "").split(";").find((x) => x.startsWith("rain-a1:"))?.slice(8) ?? null });
+}
 
 /* ---------- Форма ---------- */
 
@@ -376,7 +472,7 @@ function showZone(id) { state.active = id; explore.own = false; fillForm(); chan
   if (top < list.scrollTop || top + tab.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - 3;
 }
 function addZone(zone) { state.zones.push(zone); showZone(zone.id); }
-function copyZone(id) { const from = state.zones.find((z) => z.id === id); addZone({ ...from, id: nextId++, name: `${nameOf(from)}, копія`.slice(0, 80) }); }
+function copyZone(id) { const from = state.zones.find((z) => z.id === id); addZone({ ...from, id: nextId++, itemId: newItemId(), saved: null, name: `${nameOf(from)}, копія`.slice(0, 80) }); }
 function removeZone(id) {
   const zone = state.zones.find((z) => z.id === id);
   if (!confirm(`Видалити зону «${nameOf(zone)}»?`)) return;
@@ -418,6 +514,7 @@ function render() {
   $("rainNow").hidden = !rainReady; $("rainDetails").hidden = !rainReady || manual;
   if (rainReady) $("rainNow").innerHTML = manual ? `<span class="warn"><b>Ручне введення</b>, не дані таблиці А.1</span>` : `<span>${esc(rain.region)}</span><span>q₂₀ = <b>${fmt(rain.q20)}</b> л/(с·га)</span><span>n₃ = <b>${fmt(rain.n3)}</b></span>`;
   if (rainReady && !manual) $("rainAll").innerHTML = [["q₂₀, л/(с·га)", rain.q20], ["n₁, для P ≥ 3,5", rain.n1], ["n₂, для 3,5 > P ≥ 1,4", rain.n2], ["n₃, для 1,4 > P ≥ 0,7", rain.n3], ["n₄, для P < 0,7", rain.n4], ["γ", rain.gamma], ["mᵣ", rain.mr]].map(([k, v]) => metric(k.replace("<", "&lt;").replace(/>/g, "&gt;"), v === null ? "—" : fmt(v))).join("");
+  drawPlace();
   // Зона
   $("zoneTabs").innerHTML = state.zones.map((z) => `<button type="button" data-zone="${z.id}" title="${esc(nameOf(z))}" aria-pressed="${z.id === state.active}">${esc(nameOf(z))}</button>`).join("");
   $("wallsNo").setAttribute("aria-pressed", String(e.zone.walls === "no")); $("wallsYes").setAttribute("aria-pressed", String(e.zone.walls === "yes"));
@@ -435,7 +532,7 @@ function render() {
   $("resultIntro").className = `status ${wrong ? "bad" : "info"}`;
   $("resultIntro").textContent = e.ready ? "" : wrong ? "Виправте позначені поля." : `Щоб порахувати${many ? ` зону «${nameOf(e.zone)}»` : ""}, вкажіть: ${need.join(", ")}.`;
   $("miniGraph").innerHTML = e.ready ? R.graph("small", [pointOf(e)]) : "";
-  $("checks").innerHTML = [...(e.notes ?? []), ...all.twins.map((text) => ({ state: "warn", text }))].map((x) => `<div class="status ${x.state}">${esc(x.text)}</div>`).join("") || `<p class="sheet-note">${e.ready ? "Зауважень до цієї зони немає." : "З’являться після розрахунку."}</p>`;
+  $("checks").innerHTML = [...(e.notes ?? []), ...all.twins.map((text) => ({ state: "warn", text }))].map((x) => `<div class="status ${x.state}">${esc(x.text)}</div>`).join("") || `<p class="sheet-note">${e.ready ? `${R.NO_REMARKS}.` : "З’являться після розрахунку."}</p>`;
   $("stepsPanel").hidden = !e.ready;
   if (e.ready) { $("stepsTitle").textContent = `Хід розрахунку${many ? `: ${nameOf(e.zone)}` : ""}`; $("steps").innerHTML = stepsOf(e).map(([a, b, c]) => `<li><strong>${a}</strong><span>${b}</span><em>${c}</em></li>`).join(""); }
   // Таблиця
@@ -444,7 +541,7 @@ function render() {
   if (printProblem && !problemOf(all)) printProblem = "";
   const message = printProblem || storageProblem;
   $("state").hidden = !message; $("state").textContent = message;
-  $("stored").textContent = storageProblem ? "" : "Дані зберігаються в цьому браузері.";
+  $("stored").textContent = storageProblem ? "" : PROJECT_MODE ? "Зони розрахунку з проєкту. Після змін натисніть «Зберегти зміни»." : "Дані зберігаються в цьому браузері.";
   setQuick(all.total === null || $("paneCalc").hidden ? "" : `<span>${many ? "Q<sub>Σ</sub>" : "Q"} <strong>${fmt(all.total)} л/с</strong></span><u>${all.complete ? "До результату" : "Не всі зони"}</u>`);
   renderFull();
 }
@@ -509,13 +606,13 @@ const problemOf = (all) => {
 const reportHead = (title) => `<div class="brand-line"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong><div class="sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div><div class="sub meta">Калькулятор: версія ${CALC_VERSION}<br>Методика: версія ${R.METHOD_VERSION}<br>Сформовано: ${new Date().toLocaleDateString("uk-UA")}</div></div><h1>${title}</h1>`;
 const totalText = (all) => (all.total === null ? "Витрату не визначено: K для жодної зони не вдалося зчитати з графіка." : all.complete ? `${all.list.length > 1 ? `Витрата з усієї покрівлі, ${all.list.length} ${zonesWord(all.list.length)}: Q<sub>Σ</sub>` : "Розрахункова витрата з покрівлі: Q"} = ${fmt(all.total)} л/с, розрахункова площа ${sig(all.area, 8)} м².` : `Витрату визначено лише для ${all.known.length} з ${all.list.length} зон, їхня сума ${fmt(all.total)} л/с. Це не повна витрата з покрівлі.`);
 const rainText = (rain) => (rain.manual ? `${esc(rainPlace(rain))}. Ручне введення, не дані таблиці А.1.` : `${esc(rainPlace(rain))}. Таблиця А.1 ДБН В.2.5-75:2013.`);
-const STATES = { ok: "У межах паспорта", warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
+const STATES = { ok: R.INLETS_OK, warn: "Перевірте", bad: "Не виконано", info: "Пояснення" };
 
 function tablePage(all) {
   return `<section class="page landscape">${reportHead("Дощовий стік з покрівлі. Таблиця результатів")}${state.objectName.trim() ? `<p><b>Об’єкт:</b> ${esc(state.objectName.trim())}</p>` : ""}<p><b>Параметри дощу:</b> ${rainText(all.rain)} q₂₀ = ${fmt(all.rain.q20)} л/(с·га), n₃ = ${fmt(all.rain.n, 4)}, P = 1 рік.</p>
 <table><thead><tr><th>№</th><th>Зона</th><th>F<sub>к</sub>, м²</th><th>F<sub>ст</sub>, м²</th><th>F, м²</th><th>L, м</th><th>I, %</th><th>k<sub>R</sub></th><th>B</th><th>K</th><th>r, л/(с·м²)</th><th>Q, л/с</th><th>Зауваження</th></tr></thead><tbody>${all.list.map((e, i) => `<tr><td>${i + 1}</td>${cells(e)}</tr>`).join("")}</tbody><tfoot>${foot(all, 1).replace('colspan="3"', 'colspan="4"')}</tfoot></table>
-<p>F = F<sub>к</sub> + 0,30·F<sub>ст</sub>; B = 100·L²/(I·q₂₀<sup>1,5</sup>); r = K·q₂₀/10 000; Q = k<sub>R</sub>·F·r. ДБН В.2.5-64:2012 зі Зміною № 1, пп. 22.1.10 і 22.1.12. K зчитано з рисунка 1, похибка близько ±0,02. Таблиця визначає лише витрату: достатності воронок, стояків і відвідних трубопроводів вона не підтверджує.</p>
-<div class="outcome">${totalText(all)}${all.list.some((e) => e.notes.some((n) => n.state !== "info" && n.state !== "ok")) || all.twins.length ? " До розрахунку є зауваження, їх наведено в пояснювальній записці." : ""}</div></section>`;
+<p>F = F<sub>к</sub> + 0,30·F<sub>ст</sub>; B = 100·L²/(I·q₂₀<sup>1,5</sup>); r = K·q₂₀/10 000; Q = k<sub>R</sub>·F·r. ДБН В.2.5-64:2012 зі Зміною № 1, пп. 22.1.10 і 22.1.12. K зчитано з рисунка 1, похибка близько ±0,02. Таблиця визначає лише витрату. Розрахунок не перевіряє: ${R.NOT_CHECKED.join("; ")}.</p>
+<div class="outcome">${totalText(all)}${all.list.some((e) => e.notes.some((n) => n.state !== "info" && n.state !== "ok")) || all.twins.length ? " До розрахунку є зауваження, їх наведено в пояснювальній записці." : ` ${R.NO_REMARKS}.`}</div></section>`;
 }
 function zoneBlock(e, i) {
   const { input: x, zone } = e;
@@ -524,14 +621,14 @@ function zoneBlock(e, i) {
   if (x.capacity !== null) data.push(["Продуктивність воронки за паспортом", `${fmt(x.capacity, 3)} л/с`]);
   if (zone.inletNote.trim()) data.push(["Тип воронки й документ", esc(zone.inletNote.trim())]);
   return `<div class="zone"><h3>${i + 1}. ${esc(nameOf(zone))}</h3><div class="zone-body"><div><table><tbody>${data.map(([k, v]) => `<tr><td style="width:44%">${k}</td><td>${v}</td></tr>`).join("")}</tbody></table>${stepsOf(e).map(([a, b, c], j) => `<p><b>${j + 1}. ${a}.</b> <span class="fx">${b}${j === 2 ? ". K:" : " ="} <b>${c}</b></span></p>`).join("")}</div><div>${R.graph("small", [pointOf(e)])}</div></div>
-${e.notes.map((n) => `<p><span class="state ${n.state}">${STATES[n.state]}.</span> ${esc(n.text)}</p>`).join("")}</div>`;
+${e.notes.map((n) => `<p><span class="state ${n.state}">${STATES[n.state]}.</span> ${esc(n.text)}</p>`).join("")}${e.notes.some((n) => n.state !== "info") ? "" : `<p>${R.NO_REMARKS}.</p>`}</div>`;
 }
 function notePage(all) {
   const { rain, list } = all, marked = list.flatMap((e) => e.notes.filter((n) => n.state === "bad" || n.state === "warn").map((n) => ({ ...n, name: nameOf(e.zone) })));
   const noPassport = list.filter((e) => ["none", "no-passport", "no-count", "no-flow"].includes(e.result.inlets.state)).length;
   const rows = [["Населений пункт", rainText(rain)], ["Інтенсивність q₂₀", `${fmt(rain.q20)} л/(с·га)`], ["Період перевищення P", "1 рік, п. 22.1.10 ДБН В.2.5-64"], ["Прийнятий показник n", rain.manual ? `${fmt(rain.n, 4)}, введено вручну як n₃` : `n₃ = ${fmt(rain.n3)}, бо P = 1 рік потрапляє в межі 1,4 &gt; P ≥ 0,7`]];
   if (rain.manual) rows.push(["Звідки значення", esc(rain.source || "джерело не вказано")]);
-  else rows.push(["Усі показники n", `n₁ = ${fmt(rain.n1)}, n₂ = ${fmt(rain.n2)}, n₃ = ${fmt(rain.n3)}, n₄ = ${fmt(rain.n4)}`], ["γ і mᵣ (у розрахунку не беруть участі)", `${rain.gamma === null ? "—" : fmt(rain.gamma)}; ${rain.mr === null ? "—" : fmt(rain.mr)}`], ["Набір даних", `${RAIN_SET.id}, звірено з нормою ${RAIN_SET.verified.split("-").reverse().join(".")}`]);
+  else rows.push(...(rain.note ? [["Як вибрано пункт", esc(rain.note)]] : []), ["Усі показники n", `n₁ = ${fmt(rain.n1)}, n₂ = ${fmt(rain.n2)}, n₃ = ${fmt(rain.n3)}, n₄ = ${fmt(rain.n4)}`], ["γ і mᵣ (у розрахунку не беруть участі)", `${rain.gamma === null ? "—" : fmt(rain.gamma)}; ${rain.mr === null ? "—" : fmt(rain.mr)}`], ["Набір даних", `${RAIN_SET.id}, звірено з нормою ${rain.verified.split("-").reverse().join(".")}`]);
   const eqs = FORMULAS.map((f) => `<div class="eq"><math display="block">${f.eq}</math><span class="no">(${f.no})</span></div>`).join("");
   const symbols = FORMULAS.flatMap((f) => f.where).map(([s, text]) => `<div><math><mrow>${s.includes("<") ? s : M.i(s)}</mrow></math> — ${text};</div>`).join("").replace(/;<\/div>$/, ".</div>");
   const sections = [
@@ -540,8 +637,8 @@ function notePage(all) {
     ["Методика", `<p>ДБН В.2.5-64:2012 зі Зміною № 1, п. 22.1.10. Номери формул з ДБН.</p><div class="book eqs">${eqs}</div><div class="symbols">${symbols}</div><p>K зчитано з оцифрованого рисунка 1 з двома знаками після коми, між сусідніми ізолініями пропорційно до B. Похибка близько ±0,02. Поза межами рисунка K не визначається.</p>`],
     ["Розрахунок зон", list.map(zoneBlock).join("") + (list.length > 1 && all.known.length ? `<p><b>Уся покрівля:</b> <span class="fx">Q<sub>Σ</sub> = ${all.known.map((e) => fmt(e.result.Q)).join(" + ")} = <b>${fmt(all.total)} л/с</b></span>${all.complete ? "" : ". Це сума лише тих зон, для яких визначено K."}</p>` : "")],
     ["Джерела", `<ul><li>ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1, актуалізований текст: пп. 22.1.5, 22.1.10–22.1.12, формули (21)–(23), таблиця 18, рисунок 1. Державний реєстр: e-construction.gov.ua/laws_detail/3874234926928758701.</li>${rain.manual ? `<li>Параметри дощу введено вручну. ${esc(rain.source || "Джерело не вказано")}.</li>` : "<li>ДБН В.2.5-75:2013 «Каналізація. Зовнішні мережі та споруди» зі Зміною № 1: додаток А, таблиця А.1. Державний реєстр: e-construction.gov.ua/laws_detail/3871703014750291581.</li>"}<li>Рисунок 1 оцифровано 28.12.2026 (набір DBN64-FIG1), перевірено частково: чотири точки зчитано незалежно, розбіжність у K до 0,005.</li></ul>`],
-    ["Перевірки та застереження", `<ul>${marked.map((n) => `<li><span class="state ${n.state}">${esc(n.name)}.</span> ${esc(n.text)}</li>`).join("")}${all.twins.map((t) => `<li><span class="state warn">Перевірте.</span> ${esc(t)}</li>`).join("")}${noPassport ? `<li><span class="state warn">Воронки.</span> Для ${noPassport} з ${list.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).</li>` : ""}<li>Стояки, відвідні трубопроводи й тиск при засміченні цей розрахунок не охоплює.</li><li>За п. 22.1.5 в одному розжолобку плоскої покрівлі має бути не менше двох воронок, винятки названо в самому пункті.</li><li>За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі.</li><li>Розрахунок не стосується гравітаційно-вакуумних систем за розділом 22.2.</li></ul>`],
-    ["Висновок", `<div class="outcome"><p><b>${totalText(all)}</b></p><p>${marked.length || all.twins.length ? "Зауваження й застереження наведено в розділі 6. " : ""}Це розрахункова витрата, а не перевірка всієї системи внутрішнього водостоку. Результат потребує інженерної перевірки: остаточне рішення приймають з урахуванням умов об’єкта, паспортів обладнання та чинних норм.</p></div>`],
+    ["Перевірки та застереження", `<ul>${marked.map((n) => `<li><span class="state ${n.state}">${esc(n.name)}.</span> ${esc(n.text)}</li>`).join("")}${all.twins.map((t) => `<li><span class="state warn">Перевірте.</span> ${esc(t)}</li>`).join("")}${noPassport ? `<li><span class="state warn">Воронки.</span> Для ${noPassport} з ${list.length} зон пропускну здатність воронок не перевірено: потрібні паспортні дані (п. 22.1.11).</li>` : ""}<li>Розрахунок не перевіряє: ${R.NOT_CHECKED.join("; ")}.</li><li>Порівняння з паспортною продуктивністю воронок не підтверджує працездатності всієї системи.</li><li>За п. 22.1.5 в одному розжолобку плоскої покрівлі має бути не менше двох воронок, винятки названо в самому пункті.</li><li>За п. 22.1.11 у разі потреби передбачають аварійні водоскиди з покрівлі.</li><li>Розрахунок не стосується гравітаційно-вакуумних систем за розділом 22.2.</li></ul>`],
+    ["Висновок", `<div class="outcome"><p><b>${totalText(all)}</b></p><p>${marked.length || all.twins.length ? "Зауваження й застереження наведено в розділі 6. " : `${R.NO_REMARKS}. `}Це розрахункова витрата, а не перевірка всієї системи внутрішнього водостоку. Результат потребує інженерної перевірки: остаточне рішення приймають з урахуванням умов об’єкта, паспортів обладнання та чинних норм.</p></div>`],
   ];
   return `<section class="page">${reportHead("Дощовий стік з покрівлі. Пояснювальна записка")}${sections.map(([title, body], i) => `<h2>${i + 1}. ${title}</h2>${body}`).join("")}</section>`;
 }
@@ -564,9 +661,10 @@ window.addEventListener("afterprint", () => { $("printReportRoot").innerHTML = "
 
 /* ---------- Події ---------- */
 
-function changed() { save(); render(); }
+// Розрахунок із проєкту живе лише в проєкті: звичайний розрахунок у цьому браузері він не змінює.
+function changed() { if (!PROJECT_MODE && !COMPARE_MODE) save(); render(); onSheetChange(); }
 for (const [id, field] of Object.entries(ZONE_INPUTS)) $(id).addEventListener("input", () => { active()[field] = $(id).value; changed(); });
-for (const [id, field] of Object.entries(MANUAL_INPUTS)) $(id).addEventListener("input", () => { state.manual[field] = $(id).value; changed(); });
+for (const [id, field] of Object.entries(MANUAL_INPUTS)) $(id).addEventListener("input", () => { state.manual[field] = $(id).value; state.manual.origin = originOf("manual"); changed(); });
 $("objectName").addEventListener("input", () => { state.objectName = $("objectName").value; changed(); });
 for (const [id, value] of [["wallsNo", "no"], ["wallsYes", "yes"]]) $(id).addEventListener("click", () => { active().walls = value; changed(); if (value === "yes") $("wallArea").focus(); });
 $("rainMode").addEventListener("click", () => { state.mode = state.mode === "table" ? "manual" : "table"; closeList(); changed(); $(state.mode === "manual" ? "manualName" : "city").focus(); });
@@ -595,13 +693,13 @@ $("cityList").addEventListener("pointerdown", (event) => event.preventDefault())
 $("cityList").addEventListener("click", (event) => { const li = event.target.closest("[data-i]"); if (li) choose(Number(li.dataset.i)); });
 
 const hasData = () => Boolean(state.objectName || state.zones.length > 1 || state.zones.some((z) => TEXT_FIELDS.slice(1).some((f) => z[f]) || z.walls));
-$("reset").addEventListener("click", () => { if (hasData() && !confirm("Прибрати всі зони й почати новий розрахунок? Дані цієї покрівлі буде видалено з браузера.")) return; state = emptyState(); explore.own = false; $("inletDetails").open = false; fillForm(); changed(); });
+$("reset").addEventListener("click", () => { if (hasData() && !confirm(PROJECT_MODE ? "Прибрати всі зони з розрахунку? Збережені редакції лишаться." : "Прибрати всі зони й почати новий розрахунок? Дані цієї покрівлі буде видалено з браузера.")) return; const { objectName } = state; state = emptyState(); if (PROJECT_MODE) state.objectName = objectName; explore.own = false; $("inletDetails").open = false; fillForm(); changed(); });
 $("example").addEventListener("click", () => {
   const kyiv = cities?.find((c) => c.name === "Київ");
   if (!kyiv || hasData() && !confirm("Замінити введені дані прикладом?")) return;
-  const { find, ...rain } = kyiv, zone = (name, roofArea, walls, wallArea, length, slope) => ({ ...newZone(name), roofArea, walls, wallArea, length, slope, risk: "flat" });
+  const { find, ...city } = kyiv, rain = { ...city, note: "", verified: RAIN_SET.verified }, zone = (name, roofArea, walls, wallArea, length, slope) => ({ ...newZone(name), roofArea, walls, wallArea, length, slope, risk: "flat" });
   const zones = [zone("Основна покрівля", "1200", "no", "", "24", "2"), zone("Покрівля прибудови", "180", "yes", "96", "7,5", "3")];
-  state = { ...emptyState(), rain, objectName: "", zones, active: zones[0].id }; explore.own = false;
+  state = { ...emptyState(), rain, objectName: PROJECT_MODE ? state.objectName : "", zones, active: zones[0].id }; explore.own = false;
   fillForm(); changed();
 });
 $("printTable").addEventListener("click", () => print("table"));
@@ -635,7 +733,52 @@ $("risk").innerHTML = '<option value="">Виберіть умови</option>' + 
 $("table18").innerHTML = R.RISK.map((x) => `<tr><td>${x.category}</td><td>${esc(x.text)}</td><td>${fmt(x.kr)}</td></tr>`).join("");
 $("table17").innerHTML = R.RISERS.map(([d, q]) => `<tr><td>${d}</td><td>${q}</td></tr>`).join("");
 $("book").innerHTML = Calc.formulas(FORMULAS);
-load(); fillForm(); render(); loadCities();
+
+/* ---------- Проєкти ---------- */
+
+// Якщо файли проєктів не завантажилися, калькулятор працює як звичайно, лише без кнопки збереження в проєкт.
+const EMPTY_RAIN = { name: "", currentName: "", region: "", note: "", source: "", dataset: "", verified: "", q20Text: "", nText: "", ...Object.fromEntries(RAIN_FIELDS.map((f) => [f, null])) };
+function rainInputs() {
+  const { mode, rain, manual } = state;
+  if (mode === "table") return { ...EMPTY_RAIN, ...rain, mode, ...(rain && { dataset: RAIN_SET.id }) };
+  const number = (field, text) => { const { value, error } = read(field, text); return error ? null : value; };
+  return { ...EMPTY_RAIN, mode, name: manual.name.trim(), source: manual.source.trim(), q20Text: manual.q20, nText: manual.n, q20: number("q20", manual.q20), n3: number("n", manual.n), ...(manual.origin && { origin: manual.origin }) };
+}
+function records() {
+  const rain = rainInputs();
+  return calculateAll().list.map((e) => ({
+    itemId: e.zone.itemId, saved: e.zone.saved, evaluated: e, steps: e.ready ? stepsOf(e) : [], brief: brief(e),
+    inputs: { name: e.zone.name, walls: e.zone.walls, ...Object.fromEntries(TEXT_FIELDS.slice(1).map((f) => [f, e.zone[f]])), rain }
+  }));
+}
+function setRecords(list) {
+  const zones = list.length ? list.map(({ itemId, saved = null, inputs }) => ({ ...newZone(""), itemId, saved, walls: inputs.walls, ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, inputs[f]])) })) : [newZone("Зона 1")];
+  const { mode, name, source, q20Text, nText, dataset, origin, ...rain } = list[0]?.inputs.rain ?? { ...EMPTY_RAIN, mode: "table" }, next = { ...emptyState(), mode, zones, active: zones[0].id, objectName: state.objectName };
+  if (mode === "manual") next.manual = { name, q20: q20Text, n: nText, source, ...(origin && { origin }) }; else if (name) next.rain = { name, ...rain, ...(origin && { origin }) };
+  state = next; explore.own = false; fillForm(); render();
+}
+const activeRecord = () => records().find((x) => x.itemId === active().itemId);
+function showProject({ project, labels }) {
+  state.objectName = labels.object;
+  const own = project.objectSites?.find((x) => x.object === labels.object)?.site ?? project.site;
+  if (own) usePlace({ code: own.code, point: own.point, from: own === project.site ? "project" : "object", choice: own.decisions.find((x) => x.id === "rain-a1")?.value ?? null }); else { siteTurn++; site = null; render(); }
+}
+
+if (!PROJECT_MODE && !COMPARE_MODE) load();
+$("objectDetails").hidden = PROJECT_MODE;
+fillForm(); render();
+const citiesReady = COMPARE_MODE ? null : loadCities().then(render);
+if (typeof VKProjects !== "undefined" && typeof VKRoofRunoff !== "undefined") VKRoofRunoff.connect({
+  COMPARE_MODE, PROJECT_MODE, CALC_VERSION, METHOD_VERSION: R.METHOD_VERSION, projectSheet: null,
+  getHistory: records, setRecords, showProject, notices: () => calculateAll().twins, keepSaved: (keep) => { if (!keep) for (const z of state.zones) z.saved = null; },
+  captureInputs: () => activeRecord().inputs, editingKey: () => active().itemId ?? null, formChanged: () => false, markFormClean() {}, stopEditing() {}, addToSheet() {},
+  startEditing(itemId) { state.active = (state.zones.find((z) => z.itemId === itemId) ?? state.zones[0]).id; fillForm(); render(); },
+  restoreInputs(inputs) { setRecords([{ itemId: newItemId(), inputs }]); return inputs.risk && !R.RISK.some((x) => x.id === inputs.risk) ? ["risk"] : []; },
+  result: () => { const record = activeRecord(); return record.evaluated.ready ? record : null; }, statusText: () => activeRecord().brief, fieldLabel: (id) => (id === "risk" ? "«Умови покрівлі»" : `«${id}»`),
+  suggestedObject: () => state.objectName.trim(), watch: (f) => { onSheetChange = f; }, formatNumber: sig,
+});
+else if (PROJECT_MODE) { $("projectBar").textContent = "Не вдалося завантажити модуль проєктів. Оновіть сторінку. Збережені розрахунки не змінено."; $("projectBar").hidden = false; }
+if (!PROJECT_MODE && !COMPARE_MODE) { addEventListener("hashchange", fromAddress); fromAddress(); }
 })();
 </script>
 </body></html>

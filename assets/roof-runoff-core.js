@@ -106,6 +106,10 @@ const RoofRunoff = (() => {
   }
   // ЯДРО: кінець
 
+  // Позитивний підсумок порівняння воронок і те, чого розрахунок не доводить: однаково на екрані та в обох PDF.
+  const INLETS_OK = "Паспортна продуктивність за прийнятим розподілом — достатня", NO_REMARKS = "Не виявлено зауважень у межах реалізованих перевірок";
+  const NOT_CHECKED = ["геометрію водозбірної площі та фактичні напрямки стоку", "розташування й фактичне навантаження кожної воронки", "гідравліку жолобів", "пропускну здатність стояків і відвідних трубопроводів", "роботу водостоку при засміченні", "аварійне водовідведення як повноцінну систему", "зовнішню дощову мережу"];
+
   /* ---------- Показ чисел ---------- */
 
   const fmt = (x, digits = 2) => x.toLocaleString("uk-UA", { maximumFractionDigits: digits }).replace("-", "−");
@@ -136,22 +140,22 @@ const RoofRunoff = (() => {
     return (i < 0 ? VERTICALS.slice(-1) : VERTICALS.slice(i - 1, i + 1)).map((v) => v.k);
   }
 
-  // Застереження зони: ті самі тексти на екрані й у PDF. state: ok, warn, bad або info.
+  // Застереження зони: ті самі тексти на екрані й у PDF. id сталий, state: ok, warn, bad або info.
   function notesOf({ input, result, risk, inlets, manual }) {
-    const list = [], add = (state, text) => list.push({ state, text });
-    if (result.k.value === null) add("bad", `Поза межами графіка: K не визначено, тому витрату не пораховано. ${whyNoK(result.k.reason, result.B, input.n)}`);
-    if (result.k.mode === "vertical") add("info", `B = ${sig(result.B, 3)} потрапляє в нижню частину графіка, де ізолінії вертикальні. Поки B не більше за ${sig(result.k.limit, 3)}, довжина стоку й ухил на витрату не впливають.`);
-    if (risk?.id === "flat" && input.slope > 10) add("warn", `Вибрано плоску покрівлю, а ухил ${sig(input.slope, 4)} %. Таблиця 18 називає плоскою покрівлю з нахилом до 10 %.`);
-    if (input.slope < 0.5) add("warn", `Ухил ${sig(input.slope, 3)} % дуже малий. Перевірте, чи введено його саме у відсотках: 2 % записують як 2, а не 0,02.`);
-    if (manual) add("warn", "Параметри дощу введено вручну, це не дані таблиці А.1. Підтвердьте їх джерелом.");
+    const list = [], add = (id, state, text) => list.push({ id, state, text });
+    if (result.k.value === null) add("k-undefined", "bad", `Поза межами графіка: K не визначено, тому витрату не пораховано. ${whyNoK(result.k.reason, result.B, input.n)}`);
+    if (result.k.mode === "vertical") add("k-vertical", "info", `B = ${sig(result.B, 3)} потрапляє в нижню частину графіка, де ізолінії вертикальні. Поки B не більше за ${sig(result.k.limit, 3)}, довжина стоку й ухил на витрату не впливають.`);
+    if (risk?.id === "flat" && input.slope > 10) add("flat-slope", "warn", `Вибрано плоску покрівлю, а ухил ${sig(input.slope, 4)} %. Таблиця 18 називає плоскою покрівлю з нахилом до 10 %.`);
+    if (input.slope < 0.5) add("slope-small", "warn", `Ухил ${sig(input.slope, 3)} % дуже малий. Перевірте, чи введено його саме у відсотках: 2 % записують як 2, а не 0,02.`);
+    if (manual) add("rain-manual", "warn", "Параметри дощу введено вручну, це не дані таблиці А.1. Підтвердьте їх джерелом.");
     const { count, capacity } = input, check = result.inlets;
-    if (count === 1) add("warn", "Одна воронка. За п. 22.1.5 в одному розжолобку плоскої покрівлі треба не менше двох. Виняток: одна воронка на секцію житлового або громадського будинку, якщо вона пропускає всю розрахункову витрату.");
-    if (check.state === "ok") add("ok", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, за паспортом до ${fmt(capacity)} л/с. Рівномірність є припущенням, фактичного розподілу не перевірено.`);
-    if (check.state === "bad") add("bad", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, а за паспортом до ${fmt(capacity)} л/с. Потрібно щонайменше ${check.needed}.`);
-    if (check.state === "no-count") add("warn", `Кількість воронок не введено. За паспортною продуктивністю ${fmt(capacity)} л/с потрібно щонайменше ${check.needed}, якщо витрата розподілиться рівномірно.`);
-    if (check.state === "no-passport") add("warn", `Воронки не перевірено: потрібні паспортні дані. На одну припадає ${fmt(check.load)} л/с, якщо витрата розподілиться рівномірно.`);
-    if (check.state === "no-flow" ) add("warn", "Воронки не перевірено: витрату зони не визначено.");
-    if ((check.state === "ok" || check.state === "bad") && !inlets) add("warn", "Не вказано тип воронки або документ, з якого взято продуктивність.");
+    if (count === 1) add("inlet-single", "warn", "Одна воронка. За п. 22.1.5 в одному розжолобку плоскої покрівлі треба не менше двох. Виняток: одна воронка на секцію житлового або громадського будинку, якщо вона пропускає всю розрахункову витрату.");
+    if (check.state === "ok") add("inlets", "ok", `Порівняно лише розрахункове навантаження з уведеною паспортною продуктивністю за умови рівномірного розподілу витрати: на одну воронку ${fmt(check.load)} л/с, за паспортом до ${fmt(capacity)} л/с. Фактичного розподілу не перевірено.`);
+    if (check.state === "bad") add("inlets", "bad", `На одну воронку припадає ${fmt(check.load)} л/с за рівномірного розподілу, а за паспортом до ${fmt(capacity)} л/с. Потрібно щонайменше ${check.needed}.`);
+    if (check.state === "no-count") add("inlets", "warn", `Кількість воронок не введено. За паспортною продуктивністю ${fmt(capacity)} л/с потрібно щонайменше ${check.needed}, якщо витрата розподілиться рівномірно.`);
+    if (check.state === "no-passport") add("inlets", "warn", `Воронки не перевірено: потрібні паспортні дані. На одну припадає ${fmt(check.load)} л/с, якщо витрата розподілиться рівномірно.`);
+    if (check.state === "no-flow" ) add("inlets", "warn", "Воронки не перевірено: витрату зони не визначено.");
+    if ((check.state === "ok" || check.state === "bad") && !inlets) add("inlet-source", "warn", "Не вказано тип воронки або документ, з якого взято продуктивність.");
     return list;
   }
 
@@ -197,5 +201,5 @@ const RoofRunoff = (() => {
       + `<text class="axis" x="${g.left - 6}" y="${g.top - 9}" text-anchor="end">B</text><text class="axis" x="${g.left + g.w + 6}" y="${g.top - 9}">K</text><text class="axis" x="${g.left + g.w}" y="${g.top + g.h + 32}" text-anchor="end">n</text>${marks}<g class="cross"></g></svg>`;
   }
 
-  return Object.freeze({ METHOD_VERSION, CURVES, VERTICALS, N_MIN, N_MAX, B_MAX, WALL_SHARE, RETURN_PERIOD, RISK, RISERS, findK, calculate, checkInlets, catchment, parameterB, intensity, runoff, notesOf, whyNoK, howK, nearLines, fmt, sig, k1, k2, graph, layout });
+  return Object.freeze({ METHOD_VERSION, INLETS_OK, NO_REMARKS, NOT_CHECKED, CURVES, VERTICALS, N_MIN, N_MAX, B_MAX, WALL_SHARE, RETURN_PERIOD, RISK, RISERS, findK, calculate, checkInlets, catchment, parameterB, intensity, runoff, notesOf, whyNoK, howK, nearLines, fmt, sig, k1, k2, graph, layout });
 })();
