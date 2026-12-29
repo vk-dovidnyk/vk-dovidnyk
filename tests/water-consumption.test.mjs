@@ -160,6 +160,7 @@ test("район за місцем дає ті самі витрати, що й 
   assert.match(manual.join(" "), /\s16,1\s/);
   await page.reload();
   await page.waitForFunction(() => document.querySelector("#a5Doubts table"));
+  assert.equal(await page.inputValue("#climate"), "2", "після оновлення сторінка чиста: Firefox сам не повертає старий вибір");
   await page.click("#clear");
   await page.selectOption("#consumer", "8");
   await page.fill("#qty", "100");
@@ -454,6 +455,9 @@ test("ширина 390 пікселів: сторінка не виходить 
     await page.click(`[data-kind="${kind}"]`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), kind);
   }
+  // Довга назва у списку: Safari рахує її за ширину сторінки.
+  await page.selectOption("#consumer", "25");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "довга назва споживача");
   await page.click('[data-kind="showers"]'); await page.click("#cycleAuto"); await page.click("#add");
   for (const table of ["#dailyFlows", "#peakFlows"]) assert.ok(await page.evaluate((x) => { const t = document.querySelector(x).closest("table"), p = document.getElementById("result"); return t.getBoundingClientRect().right <= p.getBoundingClientRect().right; }, table), table);
   assert.deepEqual(errors, []);

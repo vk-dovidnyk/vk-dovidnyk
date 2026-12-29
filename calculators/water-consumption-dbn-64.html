@@ -11,7 +11,7 @@
 .links.wrap{flex-wrap:wrap;gap:4px 16px}
 .shift-head,.shift{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 36px;gap:6px;align-items:end}.shift+.shift{margin-top:6px}
 .shift-head.four,.shift.four{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.15fr) minmax(0,.8fr) 36px}
-.shift-head{margin-bottom:4px;font-size:var(--label-size);line-height:1.25;color:var(--muted)}.shift .mini{min-height:var(--field-h);padding:0}
+.field select{contain:paint}.shift-head{margin-bottom:4px;font-size:var(--label-size);line-height:1.25;color:var(--muted)}.shift .mini{min-height:var(--field-h);padding:0}
 .shift input,.times input{padding:0 6px}.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
 .switches label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:15px;color:var(--ink)}.switches input{flex:none;width:18px;height:18px}
 .a3-wrap{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 10px}.a3-table input{width:76px}.a3-table thead th{position:sticky;top:0;background:var(--panel)}
@@ -94,77 +94,77 @@
 <div class="panel-head"><h2>Об’єкт</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="clear" type="button">Очистити перелік</button></div></div>
 <div class="fields">
 <div class="field big"><label for="objectName">Назва для звіту, необов’язково</label><input id="objectName" type="text" maxlength="120" autocomplete="off"></div>
-<div class="field"><label for="climate">Кліматичний район</label><select id="climate"><option value="1">I</option><option value="2" selected>II</option><option value="3">III</option><option value="4">IV</option></select></div>
+<div class="field"><label for="climate">Кліматичний район</label><select autocomplete="off" id="climate"><option value="1">I</option><option value="2" selected>II</option><option value="3">III</option><option value="4">IV</option></select></div>
 </div>
 <details class="more" id="siteMore"><summary>Кліматичний район за місцем <span class="now" id="siteNow">не вибрано</span></summary>
 <div class="site-find"><div class="field"><label for="siteSearch">Населений пункт</label><input id="siteSearch" type="search" placeholder="Наприклад, Східниця, Львівська" autocomplete="off"></div>
 <ul class="site-list" id="siteList"></ul><p class="hint" id="siteStatus" role="status"></p><div class="actions" id="siteChoice"></div><p class="hint" id="siteSource"></p></div></details>
 <details class="more"><summary>Тепло: холодна вода й тепловтрати труб <span class="now" id="heatNow"></span></summary><div class="fields">
-<div class="field wide"><label for="tcWinter">Холодна вода, опалювальний період, °С</label><input id="tcWinter" type="number" min="0" max="54" step="0.5" value="5"></div>
-<div class="field wide"><label for="tcSummer">Неопалювальний період, °С</label><input id="tcSummer" type="number" min="0" max="54" step="0.5" value="15"></div>
+<div class="field wide"><label for="tcWinter">Холодна вода, опалювальний період, °С</label><input autocomplete="off" id="tcWinter" type="number" min="0" max="54" step="0.5" value="5"></div>
+<div class="field wide"><label for="tcSummer">Неопалювальний період, °С</label><input autocomplete="off" id="tcSummer" type="number" min="0" max="54" step="0.5" value="15"></div>
 <p class="hint full">5 і 15 °С є довідковими, за додатком К ДБН В.2.5-39:2008. ДБН В.2.5-64 їх не встановлює.</p>
-<div class="field wide"><label for="lengthK">Труби в підвалах, техпідпіллях, на горищах, м</label><input id="lengthK" type="number" min="0" step="any" placeholder="0"></div>
-<div class="field wide"><label for="lossK">Їхні тепловтрати, Вт/м</label><input id="lossK" type="number" min="0" step="any" value="11"></div>
-<div class="field wide"><label for="lengthS">Труби в шахтах, каналах, штрабах, м</label><input id="lengthS" type="number" min="0" step="any" placeholder="0"></div>
-<div class="field wide"><label for="lossS">Їхні тепловтрати, Вт/м</label><input id="lossS" type="number" min="0" step="any" value="7"></div>
+<div class="field wide"><label for="lengthK">Труби в підвалах, техпідпіллях, на горищах, м</label><input autocomplete="off" id="lengthK" type="number" min="0" step="any" placeholder="0"></div>
+<div class="field wide"><label for="lossK">Їхні тепловтрати, Вт/м</label><input autocomplete="off" id="lossK" type="number" min="0" step="any" value="11"></div>
+<div class="field wide"><label for="lengthS">Труби в шахтах, каналах, штрабах, м</label><input autocomplete="off" id="lengthS" type="number" min="0" step="any" placeholder="0"></div>
+<div class="field wide"><label for="lossS">Їхні тепловтрати, Вт/м</label><input autocomplete="off" id="lossS" type="number" min="0" step="any" value="7"></div>
 <p class="hint full">11 і 7 Вт/м є найбільшими значеннями за п. 5.3 ДБН.</p></div></details>
 <details class="more"><summary>Правила розрахунку <span class="now" id="rulesNow"></span></summary><div class="fields">
-<div class="field full"><label for="residentialTable">Максимальні витрати житла з однією нормою</label><select id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div></details>
+<div class="field full"><label for="residentialTable">Максимальні витрати житла з однією нормою</label><select autocomplete="off" id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div></details>
 <div class="panel-head form-head"><h2 id="formTitle">Додати до розрахунку</h2></div>
 <div class="kinds" role="group" aria-label="Що додати"><button type="button" data-kind="consumer" aria-pressed="true">Споживач</button><button type="button" data-kind="showers" aria-pressed="false">Душові</button><button type="button" data-kind="watering" aria-pressed="false">Полив</button><button type="button" data-kind="pool" aria-pressed="false">Басейн</button><button type="button" data-kind="fixtures" aria-pressed="false">Прилади А.3</button></div>
 <div class="fields form" data-form="consumer">
-<div class="field full"><label for="consumer">Тип споживача за таблицями А.1 і А.2</label><select id="consumer"></select></div>
+<div class="field full"><label for="consumer">Тип споживача за таблицями А.1 і А.2</label><select autocomplete="off" id="consumer"></select></div>
 <div class="field full own"><label for="ownName">Назва</label><input id="ownName" type="text" maxlength="120" autocomplete="off"></div>
 <div class="field own"><label for="ownUnit">Одиниця</label><input id="ownUnit" type="text" maxlength="40" value="особа" list="units" autocomplete="off"><datalist id="units"><option value="особа"><option value="працівник"><option value="кг продукції"><option value="одиниця продукції"></datalist></div>
-<div class="field own"><label for="ownTotal">Норма загальна, л</label><input id="ownTotal" type="number" min="0" step="any"></div>
-<div class="field own"><label for="ownHot">З неї гаряча, л</label><input id="ownHot" type="number" min="0" step="any" value="0"></div>
+<div class="field own"><label for="ownTotal">Норма загальна, л</label><input autocomplete="off" id="ownTotal" type="number" min="0" step="any"></div>
+<div class="field own"><label for="ownHot">З неї гаряча, л</label><input autocomplete="off" id="ownHot" type="number" min="0" step="any" value="0"></div>
 <div class="field big own"><label for="ownSource">Джерело норми, обов’язково</label><input id="ownSource" type="text" maxlength="240" placeholder="Технологічне завдання, галузева норма, аналог" autocomplete="off"></div>
-<div class="field own"><label for="ownFactor">Кліматичний коеф.</label><input id="ownFactor" type="number" min="1" max="3" step="0.01" placeholder="немає"></div>
+<div class="field own"><label for="ownFactor">Кліматичний коеф.</label><input autocomplete="off" id="ownFactor" type="number" min="1" max="3" step="0.01" placeholder="немає"></div>
 <p class="hint full own" id="ownCold"></p>
-<div class="field full" id="foodFields" hidden><div class="fields"><div class="field wide"><label for="foodSeats">Кількість посадкових місць n</label><input id="foodSeats" type="number" min="1" step="1"></div><div class="field wide"><label for="foodMode">Заклад</label><select id="foodMode"><option value="" selected disabled>Оберіть тип підприємства</option><option value="cafe">Кафе / їдальня відкритого типу</option><option value="canteen">Студентська / при підприємстві їдальня</option><option value="restaurant">Ресторан</option><option value="other">Інше (обґрунтувати)</option></select></div><div class="field wide"><label for="foodM">Кількість посадок m</label><input id="foodM" type="number" min="0.1" step="0.1" value="2"></div><div class="field wide"><label for="foodHours">Час роботи підприємства T, год</label><input id="foodHours" type="number" min="0.1" max="24" step="0.1"></div><div class="field wide"><label for="foodPsi">Коефіцієнт нерівномірності ψ</label><input id="foodPsi" type="number" min="0.17" max="1" step="0.01" value="0.45"></div></div><p class="hint" id="foodFormula"></p></div>
-<div class="field single"><label for="qty" id="qtyLabel">Кількість U</label><input id="qty" type="number" min="1" step="1" value="100"></div>
-<div class="field single"><label for="duration">Тривалість T, год <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо тривалості" data-tip="Час водорозбору за добу або за зміну. Порожнє поле означає значення з таблиці А.2. Для житла це 24 год: припущення калькулятора, бо в таблиці А.1 тривалості немає.">i</span></label><input id="duration" type="number" min="0" max="24" step="0.1" placeholder="За А.2"></div>
-<div class="field single"><label for="start">Початок <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо початку" data-tip="Необов’язково. Без початку вважається, що споживач бере воду одночасно з усіма іншими.">i</span></label><input id="start" type="time"></div>
+<div class="field full" id="foodFields" hidden><div class="fields"><div class="field wide"><label for="foodSeats">Кількість посадкових місць n</label><input autocomplete="off" id="foodSeats" type="number" min="1" step="1"></div><div class="field wide"><label for="foodMode">Заклад</label><select autocomplete="off" id="foodMode"><option value="" selected disabled>Оберіть тип підприємства</option><option value="cafe">Кафе / їдальня відкритого типу</option><option value="canteen">Студентська / при підприємстві їдальня</option><option value="restaurant">Ресторан</option><option value="other">Інше (обґрунтувати)</option></select></div><div class="field wide"><label for="foodM">Кількість посадок m</label><input autocomplete="off" id="foodM" type="number" min="0.1" step="0.1" value="2"></div><div class="field wide"><label for="foodHours">Час роботи підприємства T, год</label><input autocomplete="off" id="foodHours" type="number" min="0.1" max="24" step="0.1"></div><div class="field wide"><label for="foodPsi">Коефіцієнт нерівномірності ψ</label><input autocomplete="off" id="foodPsi" type="number" min="0.17" max="1" step="0.01" value="0.45"></div></div><p class="hint" id="foodFormula"></p></div>
+<div class="field single"><label for="qty" id="qtyLabel">Кількість U</label><input autocomplete="off" id="qty" type="number" min="1" step="1" value="100"></div>
+<div class="field single"><label for="duration">Тривалість T, год <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо тривалості" data-tip="Час водорозбору за добу або за зміну. Порожнє поле означає значення з таблиці А.2. Для житла це 24 год: припущення калькулятора, бо в таблиці А.1 тривалості немає.">i</span></label><input autocomplete="off" id="duration" type="number" min="0" max="24" step="0.1" placeholder="За А.2"></div>
+<div class="field single"><label for="start">Початок <span class="info-tip" tabindex="0" role="button" aria-label="Пояснення щодо початку" data-tip="Необов’язково. Без початку вважається, що споживач бере воду одночасно з усіма іншими.">i</span></label><input autocomplete="off" id="start" type="time"></div>
 <div class="field full shifts" id="shiftBox" hidden><div class="shift-head"><span>Людей у зміні</span><span>Початок</span><span>T, год</span><span></span></div><div id="shifts"></div></div>
 <div class="field full"><div class="links wrap"><button class="link" id="shiftAdd" type="button">Додати зміну</button><button class="link" type="button" data-shifts="2x8">2 зміни по 8 год</button><button class="link" type="button" data-shifts="3x8">3 по 8</button><button class="link" type="button" data-shifts="2x12">2 по 12</button><button class="link" id="shiftOff" type="button" hidden>Без змін</button></div></div>
 <div class="field full hint" id="basis"></div>
 <details class="more full" id="devicesMore"><summary>Кількість приладів <span class="now" id="devicesNow"></span></summary><div class="fields">
-<div class="field"><label for="devices">Усіх, N</label><input id="devices" type="number" min="0" step="1" placeholder="не задано"></div><div class="field"><label for="devicesHot">Гарячої води, Nh</label><input id="devicesHot" type="number" min="0" step="1" placeholder="Nh = N"></div><div class="field"><label for="devicesCold">Холодної води, Nc</label><input id="devicesCold" type="number" min="0" step="1" placeholder="Nc = N"></div>
+<div class="field"><label for="devices">Усіх, N</label><input autocomplete="off" id="devices" type="number" min="0" step="1" placeholder="не задано"></div><div class="field"><label for="devicesHot">Гарячої води, Nh</label><input autocomplete="off" id="devicesHot" type="number" min="0" step="1" placeholder="Nh = N"></div><div class="field"><label for="devicesCold">Холодної води, Nc</label><input autocomplete="off" id="devicesCold" type="number" min="0" step="1" placeholder="Nc = N"></div>
 <p class="hint full">Скільки приладів установлено насправді. Якщо N введено, Kd і таблиця А.5 рахуються за приладами. Коли зміни перетинаються, кількість приладів не подвоюється.</p></div></details>
 </div>
 <div class="fields form" data-form="showers" hidden>
 <p class="hint full">Групові душові промислових підприємств, таблиця А.2, рядок 20: 500 л на сітку за зміну, з них 270 л гарячої.</p>
-<div class="field"><label for="showerCount">Установлено сіток</label><input id="showerCount" type="number" min="1" step="1" value="10"></div>
+<div class="field"><label for="showerCount">Установлено сіток</label><input autocomplete="off" id="showerCount" type="number" min="1" step="1" value="10"></div>
 <div class="field big"><label for="showerTitle">Назва, необов’язково</label><input id="showerTitle" type="text" maxlength="80" placeholder="Групові душові" autocomplete="off"></div>
 <div class="field full shifts"><div class="shift-head four"><span>Сіток у користуванні</span><span>Одночасно</span><span>Початок</span><span>Хвилин</span><span></span></div><div id="cycles"></div></div>
 <div class="field full"><div class="links wrap"><button class="link" id="cycleAdd" type="button">Додати період</button><button class="link" id="cycleAuto" type="button">Поставити після кожної зміни</button></div><p class="hint" id="cycleState" role="status"></p></div>
 <p class="hint full">45 хв: устала практика, наведена в технічній літературі; у ДБН В.2.5-64:2012 не встановлена. Інша тривалість є вашим проєктним припущенням і об’єму за зміну не змінює.</p>
-<div class="field"><label for="q0tot">Загальна, л/с на сітку</label><input id="q0tot" type="number" min="0" step="0.01"></div><div class="field"><label for="q0hot">Гаряча, л/с</label><input id="q0hot" type="number" min="0" step="0.01"></div><div class="field"><label for="q0cold">Холодна, л/с</label><input id="q0cold" type="number" min="0" step="0.01"></div>
+<div class="field"><label for="q0tot">Загальна, л/с на сітку</label><input autocomplete="off" id="q0tot" type="number" min="0" step="0.01"></div><div class="field"><label for="q0hot">Гаряча, л/с</label><input autocomplete="off" id="q0hot" type="number" min="0" step="0.01"></div><div class="field"><label for="q0cold">Холодна, л/с</label><input autocomplete="off" id="q0cold" type="number" min="0" step="0.01"></div>
 <p class="hint full">Довідник Староверова і Шиллера, 1990: 0,20 / 0,14 / 0,14 л/с. Це не вимога ДБН. Гарячу й холодну не складають: загальна є окремим числом. <button class="link" id="q0reset" type="button">Повернути значення довідника</button></p>
 </div>
 <div class="fields form" data-form="watering" hidden>
-<div class="field full"><label for="waterCode">Що поливають, таблиця А.2</label><select id="waterCode"></select></div>
-<div class="field"><label for="waterArea">Площа, м²</label><input id="waterArea" type="number" min="0" step="any"></div>
-<div class="field"><label for="waterNorm">Норма, л/м² за раз</label><input id="waterNorm" type="number" min="3" max="6" step="0.1" value="3"></div>
-<div class="field"><label for="waterTimes">Поливань за добу</label><input id="waterTimes" type="number" min="1" max="24" step="1" value="1"></div>
-<div class="field"><label for="waterMinutes">Одне поливання, хв</label><input id="waterMinutes" type="number" min="1" step="1" value="60"></div>
-<div class="field"><label for="waterLs">Витрата, л/с</label><input id="waterLs" type="number" min="0" step="any" placeholder="рівномірно"></div>
+<div class="field full"><label for="waterCode">Що поливають, таблиця А.2</label><select autocomplete="off" id="waterCode"></select></div>
+<div class="field"><label for="waterArea">Площа, м²</label><input autocomplete="off" id="waterArea" type="number" min="0" step="any"></div>
+<div class="field"><label for="waterNorm">Норма, л/м² за раз</label><input autocomplete="off" id="waterNorm" type="number" min="3" max="6" step="0.1" value="3"></div>
+<div class="field"><label for="waterTimes">Поливань за добу</label><input autocomplete="off" id="waterTimes" type="number" min="1" max="24" step="1" value="1"></div>
+<div class="field"><label for="waterMinutes">Одне поливання, хв</label><input autocomplete="off" id="waterMinutes" type="number" min="1" step="1" value="60"></div>
+<div class="field"><label for="waterLs">Витрата, л/с</label><input autocomplete="off" id="waterLs" type="number" min="0" step="any" placeholder="рівномірно"></div>
 <div class="field full"><span class="lbl">Початок кожного поливання</span><div class="times" id="waterStarts"></div></div>
-<div class="field full switches"><label><input id="waterDaily" type="checkbox" checked> Включити в добовий баланс</label><label><input id="waterPeak" type="checkbox" checked> Враховувати в піку</label></div>
+<div class="field full switches"><label><input autocomplete="off" id="waterDaily" type="checkbox" checked> Включити в добовий баланс</label><label><input autocomplete="off" id="waterPeak" type="checkbox" checked> Враховувати в піку</label></div>
 <p class="hint full" id="waterHint"></p>
 </div>
 <div class="fields form" data-form="pool" hidden>
-<div class="field"><label for="poolVolume">Місткість, м³</label><input id="poolVolume" type="number" min="0" step="any"></div>
-<div class="field"><label for="poolPercent">Поповнення, % за добу</label><input id="poolPercent" type="number" min="0" max="100" step="any" value="10"></div>
-<div class="field"><label for="poolHours">Тривалість T, год</label><input id="poolHours" type="number" min="0" max="24" step="0.5" value="8"></div>
-<div class="field"><label for="poolStart">Початок</label><input id="poolStart" type="time"></div>
-<div class="field"><label for="poolLs">Витрата, л/с</label><input id="poolLs" type="number" min="0" step="any" placeholder="рівномірно"></div>
-<div class="field"><label for="poolFill">Перше заповнення, год</label><input id="poolFill" type="number" min="0" step="any" placeholder="не задано"></div>
-<div class="field full switches"><label><input id="poolDaily" type="checkbox" checked> Включити в добовий баланс</label><label><input id="poolPeak" type="checkbox" checked> Враховувати в піку</label></div>
+<div class="field"><label for="poolVolume">Місткість, м³</label><input autocomplete="off" id="poolVolume" type="number" min="0" step="any"></div>
+<div class="field"><label for="poolPercent">Поповнення, % за добу</label><input autocomplete="off" id="poolPercent" type="number" min="0" max="100" step="any" value="10"></div>
+<div class="field"><label for="poolHours">Тривалість T, год</label><input autocomplete="off" id="poolHours" type="number" min="0" max="24" step="0.5" value="8"></div>
+<div class="field"><label for="poolStart">Початок</label><input autocomplete="off" id="poolStart" type="time"></div>
+<div class="field"><label for="poolLs">Витрата, л/с</label><input autocomplete="off" id="poolLs" type="number" min="0" step="any" placeholder="рівномірно"></div>
+<div class="field"><label for="poolFill">Перше заповнення, год</label><input autocomplete="off" id="poolFill" type="number" min="0" step="any" placeholder="не задано"></div>
+<div class="field full switches"><label><input autocomplete="off" id="poolDaily" type="checkbox" checked> Включити в добовий баланс</label><label><input autocomplete="off" id="poolPeak" type="checkbox" checked> Враховувати в піку</label></div>
 <p class="hint full">10 % місткості за 8 год: таблиця А.2, рядок 16. Перше заповнення чаші показано окремо, у добовий баланс воно не входить.</p>
 </div>
 <div class="fields form" data-form="fixtures" hidden>
-<div class="field full"><label for="a3type">Тип будівлі, таблиця А.3</label><select id="a3type"><option value="residential">Житлові будинки</option><option value="laundry_industrial">Лазні, пральні, виробничі приміщення, майстерні, гаражі</option><option value="educational_office">Навчальні заклади, загальноосвітні установи, адміністративні будівлі, НДІ</option><option value="medical_shops">Лікувальні установи, будинки відпочинку, санаторії, дошкільні заклади, промтоварні магазини</option><option value="hotels_schools_sport">Готелі, гуртожитки, школи-інтернати, об’єкти фізкультури</option><option value="catering_food">Підприємства громадського харчування, продовольчі магазини</option><option value="sport_theatre_public">Спортивні споруди, театри, кінотеатри, громадські туалети</option></select></div>
+<div class="field full"><label for="a3type">Тип будівлі, таблиця А.3</label><select autocomplete="off" id="a3type"><option value="residential">Житлові будинки</option><option value="laundry_industrial">Лазні, пральні, виробничі приміщення, майстерні, гаражі</option><option value="educational_office">Навчальні заклади, загальноосвітні установи, адміністративні будівлі, НДІ</option><option value="medical_shops">Лікувальні установи, будинки відпочинку, санаторії, дошкільні заклади, промтоварні магазини</option><option value="hotels_schools_sport">Готелі, гуртожитки, школи-інтернати, об’єкти фізкультури</option><option value="catering_food">Підприємства громадського харчування, продовольчі магазини</option><option value="sport_theatre_public">Спортивні споруди, театри, кінотеатри, громадські туалети</option></select></div>
 <div class="full a3-wrap"><table class="data-table a3-table"><thead><tr><th>Прилад</th><th>N, шт.</th><th>q<sup>c</sup>, л/год</th><th>q<sup>h</sup>, л/год</th></tr></thead><tbody id="a3rows"></tbody></table></div>
 <p class="hint full">Таблиця А.3 дає середні годинні витрати приладів, без добових. Витрат води л/с у ній немає: остання колонка норми стосується стоків.</p>
 </div>
