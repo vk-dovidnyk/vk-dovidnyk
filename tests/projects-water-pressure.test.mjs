@@ -80,6 +80,8 @@ async function saveNew(page, { project = "Проєкт", ...fields } = {}) {
   await page.waitForSelector("#projectSaved:not([hidden])");
   return store(page, "async (s, name) => (await s.getProject((await s.listProjects()).find((x) => x.name === name).id)).calculations.at(-1).id", project);
 }
+// Звіт збереженого розрахунку відрізняється від звичайного одним: під заголовком кожної сторінки названо проєкт. Решта має збігатися знак у знак.
+const withProject = (html, name) => html.replaceAll("</h1>", `</h1><p class="report-context beside"><b>Проєкт:</b> ${name}</p>`);
 async function openCalculation(id, page = null) {
   if (page) await page.goto("about:blank"), await page.goto(`${PAGE}#calculation=${id}`);
   else page = await open(`${PAGE}#calculation=${id}`);
@@ -239,8 +241,9 @@ test("старі записи: лише перегляд, без змін у б�
   }
   await openCalculation(id, page);
   assert.equal(await page.locator("#historyBody .row-note").count(), records.length);
-  // Звіт із проєкту такий самий, як зі звичайної відомості.
-  assert.equal(await report(), ordinary);
+  // Звіт із проєкту такий самий, як зі звичайної відомості, з назвою проєкту.
+  assert.notEqual(withProject(ordinary, "Проєкт"), ordinary);
+  assert.equal(await report(), withProject(ordinary, "Проєкт"));
   const text = await page.textContent("#projectCompare");
   assert.match(text, /Порівняння недоступне: бракує вихідних даних/);
 });
@@ -253,7 +256,8 @@ test("звіти нових ділянок однакові у звичайні�
     { segment: "м³/год", flowUnit: "m3h", flow: 36, elevationDirection: "drop", localMode: "percent" }]) await add(page, x);
   const ordinary = await report();
   await openCalculation(await saveNew(page), page);
-  assert.equal(await report(), ordinary);
+  assert.notEqual(withProject(ordinary, "Проєкт"), ordinary);
+  assert.equal(await report(), withProject(ordinary, "Проєкт"));
 });
 
 test("збереження в проєкт: діалог, редакція 1, звичайна відомість не змінюється", async () => {

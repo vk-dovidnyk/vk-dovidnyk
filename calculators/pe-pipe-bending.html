@@ -63,6 +63,7 @@
 <p><strong>Перевірено 28.12.2026:</strong> числа збігаються з окремим розрахунком за формулою (26).</p>
 <p><strong>Ще не звірено:</strong> формулу й таблицю А.2 з офіційним виданням ДСТУ-Н Б В.2.5-40:2009. Їх узято з копії стандарту на сайті виробника.</p>
 <p><strong>Ще не порівняно</strong> з даними виробників для реальних труб.</p></div></details></div>
+<section class="panel no-print" id="projectContext" aria-label="Контекст розрахунку" hidden></section>
 <div class="work">
 <section class="panel input-panel">
 <div class="panel-head"><h2>Вихідні дані</h2><div class="links"><button class="link" id="example" type="button">Показати приклад</button><button class="link" id="reset" type="button">Скинути</button></div></div>
@@ -119,6 +120,8 @@
 </div></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
+<script src="../assets/projects.js?v=12a03d9c"></script>
+<script src="../assets/projects-context.js?v=223f7577"></script>
 <script>
 (() => {
  const $ = id => document.getElementById(id);
@@ -128,6 +131,8 @@
  };
  function num(id){const v=$(id).value.trim();return v===""?NaN:Number(v);}
  function fmt(v,digits=2){return new Intl.NumberFormat("uk-UA",{maximumFractionDigits:digits}).format(v);}
+ // Панель «Контекст розрахунку»: проєкт і об’єкт потрібні лише записці. Без файлів проєктів калькулятор працює як звичайно.
+ const projectContext=typeof VKProjects!=="undefined"&&typeof VKProjectContext!=="undefined"?VKProjectContext.connect({page:"pe-pipe-bending",reportField:"objectName"}):null;
  const {M}=Calc,setQuick=Calc.quick($("quick"),$("result"));
  const metric=(k,v,u,cls)=>'<div class="metric'+(cls?' '+cls:'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="u">'+(u||'')+'</div></div>';
  function setStatus(message,kind=""){
@@ -188,7 +193,7 @@
   $("materialPreset").value="pe100";
   $("diameter").value="110";
   $("actualRadius").value="";$("objectName").value="";$("segmentName").value="";$("materialDetails").open=false;
-  applyPreset();
+  applyPreset();projectContext?.renewName();
  });
 
  function escapeHtml(value){
@@ -226,8 +231,10 @@
   }
   const objectName=$("objectName").value.trim();
   const segmentName=$("segmentName").value.trim();
-  const meta=(objectName||segmentName)?
+  const projectName=projectContext?.current().project?.name??"";
+  const meta=(projectName||objectName||segmentName)?
    '<div class="report-meta">'+
+    (projectName?'<div class="report-meta-item"><span>Проєкт</span><strong>'+escapeHtml(projectName)+'</strong></div>':'')+
     (objectName?'<div class="report-meta-item"><span>Об’єкт</span><strong>'+escapeHtml(objectName)+'</strong></div>':'')+
     (segmentName?'<div class="report-meta-item"><span>Ділянка / трубопровід</span><strong>'+escapeHtml(segmentName)+'</strong></div>':'')+
    '</div>':'';

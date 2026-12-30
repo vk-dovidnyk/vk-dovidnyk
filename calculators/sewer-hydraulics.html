@@ -35,6 +35,7 @@
 <p><strong>Ще не звірено:</strong> розміри труб зі стандартами, довідкові n₁ і коефіцієнти Маннінга.</p>
 <p><strong>Лишається ручною перевіркою:</strong> таблиця 6, коли внутрішній діаметр не потрапляє в жоден її рядок; діаметр (п. 8.3.1) без вказаного розташування мережі; ухили-винятки (п. 8.5.1). Де висновку немає, калькулятор пише «Перевірте».</p>
 <p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<section class="panel no-print" id="projectContext" aria-label="Контекст розрахунку" hidden></section>
 <section class="panel project-bar no-print" id="projectBar" aria-label="Проєкт" hidden></section>
 <section class="panel no-print" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
 <input id="mode" type="hidden" value="solve">
@@ -89,6 +90,7 @@
 <section class="panel steps-panel"><h2>Хід розрахунку</h2><ol class="steps" id="steps"></ol></section>
 <section class="panel history-panel print-area">
 <div class="print-only"><img src="../assets/brand-mark.svg" alt=""><div><strong>ВК / ЗВК Довідник</strong>Самопливна каналізація, версія <span id="calcVersion">0.8.0</span></div><div id="printDate" style="flex:none"></div></div>
+<p class="print-context" id="printContext" hidden></p>
 <div class="history-head"><div><h2>Відомість розрахованих ділянок</h2><p class="no-print" id="historyStored">Відомість зберігається в цьому браузері.</p></div><div class="actions no-print"><button class="btn primary" type="button" id="saveToProject" hidden>Зберегти в проєкт</button><button class="btn" id="clearHistory" type="button">Очистити</button><button class="btn" id="printHistory" type="button">Друк відомості</button></div></div>
 <p class="history-state no-print" id="historyState" role="status" hidden></p><p class="edit-note no-print" id="editNote" role="status" hidden></p><div class="project-saved no-print" id="projectSaved" role="status" hidden></div>
 <div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>ID,&nbsp;мм</th><th>Ухил i</th><th>Q, л/с</th><th>h/D</th><th>v,&nbsp;м/с</th><th>Метод і шорсткість</th><th>Зауваження</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"></tbody></table></div>
@@ -154,7 +156,8 @@
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-calculator.js?v=140aeb89"></script>
+<script src="../assets/projects-context.js?v=223f7577"></script>
+<script src="../assets/projects-calculator.js?v=42337870"></script>
 <script src="../assets/projects-sewer-hydraulics.js?v=eaee0b11"></script>
 <script>
 (() => {
@@ -737,6 +740,9 @@ $("clearHistory").addEventListener("click",()=>{
  stopEditing();$("addState").textContent="";history.save([]);
 });
 $("printHistory").addEventListener("click",()=>window.print());
+// Проєкт і об’єкт з панелі контексту: лише на папері, і лише коли їх вибрано.
+addEventListener("beforeprint",()=>{const list=projectContext?.lines()??[];$("printContext").hidden=!list.length;$("printContext").textContent=list.map(([k,v])=>k+": "+v).join(" · ");});
+addEventListener("afterprint",()=>{$("printContext").hidden=true;});
 function resetFields(){
  $("flow").value=25;$("slope").value=.005;$("material").value="concrete";$("pipeClass").value="SN4";$("returnPeriod").value=1;$("fill").value=.7;
  ["deltaValue","a2Value","manningN","designation","segmentName"].forEach(id=>$(id).value="");delete $("manningN").dataset.material;
@@ -767,7 +773,9 @@ $("book").innerHTML=Calc.formulas([
 ]);
 // Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно, лише без кнопки збереження в проєкт.
 const projectsLoaded=typeof VKProjects!=="undefined"&&typeof VKSewerHydraulics!=="undefined";
+const projectContext=projectsLoaded&&typeof VKProjectContext!=="undefined"&&!COMPARE_MODE?VKProjectContext.connect({page:"sewer-hydraulics",saves:true}):null;
 if(projectsLoaded)VKSewerHydraulics.connect({
+ context:projectContext,
  COMPARE_MODE,PROJECT_MODE,CALC_VERSION,METHOD_VERSION,projectSheet,
  result:()=>lastResult&&{...lastResult,inputs:captureInputs()},statusText:()=>$("resultIntro").textContent,captureInputs,restoreInputs,formChanged,markFormClean,fieldLabel,
  editingKey:()=>editing?.key??null,startEditing,stopEditing,addToSheet,getHistory:()=>history.list(),renderHistory,hasInputs,watch:f=>{onSheetChange=f;},formatNumber:sig

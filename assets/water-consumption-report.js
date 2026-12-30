@@ -36,6 +36,7 @@ const WaterReport = (() => {
 
   /* ---------- Знімок ---------- */
 
+  // Для друку сторінка додає project — назву вибраного проєкту; у знімок вона не входить.
   // meta: { calculator, object, climate, place, datasets }. Усе, що треба для показу й друку, лежить у знімку.
   function snapshot(input, data, meta) {
     const plain = (x) => JSON.parse(JSON.stringify(x)), result = W.calculate(input, data);
@@ -273,7 +274,7 @@ const WaterReport = (() => {
   const SPAN_HEADS = ["Час", "Що працює", "q<sup>tot</sup><sub>T</sub> споживачів, м³/год", "q<sup>h</sup><sub>T</sub>", "q<sup>c</sup><sub>T</sub>", "Інтенсивність усіх, м³/год", "гаряча", "холодна", "q<sup>tot</sup>, л/с", "q<sup>h</sup>", "q<sup>c</sup>"];
   const showerRows = (rows) => rows.map(([name, unit, v, src]) => [`${name}, ${unit}`, ...S.map((s) => (v === null || v[s] === null ? "не визначено" : fmt(v[s], unit.startsWith("л/год") ? 1 : 3))), src]);
   const showersHtml = (r) => (showerTable(r) ?? []).map((x) => `<h3>${esc(x.name)}: ${esc(x.about)}</h3>${table(["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [["<b>Одна сітка</b>", "", "", "", ""], ...showerRows(x.one), [`<b>Усі сітки, ${x.count}</b>`, "", "", "", ""], ...showerRows(x.all)])}${x.hour ? `<p>${esc(x.hour)}</p>` : ""}`).join("");
-  const conditions = (shot) => `${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)} <b>Житло:</b> ${shot.input.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою"}.`;
+  const conditions = (shot) => `${shot.project ? `<b>Проєкт:</b> ${esc(shot.project)}. ` : ""}${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)} <b>Житло:</b> ${shot.input.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою"}.`;
   // Висновок про повноту: чи для всіх груп визначено добову, годинну й секундну витрату. Числа окремих потоків наведено в застереженнях.
   function verdict(r) {
     const cells = [r.daily.average, r.daily.maximum, r.peak.hour, r.peak.second], lost = uniq(cells.flatMap((x) => S.flatMap((s) => x[s].missing)).map((m) => `${m.name}: ${reason(["low", "high", "mixed"].includes(m.reason) ? { ...m, specific: undefined, upper: undefined } : m)}`));

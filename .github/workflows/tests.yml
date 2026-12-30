@@ -51,6 +51,8 @@ jobs:
         run: node --test tests/projects-roof-runoff.test.mjs
       - name: Водоспоживання у проєктах
         run: node --test tests/projects-water-consumption-dbn-64.test.mjs
+      - name: Вибір проєкту й об'єкта на калькуляторах
+        run: node --test tests/projects-context.test.mjs
       - name: Сторінка «Проєкти»
         run: node --test tests/projects-page.test.mjs
       - name: PDF-звіт проєкту
@@ -114,3 +116,9 @@ jobs:
       - name: Водоспоживання у проєктах у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs
+      - name: Вибір проєкту й об'єкта у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=420000 --test-force-exit tests/projects-context.test.mjs
+      - name: Вибір проєкту й об'єкта у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=420000 --test-force-exit tests/projects-context.test.mjs
