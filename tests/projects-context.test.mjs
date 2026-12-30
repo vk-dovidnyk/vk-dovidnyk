@@ -386,12 +386,52 @@ for (const name of NAMED) test(`${name}: назва для звіту йде з�
   assert.match(await page.textContent("#contextReport"), /Назву об’єкта зі звіту прибрано вручну/);
   await page.locator("#contextReport").getByRole("button", { name: "Узяти «Будівля 1»" }).click(); await is("Будівля 1");
   await again(page); await is("Будівля 1", "після кнопки назва знову автоматична");
-  // Швидкий режим чужої назви не показує. Текст, введений до вибору проєкту, належить самому розрахунку й лишається.
-  await pick(page, "Проєкт 1", "Будівля 1"); await pick(page, null); await is("");
-  await typeName(page, "Лабораторія"); await pick(page, "Проєкт 2"); await is("Лабораторія");
-  await pick(page, undefined, "Будівля 1"); await is("Лабораторія");
-  await pick(page, "Проєкт 1", "Будівля 1"); await is("Корпус А");
-  await pick(page, null); await is("Лабораторія");
+  // Швидкий режим чужої назви не показує.
+  await pick(page, "Проєкт 1", "Будівля 1"); await is("Корпус А"); await pick(page, null); await is("");
+});
+
+for (const name of NAMED) test(`${name}: ручна назва швидкого режиму не змішується з назвами проєктів, переживає оновлення сторінки, але не переходить у нову вкладку`, async () => {
+  await seed([{ name: "Проєкт 1", objects: ["Будівля 1", "Будівля 2"] }, { name: "Проєкт 2", objects: ["Будівля 1"] }]);
+  const page = await calculator(name), is = async (text, why) => assert.equal(await reportName(page), text, why);
+  // Сценарій аудиту.
+  await typeName(page, "Насосна");
+  await pick(page, "Проєкт 1"); await is("", "проєкт без об'єкта назви швидкого режиму не бере");
+  await pick(page, undefined, "Будівля 1"); await is("Будівля 1");
+  assert.equal(await page.isHidden("#contextReport"), true);
+  await pick(page, null); await is("Насосна");
+  await again(page); await is("Насосна", "оновлення сторінки назви швидкого режиму не губить");
+  await pick(page, "Проєкт 1", "Будівля 1"); await is("Будівля 1");
+  // Оновлення сторінки в проєкті назви швидкого режиму теж не губить і не підставляє.
+  await again(page); await is("Будівля 1"); await pick(page, null); await is("Насосна");
+  // Ручна, а потім навмисно порожня назва об'єкта поруч із назвою швидкого режиму.
+  await pick(page, "Проєкт 1", "Будівля 1"); await typeName(page, "Корпус А");
+  await pick(page, null); await is("Насосна"); await again(page); await is("Насосна");
+  await pick(page, "Проєкт 1", "Будівля 1"); await is("Корпус А"); await typeName(page, "");
+  await pick(page, null); await is("Насосна"); await again(page);
+  await pick(page, "Проєкт 1", "Будівля 1"); await is(""); await again(page); await is("");
+  // Назва проєкту без об'єкта теж окрема. Інший проєкт чужих назв не бере.
+  await pick(page, undefined, null); await is(""); await typeName(page, "Уся забудова");
+  await pick(page, undefined, "Будівля 2"); await is("Будівля 2");
+  await pick(page, "Проєкт 2"); await is(""); await pick(page, undefined, "Будівля 1"); await is("Будівля 1");
+  await pick(page, "Проєкт 1"); await is("Уся забудова");
+  // Очищену у швидкому режимі назву не повертаємо.
+  await pick(page, null); await is("Насосна"); await typeName(page, ""); await again(page); await is("");
+  await typeName(page, "Насосна"); await pick(page, "Проєкт 1", "Будівля 2"); await typeName(page, "Корпус Б");
+  // Нова вкладка: ні назви швидкого режиму, ні назви іншого об'єкта. Своя назва об'єкта на місці.
+  const link = new URL(page.url()).hash, other = await calculator(name); assert.equal(await reportName(other), "");
+  await pick(other, "Проєкт 2", "Будівля 1"); assert.equal(await reportName(other), "Будівля 1");
+  await other.close();
+  const same = await calculator(name, link); assert.equal(await reportName(same), "Корпус Б"); await pick(same, null); assert.equal(await reportName(same), "");
+  await same.close();
+  await pick(page, null); await is("Насосна", "у першій вкладці назва швидкого режиму лишилася");
+});
+
+test("покрівля: швидкий розрахунок із назвою відкривається в новій вкладці цілим, але в проєкт його назва не потрапляє", async () => {
+  await seed([{ name: "Проєкт 1", objects: ["Будівля 1"] }]);
+  const page = await calculator("roof-runoff"); await EXAMPLE["roof-runoff"](page); await typeName(page, "Насосна"); await page.close();
+  const next = await calculator("roof-runoff");
+  assert.deepEqual([await next.inputValue("#roofArea"), await reportName(next)], ["1200", "Насосна"]);
+  await pick(next, "Проєкт 1", "Будівля 1"); assert.equal(await reportName(next), "Будівля 1");
 });
 
 test("«Показати приклад», «Скинути» та «Очистити перелік»: назва вибраного об'єкта й ручна назва передбачувані", async () => {

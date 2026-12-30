@@ -38,8 +38,6 @@ const VKProjectContext = (() => {
     return own ? { site: own, from: "object" } : project?.site ? { site: project.site, from: "project" } : null;
   }
   const keyOf = (id, object) => (id ? `${id}|${object}` : QUICK);
-  // Чи є новий вибір лише уточненням попереднього: спершу проєкту чи об'єкта не було, а тепер його вказано.
-  const narrower = (from, to) => from !== to && (from === QUICK || (from.endsWith("|") && to.startsWith(from)));
   function readAddress() {
     const params = new URLSearchParams(OPENED.test(location.hash) ? "" : location.hash.slice(1)), code = params.get("place");
     const [lat, lon] = (params.get("point") ?? "").split(",").map(Number), id = params.get("project");
@@ -130,10 +128,10 @@ const VKProjectContext = (() => {
     /* ---------- Назва об'єкта у звіті ---------- */
 
     // Поле заповнюється саме, доки користувач не змінить його. Прив'язку до об'єкта проєкту текст у полі не змінює.
-    // Ручна назва належить тому проєкту й об'єкту, для якого її введено: до іншого вона не переходить, а з поверненням з'являється знову.
-    // Текст, введений ще до вибору проєкту чи об'єкта, лишається й після вибору, бо належить самому розрахунку.
+    // Ручна назва належить тому вибору, для якого її введено: швидкому режиму, проєкту без об'єкта або об'єкту проєкту.
+    // До іншого вибору вона не переходить, а з поверненням з'являється знову.
     const wanted = () => (state.project ? state.object : "");
-    // owner — чий текст зараз у полі; quick — ручний текст швидкого режиму, він живе лише до закриття сторінки.
+    // owner — чий текст зараз у полі, null — ще нічий; quick — ручна назва швидкого режиму. Її пам'ятає лише ця вкладка: вона переживає оновлення сторінки, але не закриття вкладки.
     const title = { owner: QUICK, manual: false, quick: null };
     let writing = false;
     function write(text) {
@@ -148,20 +146,26 @@ const VKProjectContext = (() => {
       return { owner: QUICK, text: "", manual: false, names: [] };
     }
     const kept = (key) => (key === QUICK ? title.quick : memory().names.find(([x]) => x === key)?.[1] ?? null);
+    function rememberQuick(text) {
+      title.quick = text;
+      try { if (text === null) sessionStorage.removeItem(MEMORY); else sessionStorage.setItem(MEMORY, text); } catch { /* без пам'яті вкладки назва не переживе оновлення */ }
+    }
     function remember() {
       const { owner, manual } = title, names = memory().names.filter(([x]) => x !== owner);
-      if (owner === QUICK) title.quick = manual ? field.value : null;
+      if (owner === QUICK) rememberQuick(manual ? field.value : null);
       else if (manual) names.push([owner, field.value]);
       try {
         if (owner === QUICK && !names.length) localStorage.removeItem(MEMORY);
-        else localStorage.setItem(MEMORY, JSON.stringify({ owner, text: field.value, manual, names: names.slice(-NAMES) }));
+        else localStorage.setItem(MEMORY, JSON.stringify({ ...(owner !== QUICK && { owner, text: field.value, manual }), names: names.slice(-NAMES) }));
       } catch { /* без пам'яті браузера назва лише не переживе оновлення */ }
     }
     // Калькулятор міг повернути в поле текст минулого разу: згадуємо, для якого вибору його введено.
     function recall() {
-      const { owner, text, manual } = memory(), known = field.value !== "" && text === field.value && typeof owner === "string";
-      Object.assign(title, known ? { owner, manual } : { owner: QUICK, manual: field.value.trim() !== "" });
-      if (title.owner === QUICK) title.quick = title.manual ? field.value : null;
+      const { owner, text, manual } = memory(), typed = field.value.trim() !== "";
+      if (typed && typeof owner === "string" && text === field.value) Object.assign(title, { owner, manual });
+      else if (typed) { Object.assign(title, { owner: QUICK, manual: true }); return rememberQuick(field.value); }
+      else title.owner = null;
+      try { title.quick = sessionStorage.getItem(MEMORY); } catch { /* пам'ять вкладки недоступна */ }
     }
     function named() {
       if (!field || locked) return;
@@ -169,9 +173,9 @@ const VKProjectContext = (() => {
       if (next !== from) {
         const own = kept(next);
         // Проєкт зник не з волі користувача: введену ним назву лишаємо.
-        const stay = title.manual && (narrower(from, next) || (state.gone && next === QUICK));
+        const stay = title.manual && from !== null && Boolean(state.gone) && next === QUICK;
         title.owner = next;
-        if (own !== null && !(state.gone && stay)) { title.manual = true; write(own); } else if (!stay) title.manual = false;
+        if (own !== null && !stay) { title.manual = true; write(own); } else if (!stay) title.manual = false;
       }
       if (!title.manual) write(wanted());
       remember();
@@ -182,7 +186,7 @@ const VKProjectContext = (() => {
       write(wanted());
       remember(); draw();
     }
-    field?.addEventListener("input", () => { if (writing || locked) return; title.manual = field.value.trim() !== wanted(); remember(); draw(); });
+    field?.addEventListener("input", () => { if (writing || locked) return; title.owner ??= QUICK; title.manual = field.value.trim() !== wanted(); remember(); draw(); });
 
     /* ---------- Вибір ---------- */
 
