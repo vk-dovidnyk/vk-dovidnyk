@@ -175,14 +175,15 @@ const VKProjectReport = (() => {
   const waterHeat = ({ result: { heat } }) => heat.valid ? htmlTable("flows4", WaterReport.heatHeads(heat), WaterReport.heatRows(heat)) : p("Не пораховано: перевірте температури й довжини труб.");
   const waterShowers = ({ result: r }) => (WaterReport.showerTable(r) ?? []).map((x) => [p(bold(x.name), `: ${x.about}.`), table("flows", ["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [...WaterReport.showerRows(x.one).map(([name, ...rest]) => [`Одна сітка. ${name}`, ...rest]), ...WaterReport.showerRows(x.all).map(([name, ...rest]) => [`Усі сітки, ${x.count}. ${name}`, ...rest])]), x.hour && p(x.hour)]);
   const waterMain = ({ summary }) => `Максимальні загальні витрати: ${summary.values.map((x) => `${{ Qmax: "добова", qhr: "годинна", q: "секундна" }[x.key]} ${withUnit(x.text, x.unit)}${x.label.includes("неповна") ? " (частково)" : ""}`).join(", ")}.`;
+  const waterRule = ({ inputs, balance }) => WaterReport.ruleOf({ input: inputs, result: balance ?? {} });
   const waterBad = ({ state }) => state === "partial";
   const WATER_USE = {
     name: "Водоспоживання", unit: { forms: ["об’єкт", "об’єкти", "об’єктів"], title: "Об’єкт", count: "Об’єктів", all: "увесь водний баланс" },
     whole: () => true, checks: ({ checks }) => checks, remark: ({ notes }) => notes, methods: SEWER.methods, bad: waterBad,
     sources: ({ items: [item] }) => item.sources, own: SEWER.own,
-    lead: (snapshot) => [`Кліматичний район: ${snapshot.items[0].adopted.climate} Житло: ${snapshot.items[0].adopted.residential}.`, `${waterMain(snapshot)}${waterBad(snapshot.items[0]) ? ` ${WaterReport.verdict(snapshot.items[0].balance).text}. Причини названо в застереженнях.` : ""}`],
-    facts: ({ items: [{ inputs: { site }, adopted, data }] }) => [["Кліматичний район", adopted.climate], ["Місце, для якого взято норми", site && [site.name, `код КАТОТТГ ${site.code}`, site.point && `точка будівництва ${VKProjects.coordinates(site.point)}`].filter(Boolean).join(", ")],
-      ["Житло", adopted.residential], ["Набір даних", `версія ${data.version}`]],
+    lead: (snapshot) => [`Кліматичний район: ${snapshot.items[0].adopted.climate}${waterRule(snapshot.items[0]).map(([name, text]) => ` ${name}: ${text}.`).join("")}`, `${waterMain(snapshot)}${waterBad(snapshot.items[0]) ? ` ${WaterReport.verdict(snapshot.items[0].balance).text}. Причини названо в застереженнях.` : ""}`],
+    facts: ({ items: [{ inputs, balance, adopted, data }] }, { site } = inputs) => [["Кліматичний район", adopted.climate], ["Місце, для якого взято норми", site && [site.name, `код КАТОТТГ ${site.code}`, site.point && `точка будівництва ${VKProjects.coordinates(site.point)}`].filter(Boolean).join(", ")],
+      ...waterRule({ inputs, balance }), ["Набір даних", `версія ${data.version}`]],
     // Зведена сторінка: усі споживачі з графіком, витрати, склад добового балансу, проміжки доби, душові, тепло й застереження.
     sheet(entry) {
       const shot = waterShot(entry), { result: r } = shot, [item] = entry.snapshot.items, notes = item.checks.filter((x) => x.cls !== "info");
@@ -194,7 +195,7 @@ const VKProjectReport = (() => {
     block(entry) {
       const shot = waterShot(entry), { result: r } = shot, h = r.heat, f = WaterReport.fmt, [item] = entry.snapshot.items;
       return [section("Вихідні дані та прийняті параметри", htmlTable("entries", ["№", "Споживач", "Кількість за добу", "Од. вим.", "Дані, зміни й графік"], WaterReport.entryRows(shot).map(({ cells: c }) => [c[0], c[1], c[2], c[3], c[11]])),
-        p(`Теплове навантаження: холодна вода ${f(h.t.winter)} °С в опалювальний і ${f(h.t.summer)} °С у неопалювальний період; труби в підвалах, техпідпіллях і на горищах ${f(h.loss.lengthK)} м по ${f(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${f(h.loss.lengthS)} м по ${f(h.loss.lossS)} Вт/м.`)),
+        p(`Теплове навантаження: холодна вода ${h.t.summer === null ? `${f(h.t.winter)} °С` : `${f(h.t.winter)} °С в опалювальний і ${f(h.t.summer)} °С у неопалювальний період`}; труби в підвалах, техпідпіллях і на горищах ${f(h.loss.lengthK)} м по ${f(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${f(h.loss.lengthS)} м по ${f(h.loss.lossS)} Вт/м.`)),
         section("Хід розрахунку", WaterReport.steps(shot).map(([title, rows]) => [p(bold(title)), rows.map((x) => el("p", "formula", fromHtml(x)))])),
         section("Результати", waterFlows(shot), waterShowers(shot), p(bold("Теплове навантаження ГВП")), waterHeat(shot)),
         section("Перевірки та застереження", checksTable(item.checks)), el("p", `outcome${waterBad(item) ? " bad" : ""}`, bold("Результат: "), waterMain(entry.snapshot), " ", item.status)];

@@ -331,6 +331,18 @@ test("новіша версія калькулятора: порівняння �
   assert.equal((await revisions(wrong, id)).length, 2);
 });
 
+test("прихована копія не відкрилася з першого разу: друга спроба сама дає порівняння, зайвого на сторінці не лишається", async () => {
+  const page = await open();
+  await city(page, "Київ");
+  await zone(page);
+  let asked = 0;
+  // Перший запит лишається без відповіді, наче зв'язок завмер.
+  await context.route((url) => url.pathname === FILE && url.search === "?compare", (route) => { if (asked++) return route.fallback(); });
+  assert.deepEqual(await page.evaluate(async () => (await adapter.compareWithCurrent(adapter.createSnapshot())).items.map((x) => x.state)), ["same"]);
+  assert.equal(asked, 2);
+  assert.equal(await page.locator("iframe").count(), 0);
+});
+
 /* ---------- Місце будівництва ---------- */
 
 const UZHHOROD = { code: "UA21100230010016545", name: "Ужгород", category: "місто", region: "Закарпатська область", raion: "Ужгородський район", hromada: "Ужгородська громада", lat: 48.6191, lon: 22.2716, point: null, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] };

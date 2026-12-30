@@ -456,7 +456,7 @@ const VKProjects = (() => {
 
   // Залежності між збереженими числами водного балансу, методика 1.0. Ті самі правила, що в assets/water-consumption-core.js, але без таблиць норми:
   // чи правильно взято число з таблиці, показує порівняння в калькуляторі. Тут файл із виправленим числом не повинен відкритися як справжній.
-  function checkWaterItem(item, where) {
+  function checkWaterItem(item, where, seasons = ["winter", "summer"]) {
     const { inputs, balance: b, results: r, checks, state, display, rows } = item, at = where + ".balance", users = new Map(inputs.items.map((x) => [x.id, x]));
     const number = (got, need, path) => { if (!(got === need || got !== null && need !== null && Math.abs(got - need) <= Math.max(1e-9, 1e-9 * Math.abs(need)))) wrong(path, "число не відповідає іншим збереженим числам"); };
     const flow = (got, need, path) => { if ((got === null) !== (need === null)) wrong(path, "число не відповідає іншим збереженим числам"); if (got) for (const s of STREAMS) number(got[s], need[s], `${path}.${s}`); };
@@ -615,15 +615,18 @@ const VKProjects = (() => {
 
     // Тепло: формули (5)–(7).
     const { heat: h } = inputs, path = at + ".heat", standard = { winter: 5, summer: 15, lossK: 11, lossS: 7, lengthK: 0, lengthS: 0 }, set = Object.fromEntries(Object.keys(standard).map((k) => [k, h[k] ?? standard[k]]));
-    const fine = [set.winter, set.summer].every((x) => x >= 0 && x < 55) && [set.lossK, set.lossS, set.lengthK, set.lengthS].every((x) => x >= 0);
+    const absent = ["winter", "summer"].filter((k) => !seasons.includes(k)), fine = seasons.every((k) => set[k] >= 0 && set[k] < 55) && [set.lossK, set.lossS, set.lengthK, set.lengthS].every((x) => x >= 0);
     truth(heat.valid, fine, path + ".valid");
-    for (const k of ["winter", "summer"]) number(heat.t[k], set[k], `${path}.t.${k}`);
+    for (const k of seasons) number(heat.t[k], set[k], `${path}.t.${k}`);
+    // Методика без неопалювального періоду: його полів у записі немає, навіть порожніх чисел.
+    for (const k of absent) for (const [name, x] of [["inputs.heat", h], ["balance.heat.t", heat.t], ...(fine ? [["bare", heat.average.bare], ["full", heat.average.full], ["bare", heat.hour.bare], ["full", heat.hour.full], ...(heat.showers ? [["showers", heat.showers.byVolume], ["showers", heat.showers.byRate]] : [])] : [])]) if (x[k] !== null) wrong(`${where}.${name}.${k}`, "у цій методиці температура холодної води одна");
+    for (const k of absent) for (const id of ["heatT", "heatHr"]) if (r[`${id}_${k}`] !== null) wrong(`${where}.results.${id}_${k}`, "у цій методиці температура холодної води одна");
     for (const k of ["lossK", "lossS", "lengthK", "lengthS"]) number(heat.loss[k], set[k], `${path}.loss.${k}`);
     if (fine) {
       const watts = set.lossK * set.lengthK + set.lossS * set.lengthS, power = (q, k) => q === null ? null : 1.16 * q * (55 - set[k]);
       number(heat.watts, watts, path + ".watts"); number(heat.kw, watts / 1000, path + ".kw"); truth(heat.withLoss, watts > 0, path + ".withLoss"); truth(heat.showers !== null, baths !== null, path + ".showers");
-      for (const [name, x] of [["average", b.average.hot], ["hour", b.peak.hour.hot]]) { number(heat[name].q, x.value, `${path}.${name}.q`); truth(canonicalJson(heat[name].missing), canonicalJson(x.missing), `${path}.${name}.missing`); for (const k of ["winter", "summer"]) { const kw = power(x.value, k); number(heat[name].bare[k], kw, `${path}.${name}.bare.${k}`); number(heat[name].full[k], kw === null ? null : kw + watts / 1000, `${path}.${name}.full.${k}`); } }
-      if (baths) { number(heat.showers.volume, baths.hour.hot.value, path + ".showers.volume"); number(heat.showers.rate, baths.complete ? baths.rate.hot : null, path + ".showers.rate"); for (const k of ["winter", "summer"]) { number(heat.showers.byVolume[k], power(heat.showers.volume, k), path + ".showers.byVolume"); number(heat.showers.byRate[k], power(heat.showers.rate, k), path + ".showers.byRate"); } }
+      for (const [name, x] of [["average", b.average.hot], ["hour", b.peak.hour.hot]]) { number(heat[name].q, x.value, `${path}.${name}.q`); truth(canonicalJson(heat[name].missing), canonicalJson(x.missing), `${path}.${name}.missing`); for (const k of seasons) { const kw = power(x.value, k); number(heat[name].bare[k], kw, `${path}.${name}.bare.${k}`); number(heat[name].full[k], kw === null ? null : kw + watts / 1000, `${path}.${name}.full.${k}`); } }
+      if (baths) { number(heat.showers.volume, baths.hour.hot.value, path + ".showers.volume"); number(heat.showers.rate, baths.complete ? baths.rate.hot : null, path + ".showers.rate"); for (const k of seasons) { number(heat.showers.byVolume[k], power(heat.showers.volume, k), path + ".showers.byVolume"); number(heat.showers.byRate[k], power(heat.showers.rate, k), path + ".showers.byRate"); } }
     }
 
     // Головні числа, показані тексти й стан.
@@ -637,7 +640,7 @@ const VKProjects = (() => {
       for (const s of STREAMS) number(r[`${id}_${s}`], x[s].value, `${where}.results.${id}_${s}`);
       texts(display[id], STREAMS.map((s) => [x[s].value, x[s].missing.length > 0]), digits[id], `${where}.display.${id}`);
     }
-    for (const [id, name] of [["heatT", "average"], ["heatHr", "hour"]]) for (const k of ["winter", "summer"]) number(r[`${id}_${k}`], fine ? heat[name].full[k] : null, `${where}.results.${id}_${k}`);
+    for (const [id, name] of [["heatT", "average"], ["heatHr", "hour"]]) for (const k of seasons) number(r[`${id}_${k}`], fine ? heat[name].full[k] : null, `${where}.results.${id}_${k}`);
     if (fine) texts(display.heat, [[r.heatT_winter, false], [r.heatHr_winter, false]], 3, where + ".display.heat"); else checkText(display.heat, UNKNOWN, where + ".display.heat");
     // Рядки перегляду: записи названо всі, числа ті самі, що в display.
     const shownRows = new Set(rows.map(([, value]) => value));
@@ -659,7 +662,7 @@ const VKProjects = (() => {
     if (!item.status.startsWith(verdict + ". ") || lost.some((x) => !item.status.includes(x.name))) wrong(where + ".status", "висновок не відповідає збереженим числам");
     if (state !== (checks.some((x) => x.cls === "bad") ? "partial" : checks.some((x) => x.cls === "warn") ? "caution" : "passed")) wrong(where + ".state", "стан не відповідає застереженням");
   }
-  const WATER_RULES = { "1.0": checkWaterItem };
+  const WATER_RULES = { "1.0": (item, where) => checkWaterItem(item, where), "1.1": (item, where) => checkWaterItem(item, where, ["winter"]) };
   // Редакція водоспоживання має рівно один об'єкт із розрахунком: окремих записів для споживачів немає.
   function checkWaterSnapshot(snapshot, path) {
     const { items, summary, table } = snapshot, [item] = items, where = path + ".items[0]";

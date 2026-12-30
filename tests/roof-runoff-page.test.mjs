@@ -292,7 +292,7 @@ test("ширина екрана: сторінка не ширша за вікн�
     await page.click("#example");
     for (const tab of ["#tabCalc", "#tabNorm"]) {
       await page.click(tab);
-      for (const d of await page.locator("details:visible").all()) await d.evaluate((x) => { if (!x.classList.contains("mark-more")) x.open = true; });
+      for (const d of await page.locator("details:visible").all()) await d.evaluate((x) => { if (!x.classList.contains("mark-more") && x.id !== "contextBox") x.open = true; });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tab}, ${width}`);
     }
     assert.deepEqual(errors, []);

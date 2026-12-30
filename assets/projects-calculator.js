@@ -32,7 +32,8 @@ const VKProjectCalculator = (() => {
   const draftActivity = async (draftId) => { const active = await VKProjects.activeDrafts().catch(() => null); return active && active.has(draftId); };
   const DRAFT_OPENED = "Чернетку зараз відкрито в іншій вкладці, тому її не змінено. Збережіть там зміни або закрийте ту вкладку й повторіть.";
   const DRAFT_UNCHECKED = "Цей браузер не дає перевірити, чи чернетку відкрито в іншій вкладці.";
-  const COMPARE_TIMEOUT = 20000, COMPARE_BATCH = 50, DRAFT_DELAY = 800;
+  // Відкриття прихованої копії може завмерти через зв'язок або браузер, тому друга спроба починається вже через 10 секунд.
+  const COMPARE_TIMEOUT = 20000, COMPARE_LOADS = [10000, COMPARE_TIMEOUT], COMPARE_BATCH = 50, DRAFT_DELAY = 800;
 
 
   const WORDS = { one: "ділянка", few: "ділянки", many: "ділянок", title: "Ділянка", whole: "всю відомість", home: "звичайної відомості", unchanged: "Числа у відомості не змінилися" };
@@ -79,13 +80,18 @@ const VKProjectCalculator = (() => {
   // Прихована ізольована копія сторінки. Дозволено лише виконання її коду: ні сховища, ні форми, ні навігації.
   // Режим вмикають разом ?compare і #compare. Параметр потрібен ще й тому, що браузер може не відкрити всередині сторінки ту саму адресу.
   async function calculateIsolated(items, { calculatorId, ...spec }) {
-    const frame = document.createElement("iframe"), nonce = VKProjects.newId(), out = [];
-    frame.setAttribute("sandbox", "allow-scripts");
-    frame.hidden = true;
-    frame.title = "Порівняння чисел";
-    frame.src = location.pathname + "?compare#compare";
-    const wait = (start) => new Promise((resolve, reject) => {
-      const timer = setTimeout(() => finish(reject, new Error("Порівняння не вдалося: немає відповіді.")), COMPARE_TIMEOUT);
+    const nonce = VKProjects.newId(), out = [];
+    let frame = null;
+    const create = () => {
+      frame?.remove();
+      frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.hidden = true;
+      frame.title = "Порівняння чисел";
+      frame.src = location.pathname + "?compare#compare";
+    };
+    const wait = (start, limit = COMPARE_TIMEOUT) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(reject, new Error("Порівняння не вдалося: немає відповіді.")), limit);
       const finish = (done, value) => { clearTimeout(timer); removeEventListener("message", receive); done(value); };
       const receive = (event) => {
         if (event.source === frame.contentWindow && VKProjects.isCompareMessage("result", calculatorId, event.data) && event.data.nonce === nonce) finish(resolve, event.data);
@@ -94,7 +100,10 @@ const VKProjectCalculator = (() => {
       start(() => finish(resolve));
     });
     try {
-      await wait((ready) => { frame.onload = ready; document.body.append(frame); });
+      for (const [i, limit] of COMPARE_LOADS.entries()) {
+        create();
+        try { await wait((ready) => { frame.onload = ready; document.body.append(frame); }, limit); break; } catch (error) { if (i === COMPARE_LOADS.length - 1) throw error; }
+      }
       for (let i = 0; i < items.length; i += COMPARE_BATCH) {
         const part = items.slice(i, i + COMPARE_BATCH);
         const answer = await wait(() => frame.contentWindow.postMessage({ type: "vk-compare", protocol: 1, nonce, ...versionOf(spec), items: part.map(({ itemId, inputs }) => ({ itemId, inputs })) }, "*"));
