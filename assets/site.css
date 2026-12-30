@@ -62,11 +62,14 @@ input[aria-invalid],select[aria-invalid]{border:2px solid var(--bad)}
 .small{font-size:15px;color:var(--muted)}
 
 /* Проєкти: панель відкритого розрахунку, порівняння, вікно збереження */
-.context-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:12px 16px;border-left:4px solid var(--accent)}.context-panel h2{font-size:16px}
-.context-panel.quick-context{margin:-10px 0;padding:0;border:0;border-radius:0;background:none}
-.context-panel .field{flex:1 1 300px;flex-direction:row;align-items:center;gap:8px}.context-panel .field label{flex:none}.context-panel :is(select,input){flex:1;width:100%;min-width:0;text-overflow:ellipsis}.context-panel.quick-context .field{flex:0 1 420px}
-.context-panel select{contain:paint}.context-info{flex:1 1 100%;min-width:0}.quick-context .context-info{flex:0 1 auto}.context-panel p{margin:0;overflow-wrap:anywhere}.context-panel p+p{margin-top:4px}.context-panel .link{min-height:28px;padding:0;border:0;background:none;color:var(--accent);font:600 14px var(--sans);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-@media(max-width:860px){.context-panel .field,.context-panel.quick-context .field{flex:1 1 100%;flex-direction:column;align-items:stretch;gap:4px}.context-panel.quick-context{margin:0}.context-panel :is(select,input){flex:none}}
+.panel.context-panel{position:relative;margin:-10px 0;padding:0;border:0;border-radius:0;background:none}
+.context-box>summary{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:14px;cursor:pointer;list-style:none}.context-box>summary::-webkit-details-marker{display:none}
+.context-box>summary::after{content:"";flex:none;width:7px;height:7px;margin:-4px 2px 0 4px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}.context-box[open]>summary::after{margin-top:4px;transform:rotate(225deg)}
+.context-now{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.context-panel:not(.quick-context) summary{border-color:var(--accent);background:var(--tint)}
+.context-drop{position:absolute;left:0;top:calc(100% + 6px);z-index:26;display:flex;flex-direction:column;gap:12px;width:min(520px,100%);padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 8px 24px rgb(22 38 47/.14)}
+.context-panel :is(select,input){width:100%;min-width:0;text-overflow:ellipsis}.context-panel select{contain:paint}.context-info{min-width:0}.context-box+.context-info{margin-top:6px}.context-box[open]+.context-info{display:none}
+.context-panel p{margin:0;overflow-wrap:anywhere}.context-panel p+p{margin-top:4px}.context-panel .link{min-height:28px;padding:0;border:0;background:none;color:var(--accent);font:600 14px var(--sans);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media(max-width:860px){.panel.context-panel{margin:0}.context-box>summary{width:100%;min-height:44px}.context-now{flex:1}}
 .project-bar{display:grid;gap:8px 24px;padding:14px 18px;border-left:4px solid var(--accent)}
 .project-bar p,.compare p,.project-saved p,.dialog p{margin:0}
 .project-bar h2{overflow-wrap:anywhere}

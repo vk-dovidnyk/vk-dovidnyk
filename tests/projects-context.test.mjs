@@ -77,11 +77,17 @@ async function seed(list, target = context) {
 const picks = async (page, box) => page.locator(`${box} option`).allTextContents();
 const shown = (page) => page.evaluate(() => { const of = (id) => { const x = document.getElementById(id); return x.closest(".field").hidden ? null : x.selectedOptions[0].textContent; }; return [of("contextProject"), of("contextObject")]; });
 const about = async (page) => (await page.locator("#contextInfo").textContent()).replace(/\s+/g, " ");
+// Поля вибору сховано в рядку «Проєкт», користувач спершу його розгортає.
+const unfold = (page) => page.evaluate(() => { document.getElementById("contextBox").open = true; });
 async function pick(page, project, object) {
+  await unfold(page);
   if (project !== undefined) { await page.selectOption("#contextProject", { label: project ?? "Швидкий розрахунок — без проєкту" }); await ready(page); }
+  if (object !== undefined) await unfold(page);
   if (object !== undefined) await page.selectOption("#contextObject", { label: object ?? "Без об’єкта" });
+  await page.evaluate(() => { document.getElementById("contextBox").open = false; });
 }
 async function typeObject(page, name) {
+  await unfold(page);
   await page.selectOption("#contextObject", { label: "Новий об’єкт…" });
   await page.fill("#contextNewObject", name);
   await page.press("#contextNewObject", "Enter");
@@ -168,23 +174,54 @@ for (const name of ALL) {
     await closed.close();
   });
 
-  test(`${name}: 390 і 1366 пікселів, поля на телефоні одне під одним, довгі назви й код у назвах`, async () => {
+  test(`${name}: 390 і 1366 пікселів, поля одне під одним, довгі назви й код у назвах`, async () => {
     const long = "Реконструкція мережі водопостачання та водовідведення житлового кварталу ".repeat(3).trim();
     await seed([{ name: long, objects: ["Насосна станція " + "Щ".repeat(120)] }, { name: PAYLOAD, objects: [PAYLOAD] }]);
     const page = await calculator(name);
     for (const width of [1366, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const project of [long, PAYLOAD]) {
+        await unfold(page);
         await page.selectOption("#contextProject", { label: project }); await ready(page);
         await page.selectOption("#contextObject", { index: 1 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}`);
       }
-      const [a, b] = await Promise.all(["#contextProject", "#contextObject"].map((x) => page.locator(x).boundingBox()));
-      assert.equal(a.y === b.y, width === 1366);
+      await unfold(page);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}, поля розгорнуто`);
+      const [a, b, box] = await Promise.all(["#contextProject", "#contextObject", ".context-drop"].map((x) => page.locator(x).boundingBox()));
+      assert.ok(a.y + a.height < b.y && box.x >= 0 && box.x + box.width <= width);
     }
     assert.equal(await page.evaluate(() => window.hacked), undefined);
   });
 }
+
+test("панель згорнута в один рядок: розгортається натисканням, після вибору згортається, важливе видно й у згорнутій", async () => {
+  const ids = await seed([{ name: "Проєкт 1", objects: ["Будівля 1"], sites: { "": UZHHOROD } }, { name: "Порожній" }]);
+  for (const name of ALL) {
+    const page = await calculator(name), open = () => page.evaluate(() => document.getElementById("contextBox").open), now = () => page.textContent("#contextNow"), head = page.locator("#contextBox > summary");
+    assert.deepEqual([await open(), await now(), await page.isVisible("#contextProject")], [false, "не вибрано, швидкий розрахунок", false], name);
+    assert.ok((await page.locator("#projectContext").boundingBox()).height <= 44, name);
+    await head.click();
+    await page.selectOption("#contextProject", { label: "Проєкт 1" }); await ready(page);
+    assert.equal(await open(), true, "далі вибирають об'єкт");
+    await page.selectOption("#contextObject", { label: "Будівля 1" });
+    assert.equal(await open(), false);
+    assert.match(await now(), /^Проєкт 1 → Будівля 1; Ужгород/);
+    // Проєкт без об'єктів: вибрано й згорнуто.
+    await head.click(); await page.selectOption("#contextProject", { label: "Порожній" });
+    await page.waitForFunction(() => !document.getElementById("contextBox").open);
+    assert.equal(await now(), "Порожній");
+    // Натискання поза панеллю й Escape згортають її без змін.
+    await head.click(); await page.keyboard.press("Escape"); assert.equal(await open(), false);
+    await head.click(); await page.locator("h1").click(); assert.equal(await open(), false);
+    assert.equal(await now(), "Порожній");
+    await page.close();
+  }
+  const page = await calculator("water-pressure", `#project=${ids["Порожній"]}`);
+  await elsewhere(page, TRASH, ids["Порожній"], true);
+  await page.waitForFunction(() => /в кошик/.test(document.getElementById("contextAlert").textContent));
+  assert.deepEqual([await page.isVisible("#contextAlert"), await page.isVisible("#contextInfo")], [true, false]);
+});
 
 test("об'єкти: без повторів, лише з розрахунків і окремих місць; новий можна ввести, та сама назва не роздвоюється (3, 6)", async () => {
   await seed([{ name: "Склад", objects: ["Будівля 2", "Будівля 10", "Будівля 2", ""], sites: { "Будівля 2": BROVARY, "Насосна станція": UZHHOROD } }, { name: "Порожній" }]);
@@ -371,7 +408,7 @@ for (const name of NAMED) test(`${name}: назва для звіту йде з�
   await pick(page, undefined, "Будівля 1"); await is("Будівля 1", "чужа ручна назва не переходить до іншого об'єкта");
   await typeName(page, "Корпус А");
   await pick(page, "Проєкт 2", "Будівля 1"); await is("Будівля 1", "чужа ручна назва не переходить до іншого проєкту");
-  assert.equal(await page.isHidden("#contextReport"), true);
+  await unfold(page); assert.equal(await page.isHidden("#contextReport"), true);
   await typeName(page, "Склад");
   await again(page); await is("Склад");
   await pick(page, "Проєкт 1", "Будівля 2"); await is("Корпус Б");
@@ -384,6 +421,7 @@ for (const name of NAMED) test(`${name}: назва для звіту йде з�
   await pick(page, "Проєкт 1", "Будівля 1"); await is("Корпус А");
   await pick(page, "Проєкт 2", "Будівля 1"); await is("");
   assert.match(await page.textContent("#contextReport"), /Назву об’єкта зі звіту прибрано вручну/);
+  await unfold(page);
   await page.locator("#contextReport").getByRole("button", { name: "Узяти «Будівля 1»" }).click(); await is("Будівля 1");
   await again(page); await is("Будівля 1", "після кнопки назва знову автоматична");
   // Швидкий режим чужої назви не показує.
@@ -397,7 +435,7 @@ for (const name of NAMED) test(`${name}: ручна назва швидкого 
   await typeName(page, "Насосна");
   await pick(page, "Проєкт 1"); await is("", "проєкт без об'єкта назви швидкого режиму не бере");
   await pick(page, undefined, "Будівля 1"); await is("Будівля 1");
-  assert.equal(await page.isHidden("#contextReport"), true);
+  await unfold(page); assert.equal(await page.isHidden("#contextReport"), true);
   await pick(page, null); await is("Насосна");
   await again(page); await is("Насосна", "оновлення сторінки назви швидкого режиму не губить");
   await pick(page, "Проєкт 1", "Будівля 1"); await is("Будівля 1");
@@ -507,7 +545,7 @@ test("місце з карти, місце проєкту й місце об'є�
     await again(page); await says("Місце будівництва: Ужгород"); await says("Місце, вибране на карті (Бровари");
     await pick(page, null); await says("Місце, вибране на карті: Бровари"); assert.equal(await place(page), BROVARY.code);
     // Інженер прибрав місце сам: далі воно не повертається.
-    await page.getByRole("button", { name: "Прибрати це місце" }).click();
+    await unfold(page); await page.getByRole("button", { name: "Прибрати це місце" }).click();
     assert.equal(await about(page), ""); assert.equal(new URL(page.url()).hash, "");
     await pick(page, "Б"); assert.match(await about(page), /Місце будівництва не задано/); await pick(page, null); assert.equal(await about(page), "");
     await page.close();
@@ -529,7 +567,7 @@ test("водоспоживання: зміна проєкту, об'єкта й 
   await pick(page, null); await said("Місце змінилося. Норми в розрахунку взято для «Ужгород"); await said("на карті вказано «Бровари");
   assert.deepEqual(await entries(), before);
   for (const [project, object] of [["А", "Будівля 1"], ["Б", undefined], [null, undefined], ["А", undefined]]) { await pick(page, project, object); await page.waitForTimeout(150); assert.deepEqual(await entries(), before, `${project} ${object}`); }
-  await pick(page, null); await page.getByRole("button", { name: "Прибрати це місце" }).click();
+  await pick(page, null); await unfold(page); await page.getByRole("button", { name: "Прибрати це місце" }).click();
   await said("Проєкт не вибрано. Норми в розрахунку взято для «Ужгород"); assert.deepEqual(await entries(), before);
   await pick(page, "А", "Будівля 1"); await page.getByRole("button", { name: "Взяти нове місце" }).click();
   await page.waitForFunction(() => document.getElementById("siteNow").textContent.includes("Бровари, район I"));
@@ -711,7 +749,7 @@ test("водоспоживання й покрівля: таблиця, запи
       assert.ok(times("Проєкт <1>").every((x) => x <= 1) && times("Проєкт <1>")[0] === 1, `${name} ${button} ${times("Проєкт <1>")}`);
       assert.deepEqual(times("Будівля 1"), times("Проєкт <1>"), `${name} ${button}`);
       // Навмисно порожня назва: об'єкта у звіті немає, проєкт лишається.
-      await typeName(page, ""); assert.doesNotMatch((await print(button)).join(""), /Об’єкт:/); await page.locator("#contextReport button").click();
+      await typeName(page, ""); assert.doesNotMatch((await print(button)).join(""), /Об’єкт:/); await unfold(page); await page.locator("#contextReport button").click();
     }
     await page.close();
   }

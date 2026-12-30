@@ -195,7 +195,7 @@ const VKProjectReport = (() => {
     block(entry) {
       const shot = waterShot(entry), { result: r } = shot, h = r.heat, f = WaterReport.fmt, [item] = entry.snapshot.items;
       return [section("Вихідні дані та прийняті параметри", htmlTable("entries", ["№", "Споживач", "Кількість за добу", "Од. вим.", "Дані, зміни й графік"], WaterReport.entryRows(shot).map(({ cells: c }) => [c[0], c[1], c[2], c[3], c[11]])),
-        p(`Теплове навантаження: холодна вода ${f(h.t.winter)} °С в опалювальний і ${f(h.t.summer)} °С у неопалювальний період; труби в підвалах, техпідпіллях і на горищах ${f(h.loss.lengthK)} м по ${f(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${f(h.loss.lengthS)} м по ${f(h.loss.lossS)} Вт/м.`)),
+        p(`Теплове навантаження: холодна вода ${h.t.summer === null ? `${f(h.t.winter)} °С` : `${f(h.t.winter)} °С в опалювальний і ${f(h.t.summer)} °С у неопалювальний період`}; труби в підвалах, техпідпіллях і на горищах ${f(h.loss.lengthK)} м по ${f(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${f(h.loss.lengthS)} м по ${f(h.loss.lossS)} Вт/м.`)),
         section("Хід розрахунку", WaterReport.steps(shot).map(([title, rows]) => [p(bold(title)), rows.map((x) => el("p", "formula", fromHtml(x)))])),
         section("Результати", waterFlows(shot), waterShowers(shot), p(bold("Теплове навантаження ГВП")), waterHeat(shot)),
         section("Перевірки та застереження", checksTable(item.checks)), el("p", `outcome${waterBad(item) ? " bad" : ""}`, bold("Результат: "), waterMain(entry.snapshot), " ", item.status)];

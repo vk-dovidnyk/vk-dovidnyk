@@ -141,7 +141,7 @@ const WaterReport = (() => {
     if (r.idle && r.minimum.tot.value !== null) note("info", "idle", "Мінімальна годинна", "Стосується лише часу, коли споживачі працюють. У решту доби витрати немає, і це число її не описує. Душові, полив і басейн до неї не входять.");
     if (r.heat.valid && r.entries.consumers.length + showers.length) {
       if (r.heat.loss.lossK > W.HEAT.lossK || r.heat.loss.lossS > W.HEAT.lossS) note("warn", "loss", "Питомі тепловтрати більші за межі п. 5.3", `За п. 5.3 вони мають бути не більшими за ${W.HEAT.lossK} Вт/м для труб у підвалах, техпідпіллях і на горищах та ${W.HEAT.lossS} Вт/м для труб у шахтах, каналах і штрабах.`);
-      note("info", "cold", "Температура холодної води", `${fmt(r.heat.t.winter)} і ${fmt(r.heat.t.summer)} °С. ${r.heat.t.winter === W.HEAT.winter && r.heat.t.summer === W.HEAT.summer ? "Типові 5 і 15 °С є довідковими, за додатком К ДБН В.2.5-39:2008; ДБН В.2.5-64 їх не встановлює." : "Значення введено користувачем."}`);
+      note("info", "cold", "Температура холодної води", `${fmt(r.heat.t.winter)} °С. ${r.heat.t.winter === W.HEAT.winter ? "Типове значення 5 °С є довідковим, за додатком К ДБН В.2.5-39:2008; ДБН В.2.5-64 його не встановлює." : "Значення введено користувачем."}`);
     }
     if (!r.heat.valid) note("bad", "heat", "Теплове навантаження не пораховано", "Температура холодної води має бути від 0 до 55 °С, довжини й питомі тепловтрати не можуть бути від’ємними.");
     if (consumers.length) note("info", "circulation", "Гаряча вода", "Витрата лише на водорозбір. Циркуляцію за розділом 12 і залишкову циркуляційну витрату за п. 5.2 не враховано.");
@@ -196,8 +196,8 @@ const WaterReport = (() => {
     if (r.heat.valid && r.average.hot.value + (r.peak.hour.hot.value ?? 0) > 0) {
       const h = r.heat, rows = [], tail = h.withLoss ? ` + ${sig(h.kw)}` : "";
       rows.push(h.withLoss ? `Q<sup>ht</sup> = (${fmt(h.loss.lossK)} × ${fmt(h.loss.lengthK)} + ${fmt(h.loss.lossS)} × ${fmt(h.loss.lengthS)}) / 1000 = <b>${sig(h.kw)}</b> кВт` : "Довжини труб не введено: результат без тепловтрат.");
-      for (const [left, x] of [["Q<sup>h</sup><sub>T</sub>", h.average], ["Q<sup>h</sup><sub>hr</sub>", h.hour]]) if (x.q > 0) rows.push(["winter", "summer"].map((t) => eq(left, `1,16 × ${sig(x.q)} × (55 − ${fmt(h.t[t])})${tail}`, fmt(x.full[t], 3), "кВт")).join("; "));
-      if (h.showers) rows.push(`Душові окремо, без тепловтрат: за об’ємом у найбільшій годині ${["winter", "summer"].map((t) => `1,16 × ${sig(h.showers.volume)} × (55 − ${fmt(h.t[t])}) = <b>${fmt(h.showers.byVolume[t], 2)}</b> кВт`).join("; ")}${h.showers.rate === null ? "" : `; ${RATE[0].toLowerCase()}${RATE.slice(1)} ${["winter", "summer"].map((t) => `1,16 × ${sig(h.showers.rate)} × (55 − ${fmt(h.t[t])}) = <b>${fmt(h.showers.byRate[t], 2)}</b> кВт`).join("; ")}`}`);
+      for (const [left, x] of [["Q<sup>h</sup><sub>T</sub>", h.average], ["Q<sup>h</sup><sub>hr</sub>", h.hour]]) if (x.q > 0) rows.push(seasons(h).map((t) => eq(left, `1,16 × ${sig(x.q)} × (55 − ${fmt(h.t[t])})${tail}`, fmt(x.full[t], 3), "кВт")).join("; "));
+      if (h.showers) rows.push(`Душові окремо, без тепловтрат: за об’ємом у найбільшій годині ${seasons(h).map((t) => `1,16 × ${sig(h.showers.volume)} × (55 − ${fmt(h.t[t])}) = <b>${fmt(h.showers.byVolume[t], 2)}</b> кВт`).join("; ")}${h.showers.rate === null ? "" : `; ${RATE[0].toLowerCase()}${RATE.slice(1)} ${seasons(h).map((t) => `1,16 × ${sig(h.showers.rate)} × (55 − ${fmt(h.t[t])}) = <b>${fmt(h.showers.byRate[t], 2)}</b> кВт`).join("; ")}`}`);
       out.push(["Теплове навантаження, формули (5)–(7)", rows]);
     }
     return out;
@@ -238,7 +238,7 @@ const WaterReport = (() => {
   function sources(shot) {
     const { entries } = shot.result, x = [`ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація» зі Зміною № 1, актуалізований текст: пп. 5.1–5.3, 15.2, формули (1)–(7), таблиця 1, таблиці А.1–А.9. Державний реєстр: ${NUMBER}.`];
     if (entries.showers.length) x.push("Староверов И. Г., Шиллер Ю. И. (ред.). Внутренние санитарно-технические устройства. Ч. 2: Водопровод и канализация. М.: Стройиздат, 1990: табл. 2.1, с. 6, і табл. 2.2, рядок 33, с. 10 (витрати душової сітки); с. 15 (45 хв після зміни, усі сітки одночасно). Довідкове джерело, не чинна норма.");
-    if (shot.result.heat.valid && (entries.consumers.length || entries.showers.length)) x.push("ДБН В.2.5-39:2008, додаток К: температура холодної води 5 і 15 °С, довідково.");
+    if (shot.result.heat.valid && (entries.consumers.length || entries.showers.length)) x.push(`ДБН В.2.5-39:2008, додаток К: температура холодної води ${shot.result.heat.t.summer === null ? "5" : "5 і 15"} °С, довідково.`);
     if (shot.place?.standard) x.push(`${shot.place.standard}: архітектурно-будівельний кліматичний район.`);
     for (const e of entries.consumers) if (e.kind === "custom") x.push(`«${e.name}»: ${e.item.source.trim()} (вказав користувач).`);
     return x;
@@ -248,17 +248,21 @@ const WaterReport = (() => {
   const cellHtml = (key, cell) => `<b>${value(key, cell)}</b>${under(cell) ? `<br>${under(cell)}` : ""}`;
   const resultRows = (r, rows) => rows.map(([key, x]) => [`${label(key, r)} <span class="fx">${NAMES[key][1]}</span>, ${NAMES[key][2]}`, ...S.map((s) => cellHtml(key, x[s])), uniq(S.map((s) => STATE[x[s].state])).join("; ")]);
   const HEADS = ["Величина", "Загальна (tot)", "Гаряча (h)", "Холодна (c)", "Стан"];
+  // Методика 1.0 рахувала тепло для двох періодів, 1.1 — для однієї температури. Старі редакції показуємо так, як їх збережено.
+  const seasons = (h) => (h.t.summer === null ? ["winter"] : ["winter", "summer"]);
+  const coldText = (h) => seasons(h).map((t) => fmt(h.t[t])).join(" і ");
   function heatRows(h) {
-    const row = (name, x) => [name, ...["winter", "summer"].map((t) => (x.full[t] === null ? "не визначено" : `<b>${fmt(x.full[t], 3)}</b>${h.withLoss ? `<br>без втрат ${fmt(x.bare[t], 3)}` : ""}`)), x.missing.length ? `частково: не враховано ${esc(lost(x))}` : ""];
+    const count = seasons(h).length, loss = h.withLoss ? fmt(h.kw, 3) : "0";
+    const row = (name, x) => [name, ...seasons(h).map((t) => (x.full[t] === null ? "не визначено" : `<b>${fmt(x.full[t], 3)}</b>${h.withLoss ? `<br>без втрат ${fmt(x.bare[t], 3)}` : ""}`)), x.missing.length ? `частково: не враховано ${esc(lost(x))}` : ""];
     // Середня годинна qT за формулою (2) стосується споживачів. Душові мають власні рядки, тому нуль тут ввів би в оману.
     const average = row("За середньою годинною Q<sup>h</sup><sub>T</sub>", h.average);
     if (h.showers && !h.average.missing.length) average[3] = "лише споживачі; душові наведено окремо";
-    if (h.showers && h.average.q === 0) average.splice(1, 2, "—", "—");
-    const out = [average, row("За максимальною годинною Q<sup>h</sup><sub>hr</sub>", h.hour), ["Тепловтрати труб Q<sup>ht</sup>", h.withLoss ? fmt(h.kw, 3) : "0", h.withLoss ? fmt(h.kw, 3) : "0", h.withLoss ? "входять у перші два рядки" : "довжини труб не введено, результат без тепловтрат"]];
-    if (h.showers) { const x = h.showers; out.push(["Душові окремо, за об’ємом у найбільшій годині", ...["winter", "summer"].map((t) => (x.byVolume[t] === null ? "не визначено" : fmt(x.byVolume[t], 2))), "без тепловтрат"], [RATE, ...["winter", "summer"].map((t) => (x.byRate[t] === null ? "не визначено" : fmt(x.byRate[t], 2))), "душові окремо, без тепловтрат; діє лише протягом роботи душових і потужності водонагрівача не визначає"]); }
+    if (h.showers && h.average.q === 0) average.splice(1, count, ...Array(count).fill("—"));
+    const out = [average, row("За максимальною годинною Q<sup>h</sup><sub>hr</sub>", h.hour), ["Тепловтрати труб Q<sup>ht</sup>", ...Array(count).fill(loss), h.withLoss ? "входять у перші два рядки" : "довжини труб не введено, результат без тепловтрат"]];
+    if (h.showers) { const x = h.showers; out.push(["Душові окремо, за об’ємом у найбільшій годині", ...seasons(h).map((t) => (x.byVolume[t] === null ? "не визначено" : fmt(x.byVolume[t], 2))), "без тепловтрат"], [RATE, ...seasons(h).map((t) => (x.byRate[t] === null ? "не визначено" : fmt(x.byRate[t], 2))), "душові окремо, без тепловтрат; діє лише протягом роботи душових і потужності водонагрівача не визначає"]); }
     return out;
   }
-  const heatHeads = (h) => ["Теплова потужність, кВт", `t<sup>c</sup> = ${fmt(h.t.winter)} °С, опалювальний період`, `t<sup>c</sup> = ${fmt(h.t.summer)} °С, неопалювальний період`, "Примітка"];
+  const heatHeads = (h) => ["Теплова потужність, кВт", ...seasons(h).map((t) => `t<sup>c</sup> = ${fmt(h.t[t])} °С${h.t.summer === null ? "" : t === "winter" ? ", опалювальний період" : ", неопалювальний період"}`), "Примітка"];
   function entryRows(shot) {
     const { consumers, showers, steady } = shot.result.entries;
     return [...consumers, ...showers, ...steady].map((e, i) => {
@@ -300,7 +304,7 @@ const WaterReport = (() => {
     const { result: r } = shot, h = r.heat, sets = Object.values(shot.datasets).map((d) => `${d.id} (звірено ${d.verified.split("-").reverse().join(".")}${d.status === "partially_verified" ? ", частково" : ""})`);
     const parts = [
       ["Загальні відомості", `<p>Водоспоживання об’єкта за розділом 5 ДБН В.2.5-64:2012 зі Зміною № 1: добові, годинні й секундні витрати загальної, гарячої та холодної води й теплове навантаження ГВП. ${conditions(shot)}</p>`],
-      ["Вихідні дані та прийняті параметри", `${table(["№", "Споживач", "Кількість за добу", "Од. вим.", "Дані, зміни й графік"], entryRows(shot).map(({ cells: c }) => [c[0], c[1], c[2], c[3], c[11]]))}<p>Теплове навантаження: холодна вода ${fmt(h.t.winter)} і ${fmt(h.t.summer)} °С; труби в підвалах, техпідпіллях і на горищах ${fmt(h.loss.lengthK)} м по ${fmt(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${fmt(h.loss.lengthS)} м по ${fmt(h.loss.lossS)} Вт/м.</p>`],
+      ["Вихідні дані та прийняті параметри", `${table(["№", "Споживач", "Кількість за добу", "Од. вим.", "Дані, зміни й графік"], entryRows(shot).map(({ cells: c }) => [c[0], c[1], c[2], c[3], c[11]]))}<p>Теплове навантаження: холодна вода ${coldText(h)} °С; труби в підвалах, техпідпіллях і на горищах ${fmt(h.loss.lengthK)} м по ${fmt(h.loss.lossK)} Вт/м, у шахтах, каналах і штрабах ${fmt(h.loss.lengthS)} м по ${fmt(h.loss.lossS)} Вт/м.</p>`],
       ["Методика та розрахункові залежності", `<p>Номери формул з ДБН. Однорідні споживачі, які працюють одночасно, рахуються як одна група; доба поділена на проміжки за всіма початками й завершеннями, найбільші значення для загальної, гарячої та холодної води визначено окремо. Кількість приладів N не змінюється від перетину змін. Максимальна годинна є найбільшою серед 60-хвилинних вікон, у яких склад споживачів не змінюється: табличний максимум за часткою години не ділиться. Об’єм за рухому годину рахується окремо, за середніми витратами.</p>${book}`],
       ["Хід розрахунку", steps(shot).map(([title, rows]) => `<h3>${title}</h3>${rows.map((x) => `<p class="fx">${x}</p>`).join("")}`).join("")],
       ["Результати", `${table(HEADS, resultRows(r, [...dailyRows(r), ...flowRows(r)]))}${r.entries.showers.length ? showersHtml(r) : ""}${h.valid ? `<h3>Теплове навантаження ГВП</h3>${table(heatHeads(h), heatRows(h))}` : ""}`],

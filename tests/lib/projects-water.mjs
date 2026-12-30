@@ -9,9 +9,9 @@ export const P = load("assets/projects.js", "VKProjects");
 load("assets/projects-calculator.js", "VKProjectCalculator");
 export const V = load("assets/projects-water-consumption-dbn-64.js", "VKWaterConsumption");
 
-export const HOST = { CALC_VERSION: "0.2.0", METHOD_VERSION: water.METHOD_VERSION };
+export const HOST = { CALC_VERSION: "0.3.0", METHOD_VERSION: water.METHOD_VERSION };
 export const SETS = Object.values(water.DATASETS).map((x) => ({ ...x, sha256: "0123456789abcdef" }));
-export const HEAT = { winter: 5, summer: 15, lossK: 11, lossS: 7, lengthK: null, lengthS: null };
+export const HEAT = { winter: 5, summer: null, lossK: 11, lossS: 7, lengthK: null, lengthS: null };
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
 // Введене → запис знімка. ID записів стабільні, тому результат порівнянний.

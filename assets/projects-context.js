@@ -1,6 +1,7 @@
 // Панель «Контекст розрахунку»: спільний для всіх калькуляторів вибір проєкту, об'єкта й місця будівництва.
 // Проєкти лише читаються зі сховища assets/projects.js. Власних записів у ньому панель не робить, до мережі не звертається.
 // Увесь введений текст виводиться через textContent, а не як розмітка.
+// Панель згорнута в один рядок із назвами проєкту й об'єкта. Поля вибору випадають із нього й ховаються, щойно вибір зроблено.
 //
 // connect(spec) малює панель у <section id="projectContext"> і повертає контекст. spec:
 //   page          стала назва сторінки: під нею в браузері пам'ятаються змінені вручну назви для звіту, окремо для кожного проєкту й об'єкта
@@ -61,10 +62,15 @@ const VKProjectContext = (() => {
 
     const project = el("select", { id: "contextProject", autocomplete: "off" }), object = el("select", { id: "contextObject", autocomplete: "off" }), name = el("input", { id: "contextNewObject", autocomplete: "off", placeholder: "Наприклад, Будівля 1" });
     const fieldOf = (input, label) => el("div", { className: "field" }, el("label", { htmlFor: input.id }, label), input);
-    const objectField = fieldOf(object, "Об’єкт"), nameField = fieldOf(name, "Назва нового об’єкта"), card = el("a", { className: "small" }), info = el("div", { id: "contextInfo", className: "context-info" }), report = el("div", { id: "contextReport", className: "context-info" });
-    info.setAttribute("role", "status");
+    const objectField = fieldOf(object, "Об’єкт"), nameField = fieldOf(name, "Назва нового об’єкта"), card = el("a", { className: "small" }), now = el("span", { id: "contextNow", className: "context-now" }), alert = el("div", { id: "contextAlert", className: "context-info" }),
+      info = el("div", { id: "contextInfo", className: "context-info" }), report = el("div", { id: "contextReport", className: "context-info" });
     root.classList.add("context-panel");
-    root.replaceChildren(el("h2", {}, "Контекст розрахунку"), fieldOf(project, "Проєкт"), objectField, nameField, card, info, report);
+    alert.setAttribute("role", "status");
+    const head = el("summary", {}, el("b", {}, "Проєкт"), now), box = el("details", { id: "contextBox", className: "context-box" }, head, el("div", { className: "context-drop" }, fieldOf(project, "Проєкт"), objectField, nameField, info, report, card));
+    root.replaceChildren(box, alert);
+    const close = (back) => { if (!box.open) return; box.open = false; if (back) head.focus(); };
+    document.addEventListener("click", (event) => { if (!event.composedPath().includes(box)) close(); });
+    box.addEventListener("keydown", (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(true); });
 
     // Список перебудовуємо лише після змін, щоб не закрити його під рукою.
     function fill(select, options, value) {
@@ -83,14 +89,23 @@ const VKProjectContext = (() => {
     const siteLine = (site) => `${VKProjects.siteText(site)}${site.point ? `, точка ${VKProjects.coordinates(site.point)}` : ""}`;
     const drop = () => el("button", { type: "button", className: "link", onclick: () => { setOwn(null); saveAddress(); apply(); } }, "Прибрати це місце");
 
+    // Те, про що треба знати одразу: у згорнутій панелі це видно під рядком проєкту.
+    const alerts = () => (state.failed ? ["Проєкти зараз недоступні: браузер не дав відкрити сховище. Швидкий розрахунок працює як звичайно."] : !state.ready ? [] : [
+      state.stale && "Перечитати проєкт не вдалося. Показано те, що було прочитано раніше.",
+      state.gone ? `Проєкт ${quoted(state.gone)} переміщено в кошик або видалено. ${locked ? "Розрахунок на екрані не змінено." : "Введене на сторінці лишилося, тепер це швидкий розрахунок."}`
+        : state.missing && "Проєкту з цієї адреси в цьому браузері немає. Можливо, його видалено або він на іншому пристрої.",
+      ...(state.project ? state.news : [])
+    ].filter(Boolean));
+    // Один рядок згорнутої панелі.
+    function brief() {
+      const site = place()?.site, own = usesPlace && state.own ? state.ownName || `код ${state.own.code}` : "";
+      if (!state.project) return `не вибрано, швидкий розрахунок${own ? `; місце з карти: ${own}` : ""}`;
+      return `${state.project.name}${state.object ? ` → ${state.object}` : ""}${site ? `; ${VKProjects.siteText(site)}` : own ? `; місце з карти: ${own}` : ""}`;
+    }
     function describe() {
-      if (state.failed) return [line("Проєкти зараз недоступні: браузер не дав відкрити сховище. Швидкий розрахунок працює як звичайно.")];
-      if (!state.ready) return [];
-      const out = [];
+      const out = alerts().map((text) => line(text));
+      if (state.failed || !state.ready) return out;
       const mine = usesPlace && state.own ? state.ownName || `код ${state.own.code}` : "";
-      if (state.stale) out.push(line("Перечитати проєкт не вдалося. Показано те, що було прочитано раніше."));
-      if (state.gone) out.push(line(`Проєкт ${quoted(state.gone)} переміщено в кошик або видалено. ${locked ? "Розрахунок на екрані не змінено." : "Введене на сторінці лишилося, тепер це швидкий розрахунок."}`));
-      else if (state.missing) out.push(line("Проєкту з цієї адреси в цьому браузері немає. Можливо, його видалено або він на іншому пристрої."));
       if (!state.project) {
         if (mine) out.push(line(`${state.ownLinked ? "Місце взято з посилання" : "Місце, вибране на карті"}: ${mine}. До жодного проєкту воно не належить. `, drop()));
         return state.projects.length || locked ? out : [...out, line("Проєктів ще немає. ", el("a", { href: cardUrl() }, "Створити проєкт"))];
@@ -102,7 +117,6 @@ const VKProjectContext = (() => {
           : mine ? `У проєкті місце будівництва не задано, тому діє місце, вибране на карті: ${mine}. Місцем проєкту воно не є. `
           : "Місце будівництва не задано. Параметри, що залежать від місця, не підставлено, а вже введені лишилися без змін.", !found && mine && drop()));
       if (found && mine) out.push(line(`Місце, вибране на карті (${mine}), зараз не діє: у проєкті є своє. `, drop()));
-      for (const text of state.news) out.push(line(text));
       if (locked) out.push(line("Проєкт і об’єкт узято зі збереженого запису. Щоб вибрати інші, натисніть «Зберегти як новий розрахунок»."));
       else if (!saves) out.push(line("Цей калькулятор ще не зберігає розрахунків у «Проєкти». Вибір діє на цій сторінці та в тому, що ви з неї друкуєте чи завантажуєте."));
       else if (state.object && !state.objects.includes(state.object) && !state.lost) out.push(line("Новий об’єкт з’явиться в проєкті після збереження розрахунку."));
@@ -120,7 +134,8 @@ const VKProjectContext = (() => {
       nameField.hidden = !chosen || !state.typing;
       name.maxLength = VKProjects.LIMITS.name;
       card.hidden = !chosen; card.href = cardUrl(); card.textContent = "Картка проєкту";
-      put(info, describe());
+      now.textContent = brief();
+      put(info, describe()); put(alert, alerts().map((text) => line(text)));
       const text = field?.value.trim() ?? "";
       put(report, !locked && chosen && title.manual && state.object && text !== state.object ? [line(text ? `У звіті інша назва об’єкта: ${quoted(text)}, її введено вручну. ` : "Назву об’єкта зі звіту прибрано вручну. ", el("button", { type: "button", className: "link", onclick: renewName }, `Узяти ${quoted(state.object)}`))] : []);
     }
@@ -257,19 +272,22 @@ const VKProjectContext = (() => {
       const typed = plain(text), same = (x) => x.toLocaleLowerCase("uk") === typed.toLocaleLowerCase("uk");
       // Та сама назва з іншими великими літерами чи пробілами — той самий об'єкт.
       Object.assign(state, { object: state.objects.find((x) => x === text) ?? state.objects.find(same) ?? typed, typing: false, news: [], lost: false });
-      saveAddress(); apply();
+      saveAddress(); apply(); close(true);
     }
 
     project.addEventListener("change", async () => {
       state.typing = false;
-      if (await choose(project.value, "")) { saveAddress(); apply(); }
+      if (!await choose(project.value, "")) return;
+      saveAddress(); apply();
+      // Далі вибирають об'єкт. Якщо вибирати нема з чого, панель уже не потрібна.
+      if (!state.objects.length) close(true);
     });
     object.addEventListener("change", () => {
       if (object.value !== NEW) return pickObject(object.value.slice(1));
       state.typing = true; name.value = ""; draw(); name.focus();
     });
     name.addEventListener("change", () => pickObject(name.value));
-    name.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); name.blur(); } else if (event.key === "Escape") { state.typing = false; draw(); object.focus(); } });
+    name.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); name.blur(); } else if (event.key === "Escape") { event.preventDefault(); state.typing = false; draw(); object.focus(); } });
 
     // Що змінилося в тому самому проєкті, доки сторінка була відкрита. Введеного на сторінці це не змінює.
     function changes(before) {
