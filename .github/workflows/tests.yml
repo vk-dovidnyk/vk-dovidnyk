@@ -21,6 +21,8 @@ jobs:
         run: node --test tests/water-pressure-core.test.mjs
       - name: Дощовий стік з покрівлі, розрахункове ядро
         run: node --test tests/roof-runoff-core.test.mjs
+      - name: Водоспоживання, розрахункове ядро
+        run: node --test tests/water-consumption-core.test.mjs
       - name: Браузер для перевірки сторінки
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
@@ -47,6 +49,8 @@ jobs:
         run: node --test tests/projects-sewer-hydraulics.test.mjs
       - name: Дощовий стік з покрівлі у проєктах
         run: node --test tests/projects-roof-runoff.test.mjs
+      - name: Водоспоживання у проєктах
+        run: node --test tests/projects-water-consumption-dbn-64.test.mjs
       - name: Сторінка «Проєкти»
         run: node --test tests/projects-page.test.mjs
       - name: PDF-звіт проєкту
@@ -98,3 +102,15 @@ jobs:
       - name: Сторінка «Моя бібліотека» у WebKit
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/library-page.test.mjs
+      - name: Водоспоживання у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/water-consumption.test.mjs
+      - name: Водоспоживання у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/water-consumption.test.mjs
+      - name: Водоспоживання у проєктах у Firefox
+        if: ${{ !cancelled() }}
+        run: BROWSER=firefox node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs
+      - name: Водоспоживання у проєктах у WebKit
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs

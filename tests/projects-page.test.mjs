@@ -127,6 +127,17 @@ test("перше відвідування: порожній список, ств
   assert.equal(await text(page, "#projectTitle"), "Селище, черга 1");
 });
 
+test("проєкт без місця будівництва: на сторінці немає слова undefined", async () => {
+  const page = await open();
+  await page.click("#newProject");
+  await page.fill("#ask-name", "Без місця");
+  await page.click("#dialog [type=submit]");
+  await page.waitForSelector("#project .site");
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /undefined|null|\[object/);
+  assert.equal(await page.locator("#project .site .actions > *").count(), 1);
+  await page.close();
+});
+
 test("після запису одного поля виділення й курсор у наступному полі лишаються на місці", async () => {
   const page = await open();
   await page.evaluate(async () => { const store = await VKProjects.open(); await store.createProject({ name: "Селище", client: "Замовник", place: "Полтава" }); store.close(); });

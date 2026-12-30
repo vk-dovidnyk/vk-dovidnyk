@@ -16,9 +16,12 @@
 //   spec.snapshotExtras(items, host) спільні для редакції поля знімка: паспорти методики, джерела
 //   spec.resultRequired             без результату вікно збереження лише пояснює, чого бракує, і не пропонує додати ділянку
 //   spec.live                       окремої відомості немає: усі записи завжди відкриті у формі, тому host має setRecords(records) і keepSaved(false)
-//   spec.problem(items)             чому таку відомість ще не можна зберегти; порожній рядок — можна
+//   spec.problem(items, host)       чому таку відомість ще не можна зберегти; порожній рядок — можна
 //   spec.words                      як називати ділянку і відомість, див. WORDS
 //   host.showProject({ project, labels })  проєкт відкрито: сторінка може показати місце будівництва
+//   spec.reasonsOf(item, host)      чому збережені числа могли розійтися, крім змін версії калькулятора
+//   host.recalculate(item)          перераховує збережений запис чистою функцією, тому ізольована копія сторінки не потрібна: { ok, unsupported, results, checks, status }.
+//                                   Тоді порівняння виконується за кожного відкриття, а сторінка й далі показує збережені числа, доки користувач не візьме поточних
 //   host.suggestedObject()          назва об'єкта, якою заповнити вікно збереження
 const VKProjectCalculator = (() => {
   "use strict";
@@ -68,7 +71,7 @@ const VKProjectCalculator = (() => {
       else if (a.label !== b.label || a.detail !== b.detail || a.source !== b.source) wording = true;
     }
     if (!values.length && !checks.length) return { ...base, state: wording ? "wording" : "same", message: wording ? "Змінено формулювання." : "" };
-    const reasons = item.calcVersion ? changesSince(spec.versionChanges, item.calcVersion, host.CALC_VERSION) : [];
+    const reasons = [...(item.calcVersion ? changesSince(spec.versionChanges, item.calcVersion, host.CALC_VERSION) : []), ...(spec.reasonsOf?.(item, host) ?? [])];
     return { ...base, state: "different", values, checks, reasons };
   }
 
@@ -143,7 +146,7 @@ const VKProjectCalculator = (() => {
       },
       // Знімок, форма й відомість не змінюються.
       async compareWithCurrent(snapshot) {
-        const ready = snapshot.items.filter((x) => x.inputs && x.results), now = ready.length ? await calculateIsolated(ready, spec) : new Map();
+        const ready = snapshot.items.filter((x) => x.inputs && x.results), now = !ready.length ? new Map() : host.recalculate ? new Map(await Promise.all(ready.map(async (x) => [x.itemId, await host.recalculate(x)]))) : await calculateIsolated(ready, spec);
         return { calcVersion: host.CALC_VERSION, methodVersion: host.METHOD_VERSION, items: snapshot.items.map((x) => compareItem(x, now.get(x.itemId), host, spec)) };
       }
     });
@@ -438,15 +441,17 @@ const VKProjectCalculator = (() => {
     /* ----- Порівняння збереженого з поточною версією ----- */
 
     async function showComparison(items) {
-      const panel = $("projectCompare"), old = items.filter((x) => x.calcVersion !== host.CALC_VERSION);
+      const panel = $("projectCompare"), newer = items.some((x) => x.calcVersion !== host.CALC_VERSION), old = host.recalculate ? items : items.filter((x) => x.calcVersion !== host.CALC_VERSION);
       panel.hidden = true;
       if (!old.length) return;
       const title = el("h2", {}, `Порівняння з поточною версією ${host.CALC_VERSION}`), body = el("div", { className: "compare" }, line("small", `Перераховую збережені ${words.few}…`));
       panel.replaceChildren(title, body);
-      panel.hidden = false;
+      panel.hidden = !!host.recalculate;
       let compared;
       try { compared = await adapter.compareWithCurrent({ items: old }); }
-      catch (error) { return body.replaceChildren(line("", `${error.message} Збережені числа доступні й не змінені.`), button("Повторити порівняння", () => showComparison(items))); }
+      catch (error) { panel.hidden = false; return body.replaceChildren(line("", `${error.message} Збережені числа доступні й не змінені.`), button("Повторити порівняння", () => showComparison(items))); }
+      // Версія та сама й усе збіглося: повідомляти нема про що.
+      panel.hidden = !newer && compared.items.every((x) => x.state === "same" || x.state === "wording");
       const nameOf = (x) => { const i = items.findIndex((y) => y.itemId === x.itemId); return `${words.title} ${i + 1}${x.title ? ` ${quoted(x.title)}` : ""}`; };
       const same = compared.items.filter((x) => x.state === "same"), different = compared.items.filter((x) => x.state === "different"), other = new Map();
       for (const x of compared.items) if (!["same", "different"].includes(x.state)) other.set(x.message, [...other.get(x.message) ?? [], nameOf(x)]);
@@ -461,7 +466,7 @@ const VKProjectCalculator = (() => {
           line("small", x.reasons.length ? `Причина: ${x.reasons.join(" ")}` : "Причину не вказано."))),
         ...[...other].map(([message, names]) => line("", `${message} ${names.join(", ")}.`)),
         ...(!spec.live ? [line("small", "Збережені числа не змінено. Щоб узяти поточні, натисніть «Змінити» біля ділянки, оновіть її та збережіть нову редакцію.")]
-          : [line("small", "Збережені числа не змінено. На сторінці нижче розрахунок показано за поточною версією. Щоб записати його в проєкт, візьміть поточні числа й збережіть нову редакцію."),
+          : [line("small", host.recalculate ? "Нижче на сторінці показано збережені числа, їх не змінено. Щоб узяти поточні, натисніть кнопку й збережіть нову редакцію." : "Збережені числа не змінено. На сторінці нижче розрахунок показано за поточною версією. Щоб записати його в проєкт, візьміть поточні числа й збережіть нову редакцію."),
             button("Взяти поточні числа", () => { host.keepSaved(false); panel.hidden = true; changed(); })]));
     }
 
@@ -492,7 +497,7 @@ const VKProjectCalculator = (() => {
     }
     // Незавершену ділянку не губимо мовчки: її видно тут, і її можна одразу внести до відомості.
     function renderDialog() {
-      const items = editor.items(), n = items.length, problem = spec.problem?.(items) ?? "", pending = host.formChanged(), editing = host.editingKey() !== null, note = $("savePending"), name = $(spec.segmentField).value.trim();
+      const items = editor.items(), n = items.length, problem = spec.problem?.(items, host) ?? "", pending = host.formChanged(), editing = host.editingKey() !== null, note = $("savePending"), name = $(spec.segmentField).value.trim();
       $("saveContent").textContent = !n ? "У відомості ще немає ділянок." : mode === "revision" ? `Буде створено редакцію ${state.revision.number + 1}: ${count(n)}. Попередні редакції лишаться.` : `Буде збережено ${words.whole}: ${count(n)}.`;
       note.hidden = !pending && n > 0;
       const label = name ? ` ${quoted(name)}` : "";
@@ -552,7 +557,7 @@ const VKProjectCalculator = (() => {
 
     async function submit(event) {
       event.preventDefault();
-      if (busy || !editor.items().length || spec.problem?.(editor.items())) return;
+      if (busy || !editor.items().length || spec.problem?.(editor.items(), host)) return;
       busy = true;
       showError(null);
       renderDialog();
