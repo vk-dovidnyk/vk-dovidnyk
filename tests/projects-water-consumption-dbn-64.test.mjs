@@ -529,6 +529,15 @@ test("екран, друк розрахунку, звіт проєкту та з
     for (const x of item.sources) assert.ok(text.includes(clean(x)), `${name}: немає джерела ${x}`);
     assert.doesNotMatch(text, /undefined|NaN|\[object/);
   }
+  // Житла в цьому розрахунку немає: ні звіти, ні перегляд редакції про нього не згадують, хоч у записі рядок є.
+  assert.deepEqual(item.rows.find(([name]) => name === "Житло")?.length, 2);
+  assert.doesNotMatch(own + whole, /Житло:/);
+  const view = await open(PROJECTS); await view.goto(`${PROJECTS}#project=${pid}`); await view.reload();
+  await view.click(`[data-key="history:${id}"]`); await view.locator("#dialog .revisions").getByRole("button", { name: "Переглянути" }).first().click();
+  await view.waitForSelector("#dialog .data.rows");
+  const lines = await view.locator("#dialog .data.rows tr").evaluateAll((list) => list.map((x) => [...x.cells].map((y) => y.textContent)));
+  assert.deepEqual(lines.filter(([name]) => /Житло|Максимальні витрати споживачів/.test(name)), [["Максимальні витрати споживачів", "за таблицею А.5"]]);
+  assert.equal(lines.length, item.rows.length);
   // Збережені плоскі числа й таблиця редакції — ті самі, що на екрані.
   for (const key of ["QT", "Qmax", "qhr", "q"]) for (const x of clean(item.display[key]).match(/\d+(?:,\d+)?/g)) assert.ok(own.includes(x) && whole.includes(x), `${key}: ${x}`);
 });

@@ -94,7 +94,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
     const { inputs, saved, shot, sets } = record;
     if (saved && same(saved.inputs, inputs)) return saved;
     const base = { itemId: record.itemId ?? VKProjects.newId(), title: TITLE, calcVersion: host.CALC_VERSION, methodVersion: host.METHOD_VERSION, normsCheckedAt: METHODS[host.METHOD_VERSION].normsCheckedAt, data: { version: W.DATA_VERSION, sets }, complete: true, missing: [], inputs };
-    const residential = inputs.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою", extra = { notes: "", warnings: [], infos: [] };
+    const residential = R.RESIDENTIAL[inputs.residential], extra = { notes: "", warnings: [], infos: [] };
     const r = shot?.result, why = !shot ? "Таблиці ДБН не завантажено" : r.stopped ? "Для місця не визначено кліматичного району" : !inputs.items.length ? "Немає споживачів" : r.errors.length ? r.errors.map((e) => `${e.name}: ${e.problems.map((p) => p.text).join(" ")}`).join(" ").replace(/\.$/, "") : "";
     if (why) return { ...base, adopted: { climate: "", residential }, results: null, balance: null, state: "unfilled", status: `${STATES.unfilled}. ${why}.`, checks: [], display: Object.fromEntries([...Object.keys(FLOWS), "heat"].map((id) => [id, null])), rows: [], ...extra, sources: [] };
     const has = (level) => shot.notes.some((n) => n.level === level), state = has("bad") ? "partial" : has("warn") ? "caution" : "passed", { site, heat } = inputs;

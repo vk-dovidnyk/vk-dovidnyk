@@ -274,7 +274,10 @@ const WaterReport = (() => {
   const SPAN_HEADS = ["Час", "Що працює", "q<sup>tot</sup><sub>T</sub> споживачів, м³/год", "q<sup>h</sup><sub>T</sub>", "q<sup>c</sup><sub>T</sub>", "Інтенсивність усіх, м³/год", "гаряча", "холодна", "q<sup>tot</sup>, л/с", "q<sup>h</sup>", "q<sup>c</sup>"];
   const showerRows = (rows) => rows.map(([name, unit, v, src]) => [`${name}, ${unit}`, ...S.map((s) => (v === null || v[s] === null ? "не визначено" : fmt(v[s], unit.startsWith("л/год") ? 1 : 3))), src]);
   const showersHtml = (r) => (showerTable(r) ?? []).map((x) => `<h3>${esc(x.name)}: ${esc(x.about)}</h3>${table(["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [["<b>Одна сітка</b>", "", "", "", ""], ...showerRows(x.one), [`<b>Усі сітки, ${x.count}</b>`, "", "", "", ""], ...showerRows(x.all)])}${x.hour ? `<p>${esc(x.hour)}</p>` : ""}`).join("");
-  const conditions = (shot) => `${shot.project ? `<b>Проєкт:</b> ${esc(shot.project)}. ` : ""}${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)} <b>Житло:</b> ${shot.input.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою"}.`;
+  // За якими таблицями взято максимуми. Вибір А.5 або А.6–А.9 є лише для житла, тому без нього житло не згадується. Без споживачів рядка немає.
+  const RESIDENTIAL = { A5: "за таблицею А.5", A6A9: "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою" };
+  const ruleOf = ({ input, result: { entries } }) => !entries?.consumers.length ? [] : entries.consumers.some((e) => e.house !== null) ? [["Житло", RESIDENTIAL[input.residential]]] : [["Максимальні витрати споживачів", RESIDENTIAL.A5]];
+  const conditions = (shot) => `${shot.project ? `<b>Проєкт:</b> ${esc(shot.project)}. ` : ""}${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)}${ruleOf(shot).map(([name, text]) => ` <b>${name}:</b> ${text}.`).join("")}`;
   // Висновок про повноту: чи для всіх груп визначено добову, годинну й секундну витрату. Числа окремих потоків наведено в застереженнях.
   function verdict(r) {
     const cells = [r.daily.average, r.daily.maximum, r.peak.hour, r.peak.second], lost = uniq(cells.flatMap((x) => S.flatMap((s) => x[s].missing)).map((m) => `${m.name}: ${reason(["low", "high", "mixed"].includes(m.reason) ? { ...m, specific: undefined, upper: undefined } : m)}`));
@@ -309,5 +312,5 @@ const WaterReport = (() => {
   }
   const html = (shot, mode, book) => (shot.result.stopped || !Object.values(shot.result.entries).flat().length ? `<section class="page">${head(shot, "Звіт ще не сформовано")}${shot.result.stopped ? notesHtml(shot) : "<p>Додайте споживачів.</p>"}</section>` : `${mode === "note" ? "" : tablePage(shot)}${mode === "table" ? "" : notePage(shot, book)}`);
 
-  return { snapshot, pack, unpack, notes, steps, describe, reason, lost, fmt, sig, clock, period, esc, NAMES, STATE, STREAM, sym, label, value, under, flowRows, dailyRows, showerTable, verdict, heatRows, heatHeads, entryRows, method, showerRows, ENTRY_HEADS, HEADS, resultRows, partRows, PART_HEADS, spanRows, SPAN_HEADS, sources, html, LEVEL };
+  return { snapshot, pack, unpack, notes, steps, describe, reason, lost, fmt, sig, clock, period, esc, NAMES, STATE, STREAM, sym, label, value, under, flowRows, dailyRows, showerTable, verdict, RESIDENTIAL, ruleOf, heatRows, heatHeads, entryRows, method, showerRows, ENTRY_HEADS, HEADS, resultRows, partRows, PART_HEADS, spanRows, SPAN_HEADS, sources, html, LEVEL };
 })();

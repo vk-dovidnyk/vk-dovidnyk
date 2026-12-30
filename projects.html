@@ -128,8 +128,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 <script src="assets/site.js"></script>
 <script src="assets/projects.js?v=12a03d9c"></script>
 <script src="assets/water-consumption-core.js?v=56dda2f4"></script>
-<script src="assets/water-consumption-report.js?v=41204b38"></script>
-<script src="assets/projects-report.js?v=a70825be"></script>
+<script src="assets/water-consumption-report.js?v=b5b3f086"></script>
+<script src="assets/projects-report.js?v=e8d91e54"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
@@ -753,7 +753,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   }
   function itemView(item) {
     const list = (title, values) => values.length ? [el("h3", {}, title), el("ul", {}, values)] : [];
-    const rows = item.rows.length || !item.display ? item.rows : [["Труба", item.adopted.pipe], ["Q, л/с", item.display.Q], ["v, м/с", item.display.v], ["HΣ, м", item.display.H]].filter(([, value]) => value);
+    // Водоспоживання: рядок про житло лишається тільки там, де житло є. Сам запис не змінюється.
+    const saved = item.balance ? item.rows.flatMap((row) => (row[0] === "Житло" ? WaterReport.ruleOf({ input: item.inputs, result: item.balance }) : [row])) : item.rows;
+    const rows = item.rows.length || !item.display ? saved : [["Труба", item.adopted.pipe], ["Q, л/с", item.display.Q], ["v, м/с", item.display.v], ["HΣ, м", item.display.H]].filter(([, value]) => value);
     return el("div", { className: "item" },
       !item.complete && line("warn", "Лише перегляд: у цьому записі недостатньо вихідних даних."),
       item.status && line("", item.status),

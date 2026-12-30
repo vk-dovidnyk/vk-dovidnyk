@@ -88,6 +88,28 @@ test("житло: таблиці ДБН, інтерпольовані набор
   await page.close();
 });
 
+test("про житло сказано лише тоді, коли воно вибране або є в розрахунку", async () => {
+  const { page, add } = await open();
+  const rules = () => page.evaluate(() => { document.getElementById("rulesMore").open = true; const seen = (id) => document.getElementById(id).checkVisibility(); return [seen("rulesMore") && document.getElementById("rulesNow").textContent, seen("residentialTable"), seen("rulesHint"), document.getElementById("conditions").textContent.replace(/^.*?II\.\s*/, "")]; });
+  const printed = () => page.evaluate(() => { const t = document.createElement("div"); t.innerHTML = R.html(shot, "full", ""); return /Житло/.test(t.textContent); });
+  await page.selectOption("#climate", "2");
+  assert.deepEqual(await rules(), ["житло за А.6–А.9", true, false, ""], "у формі вибрано житловий будинок");
+  await page.selectOption("#consumer", "52");
+  assert.deepEqual(await rules(), ["максимальні витрати за таблицею А.5", false, true, ""], "у формі вибрано цех");
+  await page.click('[data-kind="showers"]');
+  assert.equal((await rules())[0], false, "для самих душових таблиці А.5–А.9 не діють");
+  await page.click('[data-kind="consumer"]');
+  await add(52, 100, "", "2");
+  assert.deepEqual(await rules(), ["максимальні витрати за таблицею А.5", false, true, "Максимальні витрати споживачів за таблицею А.5."]);
+  assert.equal(await printed(), false, "у звіті цеху житла немає");
+  await page.selectOption("#consumer", "6"); await page.click("#add"); await page.selectOption("#consumer", "52");
+  assert.deepEqual(await rules(), ["житло за А.6–А.9", true, false, "Житло за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою."], "житло є в переліку");
+  assert.equal(await printed(), true);
+  await page.selectOption("#residentialTable", "A5");
+  assert.deepEqual((await rules()).filter((x) => typeof x === "string"), ["житло за А.5", "Житло за таблицею А.5."]);
+  await page.close();
+});
+
 test("А.8 для одного мешканця: надруковане 9,35 із застереженням", async () => {
   const { page, add } = await open();
   let r = await add(6, 1, "", "1");

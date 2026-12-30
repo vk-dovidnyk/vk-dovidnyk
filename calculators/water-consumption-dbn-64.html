@@ -113,8 +113,8 @@
 <div class="field wide"><label for="lengthS">Труби в шахтах, каналах, штрабах, м</label><input autocomplete="off" id="lengthS" type="number" min="0" step="any" placeholder="0"></div>
 <div class="field wide"><label for="lossS">Їхні тепловтрати, Вт/м</label><input autocomplete="off" id="lossS" type="number" min="0" step="any" value="7"></div>
 <p class="hint full">11 і 7 Вт/м є найбільшими значеннями за п. 5.3 ДБН.</p></div></details>
-<details class="more"><summary>Правила розрахунку <span class="now" id="rulesNow"></span></summary><div class="fields">
-<div class="field full"><label for="residentialTable">Максимальні витрати житла з однією нормою</label><select autocomplete="off" id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div></details>
+<details class="more" id="rulesMore"><summary>Правила розрахунку <span class="now" id="rulesNow"></span></summary><div class="fields">
+<p class="hint full" id="rulesHint">Для цехів, закладів та інших споживачів, крім житла, ДБН дає одну таблицю А.5, тому вибирати нічого.</p><div class="field full" id="rulesHome"><label for="residentialTable">Максимальні витрати житла з однією нормою</label><select autocomplete="off" id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div></details>
 <div class="panel-head form-head"><h2 id="formTitle">Додати до розрахунку</h2></div>
 <div class="kinds" role="group" aria-label="Що додати"><button type="button" data-kind="consumer" aria-pressed="true">Споживач</button><button type="button" data-kind="showers" aria-pressed="false">Душові</button><button type="button" data-kind="watering" aria-pressed="false">Полив</button><button type="button" data-kind="pool" aria-pressed="false">Басейн</button><button type="button" data-kind="fixtures" aria-pressed="false">Прилади А.3</button></div>
 <div class="fields form" data-form="consumer">
@@ -234,7 +234,7 @@
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/water-consumption-core.js?v=56dda2f4"></script>
-<script src="../assets/water-consumption-report.js?v=41204b38"></script>
+<script src="../assets/water-consumption-report.js?v=b5b3f086"></script>
 <script>
 const CALC_VERSION = "0.2.0";
 const W = WaterConsumption, R = WaterReport, { esc, fmt } = R, S = W.STREAMS, $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)];
@@ -289,6 +289,7 @@ function showForm() {
   $("add").textContent = editing ? "Зберегти зміни" : { consumer: "Додати споживача", showers: "Додати душові", watering: "Додати полив", pool: "Додати басейн", fixtures: "Додати прилади" }[kind];
   $("cancel").hidden = !editing;
   if (!data) return;
+  showRules();
   const own = isOwn(), d = current(), food = isFood(), shifts = !food && $("shifts").children.length > 0;
   for (const x of all(".own")) x.hidden = !own;
   $("foodFields").hidden = !food; $("shiftBox").hidden = !shifts; $("shiftOff").hidden = !shifts;
@@ -400,12 +401,19 @@ function flowTable(rows, r) {
     return `<td><span id="${FLOW_IDS[key][i]}" class="${[out && "edge", none && "none"].filter(Boolean).join(" ")}">${c ? R.value(key, c) : "—"}</span>${c && R.under(c) ? `<small class="${c.missing.length ? "part" : ""}">${R.under(c).split(", ").map((x) => (x.startsWith("поза") ? x : `<span>${x}</span>`)).join(" ")}</small>` : ""}</td>`;
   }).join("")}</tr>`).join("");
 }
+// Вибір таблиці є лише для житла: без нього (ні в переліку, ні у формі) перемикач не показано.
+function showRules() {
+  const homes = items.some((x) => x.kind === "consumer" && data?.byCode.get(x.code)?.type === "A1") || (kind === "consumer" && current()?.type === "A1") || !!shot?.result.entries?.consumers.some((e) => e.house !== null);
+  $("rulesMore").hidden = !homes && !["consumer", "fixtures"].includes(kind) && !items.some((x) => ["consumer", "custom", "fixtures"].includes(x.kind));
+  $("rulesHome").hidden = !homes; $("rulesHint").hidden = homes;
+  $("rulesNow").textContent = homes ? `житло за ${$("residentialTable").value === "A5" ? "А.5" : "А.6–А.9"}` : "максимальні витрати за таблицею А.5";
+}
 function render() {
-  $("conditions").textContent = `${climateText()} Житло за ${$("residentialTable").value === "A5" ? "таблицею А.5" : "таблицями А.6–А.9"}.`;
-  $("rulesNow").textContent = `житло за ${$("residentialTable").value === "A5" ? "А.5" : "А.6–А.9"}`;
   const inputs = inputsNow(), key = JSON.stringify(inputs), { heat } = inputs;
   shot = savedShot(inputs) ?? (data ? shotOf(inputs, `${climateName()}${climateOrigin()}.`, climateAllowed()) : null);
   if (key !== lastInputs) { lastInputs = key; onSheetChange(); }
+  showRules();
+  $("conditions").textContent = [climateText(), ...(shot ? R.ruleOf(shot) : []).map(([name, text]) => `${name} ${text}.`)].join(" ");
   if (!shot) { $("dailyFlows").innerHTML = flowTable([["QT"], ["Qmax"]]); $("peakFlows").innerHTML = flowTable([["q"], ["qhr"], ["qT"], ["qmin"]]); return; }
   const r = shot.result, on = items.length > 0 && !r.stopped;
   $("emptyNote").hidden = items.length > 0; $("listEmpty").hidden = items.length > 0;
@@ -697,7 +705,7 @@ const dataReady = load();
 <script src="../assets/projects.js?v=12a03d9c"></script>
 <script src="../assets/projects-context.js?v=223f7577"></script>
 <script src="../assets/projects-calculator.js?v=42337870"></script>
-<script src="../assets/projects-water-consumption-dbn-64.js?v=7482fa6d"></script>
+<script src="../assets/projects-water-consumption-dbn-64.js?v=8581dd8d"></script>
 <script>
 if (typeof VKProjects !== "undefined" && typeof VKProjectContext !== "undefined") projectContext = VKProjectContext.connect({ page: "water-consumption", saves: true, usesPlace: true, reportField: "objectName", onChange: (x) => contextPlace(x) });
 else addressPlace();
