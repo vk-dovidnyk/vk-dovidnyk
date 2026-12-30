@@ -211,6 +211,25 @@ const VKProjectCalculator = (() => {
 
     // Проєкт і об'єкт відкритого запису: їх показують панель контексту й сама сторінка.
     function showProject(project, labels) { host.context?.show({ project, object: labels.object }); host.showProject?.({ project, labels }); }
+    // Картку проєкту могли змінити в іншій вкладці, доки розрахунок відкрито. Оновлюємо лише назву, об'єкт і місце; збереженого та введеного це не чіпає.
+    let refreshing = false;
+    async function refreshProject() {
+      if (!state.project || state.leaving || refreshing || busy || dialog.open) return;
+      const { project: before, calculation, labels } = state;
+      refreshing = true;
+      try {
+        let found = null;
+        try { found = await (await openStore()).getProject(before.id); } catch (error) { if (error.code !== "not-found") return; }
+        if (state.project !== before || busy) return;
+        if (!found || found.project.trashedAt) return host.context?.show({ project: before, object: labels.object, gone: true });
+        const now = found.calculations.find((x) => x.id === calculation?.id), { title, object, system } = now ?? labels, key = (x, y) => JSON.stringify([x.name, x.site, x.objectSites, y.title, y.object, y.system]);
+        host.context?.show({ project: before, object: labels.object });
+        if (key(before, labels) === key(found.project, { title, object, system })) return;
+        Object.assign(state, { project: found.project, labels: { title, object, system } });
+        showProject(state.project, state.labels);
+        render();
+      } finally { refreshing = false; }
+    }
 
     const openStore = () => storePromise ??= VKProjects.open({
       onBlocked: (message) => { state.notice = message; render(); },
@@ -639,7 +658,8 @@ const VKProjectCalculator = (() => {
       else if (host.PROJECT_MODE && state.project) setAddress();
     });
     if (host.PROJECT_MODE) {
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushDraft(); });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushDraft(); else refreshProject(); });
+      addEventListener("focus", refreshProject);
       addEventListener("pagehide", flushDraft);
       // Запис під час закриття браузер може перервати, тому починаємо його якомога раніше.
       addEventListener("beforeunload", (event) => { flushDraft(); if (unsaved() && !state.leaving) event.preventDefault(); });

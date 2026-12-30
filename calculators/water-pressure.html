@@ -137,6 +137,11 @@ math{font-family:"STIX Two Math","Cambria Math",math,serif;font-size:1.05em}
 #printReportRoot .note-page .report-brand strong{font-size:11pt}
 #printReportRoot .note-page .report-sub{font-size:6.5pt;line-height:1.15}
 #printReportRoot .note-page h1{font-size:12pt;margin:3px 0 4px}
+/* Записка заповнює аркуш майже повністю: коротка назва проєкту стоїть поруч із заголовком і рядка не додає. */
+#printReportRoot .note-page h1:has(+.beside){float:left;max-width:45%}
+#printReportRoot .note-page .report-context{font-size:6.8pt;line-height:1.15}
+#printReportRoot .note-page .beside{margin:4px 0 4px 47%;min-height:15px;text-align:right}
+#printReportRoot .note-page .beside+*{clear:both}
 #printReportRoot .note-page h2{font-size:8.5pt;line-height:1.3;margin:4px 0 2px;padding-bottom:1px;border-bottom:1px solid #d7e0e5}
 #printReportRoot .note-page p{font-size:7.2pt;line-height:1.18;margin:2px 0}
 #printReportRoot .note-page .report-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:0}
@@ -845,7 +850,7 @@ function reportFormulas(c){
 if(!COMPARE_MODE)document.fonts.load('16px "STIX Two Math"','iλ');
 function reportBrand(title){return '<div class="report-brand"><div class="report-brand-main"><img src="../assets/brand-mark.svg" alt="" class="report-logo"><div><strong>ВК / ЗВК Довідник</strong><div class="report-sub">Проєктування зовнішніх мереж і споруд ВК · Інженерні розрахунки · Калькулятори · Довідники · Практичні рішення</div></div></div><div class="report-sub report-meta">Калькулятор: версія '+CALC_VERSION+'<br>Методика: версія '+METHOD_VERSION+'<br>Сформовано: '+new Date().toLocaleDateString('uk-UA')+'</div></div><h1>'+title+'</h1>'+reportContext()}
 // Проєкт і об’єкт з панелі контексту. Без проєкту звіт такий, як був.
-function reportContext(){const list=projectContext?.lines()??[];return list.length?'<p class="report-context">'+list.map(([k,v])=>'<b>'+k+':</b> '+reportSafe(v)).join(' · ')+'</p>':''}
+function reportContext(){const list=projectContext?.lines()??[];return list.length?'<p class="report-context'+(list.map(x=>x[1]).join('').length<=150?' beside':'')+'">'+list.map(([k,v])=>'<b>'+k+':</b> '+reportSafe(v)).join(' · ')+'</p>':''}
 const reportSig=v=>Number.isFinite(v)?Number(v.toPrecision(5)).toLocaleString('uk-UA',{maximumFractionDigits:10}).replace('-','−'):'—';
 const reportSafe=v=>String(v??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const reportText=v=>String(v).replace(/<[^>]*>/g,'');
@@ -951,8 +956,8 @@ run();markFormClean();
 </script>
 <script src="../assets/site.js"></script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-context.js?v=3fc8a87b"></script>
-<script src="../assets/projects-calculator.js?v=368702bb"></script>
+<script src="../assets/projects-context.js?v=904e519d"></script>
+<script src="../assets/projects-calculator.js?v=42337870"></script>
 <script src="../assets/projects-water-pressure.js?v=cd68ee4e"></script>
 <script>
 // Проєкти. Якщо ці файли не завантажилися, калькулятор працює як звичайно.

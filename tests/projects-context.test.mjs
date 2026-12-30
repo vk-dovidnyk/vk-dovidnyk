@@ -18,6 +18,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1">`;
 const UZHHOROD = { code: "UA21100230010016545", name: "Ужгород", category: "місто", region: "Закарпатська область", raion: "Ужгородський район", hromada: "Ужгородська громада", lat: 48.6191, lon: 22.2716, point: null, dataset: "GEO-KATOTTG", verified: "2026-12-28", decisions: [] };
 const BROVARY = { ...UZHHOROD, code: "UA32060050010081797", name: "Бровари", region: "Київська область", raion: "Броварський район", hromada: "Броварська громада", lat: 50.5096, lon: 30.8032 };
+const CHERNIHIV = { ...UZHHOROD, code: "UA74100390010054825", name: "Чернігів", region: "Чернігівська область", raion: "Чернігівський район", hromada: "Чернігівська громада", lat: 51.493, lon: 31.2987 };
 let browser, context, requests, errors;
 
 before(async () => { browser = await engine.launch({ env: { ...process.env, LC_ALL: "C.UTF-8" } }); });
@@ -107,7 +108,7 @@ const results = (page) => page.evaluate(() => (document.getElementById("metrics"
 
 test("панель одна на всіх сторінках: спільний файл підключено з номером вмісту, свого коду вибору сторінки не мають", () => {
   const code = read("assets/projects-context.js"), hash = createHash("sha256").update(code).digest("hex").slice(0, 8);
-  assert.doesNotMatch(code, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB|innerHTML|insertAdjacentHTML|eval\(/);
+  assert.doesNotMatch(code, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|indexedDB|innerHTML|insertAdjacentHTML|eval\(/);
   for (const name of ALL) {
     const html = read(`calculators/${name}.html`);
     assert.ok(html.includes(`assets/projects-context.js?v=${hash}"`), `${name}: вкажіть ?v=${hash}, щоб браузери не брали старий файл`);
@@ -333,7 +334,7 @@ test("з картки проєкту: проєкт, об'єкт і місце в
     await taken();
     await pick(page, "Без місця");
     assert.match(await about(page), /діє місце, вибране на карті/);
-    assert.equal(decodeURIComponent(new URL(page.url()).hash), `${hash}&project=${ids["Без місця"]}`);
+    assert.equal(decodeURIComponent(new URL(page.url()).hash), `${hash}&own=1&project=${ids["Без місця"]}`);
     await page.reload(); await ready(page); await taken();
     // У проєкті є своє місце: діє воно, а місце з карти повертається разом зі швидким режимом.
     await pick(page, "Проєкт 1"); await pick(page, null);
@@ -356,29 +357,242 @@ test("проєкт з адреси видалено: калькулятор пр
 
 /* ---------- Назва у звіті ---------- */
 
-for (const name of NAMED) test(`${name}: назва для звіту йде за об'єктом, доки її не змінено вручну (4, 11, 12)`, async () => {
-  await seed([{ name: "Проєкт 1", objects: ["Будівля 1", "Будівля 2"] }]);
-  const page = await calculator(name), type = (text) => page.evaluate((text) => { const x = document.getElementById("objectName"); x.value = text; x.dispatchEvent(new Event("input", { bubbles: true })); }, text);
-  await pick(page, "Проєкт 1", "Будівля 1"); assert.equal(await reportName(page), "Будівля 1");
-  await pick(page, undefined, "Будівля 2"); assert.equal(await reportName(page), "Будівля 2");
-  await type("Адміністративний корпус");
-  await EXAMPLE[name](page).catch(() => {});
-  await type("Адміністративний корпус");
-  assert.match(await page.textContent("#contextReport"), /У звіті інша назва об’єкта: «Адміністративний корпус»/);
-  await pick(page, undefined, "Будівля 1"); assert.equal(await reportName(page), "Адміністративний корпус");
-  assert.deepEqual(await shown(page), ["Проєкт 1", "Будівля 1"]);
-  await page.reload(); await ready(page);
-  assert.equal(await reportName(page), "Адміністративний корпус");
-  // Навмисно порожня назва теж є ручною.
-  await type(""); await page.reload(); await ready(page);
-  assert.equal(await reportName(page), "");
-  await page.locator("#contextReport").getByRole("button", { name: "Узяти «Будівля 1»" }).click();
-  assert.equal(await reportName(page), "Будівля 1");
-  await pick(page, undefined, "Будівля 2"); assert.equal(await reportName(page), "Будівля 2");
-  // Текст, введений до вибору проєкту, теж лишається.
-  await pick(page, null); assert.equal(await reportName(page), "");
-  await type("Склад"); await pick(page, "Проєкт 1", "Будівля 1");
-  assert.equal(await reportName(page), "Склад");
+const typeName = (page, text) => page.evaluate((text) => { const x = document.getElementById("objectName"); x.value = text; x.dispatchEvent(new Event("input", { bubbles: true })); }, text);
+const again = async (page) => { await page.reload(); await ready(page); };
+
+for (const name of NAMED) test(`${name}: назва для звіту йде за об'єктом; ручна назва належить лише своєму проєкту й об'єкту (4, 11, 12)`, async () => {
+  await seed([{ name: "Проєкт 1", objects: ["Будівля 1", "Будівля 2"] }, { name: "Проєкт 2", objects: ["Будівля 1"] }]);
+  const page = await calculator(name), is = async (text, why) => assert.equal(await reportName(page), text, why);
+  await pick(page, "Проєкт 1", "Будівля 1"); await is("Будівля 1");
+  await pick(page, undefined, "Будівля 2"); await is("Будівля 2");
+  // Два об'єкти й два проєкти з різними ручними назвами, об'єкти в проєктах названо однаково.
+  await typeName(page, "Корпус Б");
+  assert.match(await page.textContent("#contextReport"), /У звіті інша назва об’єкта: «Корпус Б», її введено вручну/);
+  await pick(page, undefined, "Будівля 1"); await is("Будівля 1", "чужа ручна назва не переходить до іншого об'єкта");
+  await typeName(page, "Корпус А");
+  await pick(page, "Проєкт 2", "Будівля 1"); await is("Будівля 1", "чужа ручна назва не переходить до іншого проєкту");
+  assert.equal(await page.isHidden("#contextReport"), true);
+  await typeName(page, "Склад");
+  await again(page); await is("Склад");
+  await pick(page, "Проєкт 1", "Будівля 2"); await is("Корпус Б");
+  await again(page); await is("Корпус Б");
+  await pick(page, undefined, "Будівля 1"); await is("Корпус А");
+  await pick(page, "Проєкт 2", "Будівля 1"); await is("Склад");
+  assert.deepEqual(await shown(page), ["Проєкт 2", "Будівля 1"]);
+  // Навмисно порожня назва теж ручна й теж своя.
+  await typeName(page, ""); await again(page); await is("");
+  await pick(page, "Проєкт 1", "Будівля 1"); await is("Корпус А");
+  await pick(page, "Проєкт 2", "Будівля 1"); await is("");
+  assert.match(await page.textContent("#contextReport"), /Назву об’єкта зі звіту прибрано вручну/);
+  await page.locator("#contextReport").getByRole("button", { name: "Узяти «Будівля 1»" }).click(); await is("Будівля 1");
+  await again(page); await is("Будівля 1", "після кнопки назва знову автоматична");
+  // Швидкий режим чужої назви не показує. Текст, введений до вибору проєкту, належить самому розрахунку й лишається.
+  await pick(page, "Проєкт 1", "Будівля 1"); await pick(page, null); await is("");
+  await typeName(page, "Лабораторія"); await pick(page, "Проєкт 2"); await is("Лабораторія");
+  await pick(page, undefined, "Будівля 1"); await is("Лабораторія");
+  await pick(page, "Проєкт 1", "Будівля 1"); await is("Корпус А");
+  await pick(page, null); await is("Лабораторія");
+});
+
+test("«Показати приклад», «Скинути» та «Очистити перелік»: назва вибраного об'єкта й ручна назва передбачувані", async () => {
+  await seed([{ name: "Проєкт 1", objects: ["Будівля 1"] }]);
+  for (const name of NAMED) {
+    const page = await calculator(name);
+    await pick(page, "Проєкт 1", "Будівля 1");
+    await EXAMPLE[name](page); assert.equal(await reportName(page), "Будівля 1", name);
+    await typeName(page, "Корпус А");
+    if (name === "roof-runoff") await page.evaluate(() => { const x = document.getElementById("example"); x.click(); }); else await EXAMPLE[name](page);
+    assert.equal(await reportName(page), "Корпус А", `${name}: приклад ручної назви не затирає`);
+    if (name === "water-consumption-dbn-64") {
+      await page.click("#clear"); assert.equal(await reportName(page), "Корпус А", "очищення переліку стосується лише споживачів");
+      await typeName(page, ""); await page.click("#example"); await page.click("#clear"); assert.equal(await reportName(page), "");
+    } else {
+      await page.click("#reset"); assert.equal(await reportName(page), "Будівля 1", `${name}: після «Скинути» назва знову автоматична`);
+      await again(page); assert.equal(await reportName(page), "Будівля 1", name);
+    }
+    await page.close();
+  }
+});
+
+test("покрівля пам'ятає розрахунок між відвідинами, але назва одного проєкту не потрапляє в інший, відкритий у новій вкладці", async () => {
+  const ids = await seed([{ name: "Проєкт 1", objects: ["Будівля 1"] }, { name: "Проєкт 2", objects: ["Дах"] }]), hash = (project, object) => `#project=${ids[project]}&object=${encodeURIComponent(object)}`;
+  for (const [typed, text] of [[null, "Будівля 1"], ["Корпус А", "Корпус А"]]) {
+    let page = await calculator("roof-runoff", hash("Проєкт 1", "Будівля 1"));
+    await EXAMPLE["roof-runoff"](page); if (typed) await typeName(page, typed);
+    await page.close();
+    page = await calculator("roof-runoff", hash("Проєкт 2", "Дах"));
+    assert.equal(await page.inputValue("#roofArea"), "1200");
+    assert.equal(await reportName(page), "Дах");
+    await page.close();
+    page = await calculator("roof-runoff", hash("Проєкт 1", "Будівля 1"));
+    assert.equal(await reportName(page), text);
+    await page.close();
+  }
+});
+
+/* ---------- Місце: переходи між проєктами й місце з карти ---------- */
+
+test("місце з карти, місце проєкту й місце об'єкта не змішуються в жодному з шести переходів", async () => {
+  const ids = await seed([{ name: "А", objects: ["З місцем", "Без місця"], sites: { "": UZHHOROD, "З місцем": BROVARY } }, { name: "Б", objects: ["Дах"] }]);
+  const place = (page) => page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get("place"));
+  for (const name of ["roof-runoff", "water-consumption-dbn-64"]) {
+    // 1, 2, 6. Проєкт із місцем і без місця, адресу між ними ніхто не чистить.
+    let page = await calculator(name, `#place=${UZHHOROD.code}&project=${ids["А"]}`);
+    assert.match(await about(page), /^А\. Місце будівництва: Ужгород.*\(місце проєкту\)/);
+    await pick(page, "Б"); assert.match(await about(page), /^Б\. Місце будівництва не задано/); assert.equal(await place(page), null);
+    await again(page); assert.match(await about(page), /^Б\. Місце будівництва не задано/);
+    await pick(page, "А"); assert.match(await about(page), /Ужгород.*\(місце проєкту\)/);
+    // 3, 4. Власне місце об'єкта й місце проєкту.
+    await pick(page, undefined, "З місцем"); assert.match(await about(page), /Бровари.*\(власне місце об’єкта\)/);
+    await pick(page, undefined, "Без місця"); assert.match(await about(page), /Ужгород.*\(місце проєкту\)/);
+    await pick(page, null); assert.doesNotMatch(await about(page), /Місце/); assert.equal(new URL(page.url()).hash, "");
+    await page.close();
+    // Застаріле посилання: у проєкті вже інше місце. Старе не стає ні місцем проєкту, ні «місцем з карти» для іншого.
+    page = await calculator(name, `#place=${BROVARY.code}&project=${ids["А"]}`);
+    assert.match(await about(page), /Ужгород.*\(місце проєкту\)/); assert.doesNotMatch(await about(page), /Бровари|на карті/);
+    await pick(page, "Б"); assert.match(await about(page), /Місце будівництва не задано/); assert.doesNotMatch(await about(page), /Бровари/);
+    await pick(page, null); assert.equal(await about(page), "");
+    await page.close();
+    page = await calculator(name, `#place=${BROVARY.code}&project=${ids["Б"]}&object=${encodeURIComponent("Дах")}`);
+    assert.match(await about(page), /Місце будівництва не задано/); assert.doesNotMatch(await about(page), /Бровари/);
+    await page.close();
+    // 5. Спершу місце на карті, потім проєкт.
+    page = await calculator(name, `#place=${BROVARY.code}`);
+    const says = (text) => page.waitForFunction((x) => document.getElementById("contextInfo").textContent.replace(/\s+/g, " ").includes(x), text);
+    await says("Місце, вибране на карті: Бровари, Броварський район, Київська область. До жодного проєкту воно не належить.");
+    await pick(page, "Б"); await says("тому діє місце, вибране на карті: Бровари"); await says("Місцем проєкту воно не є.");
+    assert.doesNotMatch(await about(page), /\(місце проєкту\)/);
+    await again(page); await says("тому діє місце, вибране на карті: Бровари");
+    await pick(page, "А"); await says("Місце будівництва: Ужгород"); await says("зараз не діє: у проєкті є своє");
+    await again(page); await says("Місце будівництва: Ужгород"); await says("Місце, вибране на карті (Бровари");
+    await pick(page, null); await says("Місце, вибране на карті: Бровари"); assert.equal(await place(page), BROVARY.code);
+    // Інженер прибрав місце сам: далі воно не повертається.
+    await page.getByRole("button", { name: "Прибрати це місце" }).click();
+    assert.equal(await about(page), ""); assert.equal(new URL(page.url()).hash, "");
+    await pick(page, "Б"); assert.match(await about(page), /Місце будівництва не задано/); await pick(page, null); assert.equal(await about(page), "");
+    await page.close();
+    // Проєкту з посилання тут немає: його місце корисне, але місцем проєкту не називається.
+    page = await calculator(name, `#place=${BROVARY.code}&project=0f0e0d0c-0000-4000-8000-000000000001`);
+    await page.waitForFunction(() => /Місце взято з посилання: Бровари.*До жодного проєкту воно не належить/.test(document.getElementById("contextInfo").textContent));
+    await page.close();
+  }
+});
+
+test("водоспоживання: зміна проєкту, об'єкта й місця з карти не змінює споживачів і району в заповненому розрахунку", async () => {
+  await seed([{ name: "А", objects: ["Будівля 1"], sites: { "": UZHHOROD, "Будівля 1": BROVARY } }, { name: "Б" }]);
+  const page = await calculator("water-consumption-dbn-64", `#place=${BROVARY.code}`), said = (text) => page.waitForFunction((x) => document.getElementById("placeNote").textContent.includes(x), text);
+  await page.waitForFunction(() => document.getElementById("siteNow").textContent.includes("Бровари, район I"));
+  await pick(page, "А"); await page.waitForFunction(() => document.getElementById("siteNow").textContent.includes("Ужгород, район III"));
+  await EXAMPLE["water-consumption-dbn-64"](page);
+  const entries = () => page.evaluate(() => [document.getElementById("climate").value, document.querySelector(".entries").textContent, document.getElementById("metrics")?.textContent]), before = await entries();
+  // Повернення до швидкого режиму, де діє місце з карти: воно лише пропонується.
+  await pick(page, null); await said("Місце змінилося. Норми в розрахунку взято для «Ужгород"); await said("на карті вказано «Бровари");
+  assert.deepEqual(await entries(), before);
+  for (const [project, object] of [["А", "Будівля 1"], ["Б", undefined], [null, undefined], ["А", undefined]]) { await pick(page, project, object); await page.waitForTimeout(150); assert.deepEqual(await entries(), before, `${project} ${object}`); }
+  await pick(page, null); await page.getByRole("button", { name: "Прибрати це місце" }).click();
+  await said("Проєкт не вибрано. Норми в розрахунку взято для «Ужгород"); assert.deepEqual(await entries(), before);
+  await pick(page, "А", "Будівля 1"); await page.getByRole("button", { name: "Взяти нове місце" }).click();
+  await page.waitForFunction(() => document.getElementById("siteNow").textContent.includes("Бровари, район I"));
+});
+
+test("покрівля: ручний дощ, дощ із таблиці й дощ за місцем лишаються після зміни вибору; нове береться лише кнопкою, походження потрапляє у знімок", async () => {
+  const ids = await seed([{ name: "А", objects: ["Будівля 1"], sites: { "": UZHHOROD } }, { name: "Чернігів", sites: { "": CHERNIHIV } }, { name: "Б" }]);
+  const page = await calculator("roof-runoff"), said = (text) => page.waitForFunction((x) => document.getElementById("placeNote").textContent.includes(x), text);
+  const rain = () => page.evaluate(() => { const x = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /roof/.test(k) && !/report-name/.test(k)))); return JSON.stringify([x.mode, x.rain, x.manual]); });
+  // За місцем проєкту.
+  await pick(page, "А"); await said("Місце будівництва: Ужгород"); assert.equal(await page.inputValue("#city"), "Ужгород");
+  const first = await rain(); assert.match(first, /"place":"project"/);
+  await pick(page, "Чернігів"); await said("Місце змінилося. Параметри дощу в розрахунку взято для «Ужгород"); assert.equal(await rain(), first);
+  await pick(page, "Б"); await said("Для вибраного проєкту місце будівництва не задано. Параметри дощу в розрахунку взято для «Ужгород"); assert.equal(await rain(), first);
+  await pick(page, null); await said("Проєкт не вибрано. Параметри дощу в розрахунку взято для «Ужгород"); assert.equal(await rain(), first);
+  await again(page); await said("Проєкт не вибрано. Параметри дощу в розрахунку взято для «Ужгород"); assert.equal(await rain(), first);
+  await pick(page, "Чернігів"); await page.locator("#placeNote button").first().click(); assert.equal(await page.inputValue("#city"), "Чернігів");
+  const second = await rain(); assert.match(second, new RegExp(CHERNIHIV.code)); await pick(page, "А"); await said("взято для «Чернігів"); assert.equal(await rain(), second);
+  // Ручні параметри.
+  await page.click("#rainMode");
+  for (const [id, value] of [["#manualQ20", "95"], ["#manualN", "0,7"]]) await page.fill(id, value);
+  const manual = await rain(); assert.match(manual, /^\["manual"/);
+  for (const project of ["Чернігів", "Б", null, "А"]) { await pick(page, project); await page.waitForTimeout(150); assert.equal(await rain(), manual, `${project}`); }
+  // Знімок записує, для якого місця взято дощ, навіть коли проєкт має інше.
+  const last = await calculator("roof-runoff", `#project=${ids["Чернігів"]}`);
+  await last.click("#reset"); await last.click("#example");
+  await last.waitForFunction(() => /Чернігів/.test(document.getElementById("placeNote").textContent)); await last.locator("#placeNote button").first().click();
+  await pick(last, "А", "Будівля 1"); await save(last);
+  const origin = await last.evaluate(async (id) => { const s = await VKProjects.open(), { calculations } = await s.getProject(id), x = calculations.find((y) => y.calculatorId === "roof-runoff"), { items } = await s.getSnapshot(x.currentRevisionId); s.close(); return items[0].inputs.rain.origin; }, ids["А"]);
+  assert.deepEqual([origin.code, origin.place], [CHERNIHIV.code, "project"]);
+});
+
+/* ---------- Зміни в іншій вкладці ---------- */
+
+// Дія зі сховищем в іншій вкладці, після неї користувач повертається до калькулятора.
+async function elsewhere(page, action, ...args) {
+  const other = await open(PROJECTS, page.context());
+  await other.evaluate(async ([action, args]) => { const s = await VKProjects.open(); try { await (0, eval)(`(${action})`)(s, ...args); } finally { s.close(); } }, [action, args]);
+  await other.close();
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+}
+const RENAME = "async (s, id, name) => s.updateProject(id, (await s.getProject(id)).project.metaVersion, { name })";
+const SITE = "async (s, id, object, site) => s.setSite(id, (await s.getProject(id)).project.metaVersion, { object, site })";
+const TRASH = "async (s, id, on) => s.setProjectTrashed(id, (await s.getProject(id)).project.metaVersion, on)";
+const DROP = "async (s, id) => { for (const x of (await s.getProject(id)).calculations) await s.setCalculationTrashed(x.id, x.metaVersion, true); }";
+
+for (const name of ALL) test(`${name}: проєкт змінили в іншій вкладці: назва, місце, місце об'єкта, об'єкт без розрахунків, кошик, видалення`, async () => {
+  const ids = await seed([{ name: "Проєкт 1", objects: ["Будівля 1"], sites: { "": UZHHOROD } }, { name: "Проєкт 2", objects: ["Дах"] }]), id = ids["Проєкт 1"];
+  const page = await calculator(name), says = (text) => page.waitForFunction((x) => document.getElementById("contextInfo").textContent.replace(/\s+/g, " ").includes(x), text);
+  await pick(page, "Проєкт 1", "Будівля 1"); await EXAMPLE[name](page); await page.waitForTimeout(150);
+  const before = [await form(page), await results(page)], kept = async (why) => assert.deepEqual([await form(page), await results(page)], before, why);
+  await elsewhere(page, RENAME, id, "Школа"); await says("Проєкт перейменовано, раніше він називався «Проєкт 1»."); assert.deepEqual(await shown(page), ["Школа", "Будівля 1"]);
+  await elsewhere(page, SITE, id, null, CHERNIHIV); await says("Місце будівництва: Чернігів"); await says("Місце будівництва в проєкті змінено. Раніше було: Ужгород"); await kept("місце проєкту");
+  await elsewhere(page, SITE, id, "Будівля 1", BROVARY); await says("Місце будівництва: Бровари"); await says("(власне місце об’єкта)"); await says("Раніше було: Чернігів"); await kept("місце об'єкта");
+  await elsewhere(page, SITE, id, "Будівля 1", null); await says("Місце будівництва: Чернігів"); await says("Раніше було: Бровари");
+  await elsewhere(page, DROP, id); await says("Об’єкта «Будівля 1» у проєкті вже немає"); assert.deepEqual(await shown(page), ["Школа", "Будівля 1"]); await kept("об'єкт");
+  await elsewhere(page, TRASH, id, true); await says("Проєкт «Школа» переміщено в кошик або видалено. Введене на сторінці лишилося");
+  assert.deepEqual(await shown(page), ["Швидкий розрахунок — без проєкту", null]); await kept("кошик");
+  await pick(page, "Проєкт 2", "Дах"); assert.doesNotMatch(await about(page), /Школа/);
+  await elsewhere(page, "async (s, id) => { await s.setProjectTrashed(id, (await s.getProject(id)).project.metaVersion, true); await s.deleteProjectForever(id); }", ids["Проєкт 2"]);
+  await says("Проєкт «Проєкт 2» переміщено в кошик або видалено"); await kept("видалення");
+  await again(page); await says("Проєкту з цієї адреси в цьому браузері немає");
+});
+
+test("місце змінили в іншій вкладці: водоспоживання й покрівля кажуть про це і чекають згоди інженера", async () => {
+  const { А: id } = await seed([{ name: "А", sites: { "": UZHHOROD } }]);
+  const water = await calculator("water-consumption-dbn-64"), roof = await calculator("roof-runoff"), said = (page, text) => page.waitForFunction((x) => document.getElementById("placeNote").textContent.includes(x), text);
+  await pick(water, "А"); await water.waitForFunction(() => document.getElementById("siteNow").textContent.includes("Ужгород")); await EXAMPLE["water-consumption-dbn-64"](water);
+  await pick(roof, "А"); await said(roof, "Ужгород"); await roof.fill("#roofArea", "500");
+  await elsewhere(water, SITE, id, null, CHERNIHIV); await roof.evaluate(() => dispatchEvent(new Event("focus")));
+  await said(water, "Норми в розрахунку взято для «Ужгород"); await said(water, "вказано «Чернігів"); assert.equal(await water.isVisible("#placeNote button"), true);
+  await said(roof, "Параметри дощу в розрахунку взято для «Ужгород"); assert.equal(await roof.inputValue("#city"), "Ужгород");
+  await roof.locator("#placeNote button").first().click(); assert.equal(await roof.inputValue("#city"), "Чернігів");
+});
+
+test("назву, введену вручну, не втрачено, коли проєкт зник; сховище підвело: вибір лишається з поясненням", async () => {
+  const { А: id } = await seed([{ name: "А", objects: ["Дах"] }]), page = await calculator("pe-pipe-bending");
+  await pick(page, "А", "Дах"); await typeName(page, "Корпус А");
+  await page.evaluate(() => { window.kept = indexedDB.open; IDBFactory.prototype.open = () => { throw new DOMException("ні", "UnknownError"); }; dispatchEvent(new Event("focus")); });
+  await page.waitForFunction(() => /Перечитати проєкт не вдалося/.test(document.getElementById("contextInfo").textContent)); assert.deepEqual(await shown(page), ["А", "Дах"]);
+  await page.evaluate(() => { IDBFactory.prototype.open = window.kept; dispatchEvent(new Event("focus")); });
+  await page.waitForFunction(() => !/Перечитати/.test(document.getElementById("contextInfo").textContent));
+  await elsewhere(page, TRASH, id, true); await page.waitForFunction(() => /в кошик/.test(document.getElementById("contextInfo").textContent));
+  assert.equal(await reportName(page), "Корпус А");
+});
+
+for (const name of SAVING) test(`${name}: відкритий збережений розрахунок бачить нову назву, місце й кошик, а числа не змінюються`, async () => {
+  const { "Проєкт 1": id } = await seed([{ name: "Проєкт 1", sites: { "": UZHHOROD } }]);
+  const first = await calculator(name); await EXAMPLE[name](first); await pick(first, "Проєкт 1"); await typeObject(first, "Дах"); await save(first);
+  const page = await context.newPage(); page.on("pageerror", (e) => errors.push(e.message)); page.on("dialog", (x) => x.accept());
+  const calculation = await first.evaluate(async (id) => { const s = await VKProjects.open(), x = (await s.getProject(id)).calculations[0].id; s.close(); return x; }, id);
+  await page.goto(address(name, `#calculation=${calculation}`)); await page.waitForSelector("#projectBar h2");
+  const says = (text) => page.waitForFunction((x) => document.getElementById("contextInfo").textContent.replace(/\s+/g, " ").includes(x), text), hash = new URL(page.url()).hash;
+  await says("Проєкт 1 → Дах. Місце будівництва: Ужгород"); await page.waitForTimeout(200);
+  const before = await results(page);
+  await elsewhere(page, RENAME, id, "Школа"); await says("Школа → Дах"); await says("раніше він називався «Проєкт 1»");
+  await elsewhere(page, SITE, id, null, CHERNIHIV); await says("Місце будівництва: Чернігів"); await says("Раніше було: Ужгород");
+  await elsewhere(page, "async (s, id) => { const [x] = (await s.getProject(id)).calculations; await s.updateCalculation(x.id, x.metaVersion, { object: 'Корпус' }); }", id); await says("Школа → Корпус");
+  await elsewhere(page, TRASH, id, true); await says("Проєкт «Школа» переміщено в кошик або видалено. Розрахунок на екрані не змінено.");
+  await elsewhere(page, TRASH, id, false); await page.waitForFunction(() => !/в кошик/.test(document.getElementById("contextInfo").textContent));
+  assert.deepEqual([await results(page), new URL(page.url()).hash, await page.isDisabled("#contextProject")], [before, hash, true]);
+  // Нічого не змінено, отже чернетки теж немає.
+  assert.equal(await page.evaluate(async (id) => { const s = await VKProjects.open(), x = await s.listDrafts({ projectId: id }); s.close(); return x.length; }, id), 0);
 });
 
 test("проєкт і об'єкт у кожному друкованому звіті, без проєкту звіт такий, як був (20)", async () => {
@@ -411,4 +625,108 @@ test("проєкт і об'єкт у кожному друкованому зв�
   const [named, same] = await file();
   assert.equal(named, "surface-drainage-results_Проєкт_1_Будівля_1.csv");
   assert.equal(same, csv);
+});
+
+// Усі види друку: рядок проєкту й об'єкта рівно один на сторінку звіту, решта звіту без змін.
+test("водопровід і каналізація: усі види друку, одна й кілька ділянок; рядок проєкту один на сторінку, решта звіту знак у знак", async () => {
+  await seed([{ name: "Проєкт <1>", objects: ["Будівля 1"] }]);
+  const pressure = await calculator("water-pressure"), line = "<p class=\"report-context beside\"><b>Проєкт:</b> Проєкт &lt;1&gt; · <b>Об’єкт:</b> Будівля 1</p>";
+  const pages = (mode) => pressure.evaluate((mode) => { fillReport(mode); const list = [...document.querySelectorAll("#printReportRoot .report-page")].map((x) => x.innerHTML); dispatchEvent(new Event("afterprint")); return list; }, mode);
+  for (const count of [1, 3]) {
+    while (await pressure.locator("#historyBody [data-edit]").count() < count) await EXAMPLE["water-pressure"](pressure);
+    for (const [mode, size] of [["current", 1], ["table", 1], ["note", count], ["full", count + 1]]) {
+      await pick(pressure, null); const quick = await pages(mode);
+      await pick(pressure, "Проєкт <1>", "Будівля 1"); const full = await pages(mode);
+      assert.equal(quick.length, size, mode);
+      assert.doesNotMatch(quick.join(""), /Проєкт:|report-context/);
+      assert.deepEqual(full.map((x) => x.split("Проєкт &lt;1&gt;").length - 1), Array(size).fill(1), mode);
+      assert.deepEqual(full.map((x) => x.split("Будівля 1").length - 1), Array(size).fill(1), mode);
+      assert.deepEqual(full.map((x) => x.replace(line, "")), quick, mode);
+    }
+  }
+  // Проєкт без об'єкта: порожнього підпису немає.
+  await pick(pressure, undefined, null); assert.match((await pages("note"))[0], /<b>Проєкт:<\/b> Проєкт &lt;1&gt;<\/p>/);
+  // Друк через меню браузера.
+  await pick(pressure, undefined, "Будівля 1");
+  assert.equal(await pressure.evaluate(() => { dispatchEvent(new Event("beforeprint")); const n = document.querySelectorAll("#printReportRoot .report-context").length; dispatchEvent(new Event("afterprint")); return n; }), 4);
+
+  const sewer = await calculator("sewer-hydraulics"), sheet = () => sewer.evaluate(() => { dispatchEvent(new Event("beforeprint")); const x = document.getElementById("printContext"), out = [x.hidden, x.textContent, document.getElementById("historyBody").innerHTML]; dispatchEvent(new Event("afterprint")); return [...out, x.hidden]; });
+  await EXAMPLE["sewer-hydraulics"](sewer); await EXAMPLE["sewer-hydraulics"](sewer);
+  const quick = await sheet(); assert.deepEqual([quick[0], quick[1], quick[3]], [true, "", true]);
+  await pick(sewer, "Проєкт <1>", "Будівля 1");
+  assert.deepEqual(await sheet(), [false, "Проєкт: Проєкт <1> · Об’єкт: Будівля 1", quick[2], true]);
+  assert.equal(await sewer.evaluate(() => [...document.querySelectorAll("#printContext")].length), 1);
+  await pick(sewer, null); assert.deepEqual(await sheet(), quick);
+});
+
+test("водоспоживання й покрівля: таблиця, записка й повний звіт; проєкт і об'єкт один раз на аркуші", async () => {
+  await seed([{ name: "Проєкт <1>", objects: ["Будівля 1"] }]);
+  for (const [name, buttons] of [["water-consumption-dbn-64", ["#printTable", "#printNote", "#printReport"]], ["roof-runoff", ["#printTable", "#printNote", "#printFull"]]]) {
+    const page = await calculator(name); await EXAMPLE[name](page);
+    const print = async (button) => { await page.evaluate(() => { window.printed = null; }); await page.click(button); await page.waitForFunction(() => window.printed); return page.evaluate(() => { const list = [...document.querySelectorAll("#printReportRoot > section")].map((x) => x.textContent); dispatchEvent(new Event("afterprint")); return list; }); };
+    for (const button of buttons) {
+      await pick(page, null); const quick = await print(button); assert.ok(quick.length); assert.doesNotMatch(quick.join(""), /Проєкт <1>|Будівля 1/);
+      await pick(page, "Проєкт <1>", "Будівля 1"); const full = await print(button); assert.equal(full.length, quick.length);
+      const times = (text) => full.map((x) => x.split(text).length - 1);
+      assert.ok(times("Проєкт <1>").every((x) => x <= 1) && times("Проєкт <1>")[0] === 1, `${name} ${button} ${times("Проєкт <1>")}`);
+      assert.deepEqual(times("Будівля 1"), times("Проєкт <1>"), `${name} ${button}`);
+      // Навмисно порожня назва: об'єкта у звіті немає, проєкт лишається.
+      await typeName(page, ""); assert.doesNotMatch((await print(button)).join(""), /Об’єкт:/); await page.locator("#contextReport button").click();
+    }
+    await page.close();
+  }
+});
+
+// Розбиття на аркуші видно лише у справжньому PDF, а його вміє робити тільки Chromium.
+test("рядок проєкту не додає сторінок у PDF; найдовші назви надруковано повністю", { skip: (process.env.BROWSER || "chromium") !== "chromium" && "PDF складає лише Chromium" }, async () => {
+  const usual = ["Нове будівництво багатоквартирного житлового будинку з укриттям на вулиці Садовій, 12, у місті Ужгороді", "Насосна станція підвищення тиску"], long = ["Реконструкція мережі водопостачання ".repeat(9).slice(0, 300).trim(), "Насосна станція підкачування ".repeat(12).slice(0, 300).trim()];
+  await seed([usual, long].map(([name, object]) => ({ name, objects: [object] })));
+  const count = async (page) => ((await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+  for (const name of ["water-pressure", "sewer-hydraulics"]) {
+    const page = await calculator(name), print = async () => { if (name === "water-pressure") await page.evaluate(() => fillReport("full")); return count(page); };
+    let added = 0;
+    for (const records of [1, 4, 24]) {
+      await pick(page, null);
+      for (; added < records; added++) await EXAMPLE[name](page);
+      const quick = await print();
+      if (name === "water-pressure") assert.ok(quick >= records + 1);
+      await pick(page, ...usual); assert.equal(await print(), quick, `${name}, ділянок ${records}`);
+      // Дві назви на 300 знаків можуть перенести кінець записки на наступний аркуш, але не скорочуються.
+      await pick(page, ...long); const pages = await print(); assert.ok(pages >= quick && pages <= quick + records, `${name}, ділянок ${records}: ${pages}`);
+      if (name === "water-pressure") { await page.evaluate(() => fillReport("full")); assert.ok((await page.textContent("#printReportRoot")).includes(long[0]) && (await page.textContent("#printReportRoot")).includes(long[1])); await page.evaluate(() => dispatchEvent(new Event("afterprint"))); }
+    }
+  }
+});
+
+test("рельєф: довгі назви, недозволені знаки й порожній об'єкт у назві файла; вміст CSV той самий", async () => {
+  const bad = `А/Б\\В:Г*Д?Е"Ж<З>И|К`;
+  await seed([{ name: bad, objects: ["Щ".repeat(150)] }, { name: "???" }, { name: "Проєкт 1" }]);
+  const page = await calculator("surface-drainage"), file = async () => { const [x] = await Promise.all([page.waitForEvent("download"), page.click("#csvBtn")]); return [x.suggestedFilename(), readFileSync(await x.path(), "utf8")]; };
+  await page.click("#demoBtn");
+  const [, csv] = await file();
+  assert.match(csv.split("\r\n")[0], /^\uFEFF?ID;X_East_m;Y_North_m;Z_m;Depth_m;Area_m2;Volume_m3;Spill_elevation_m;Catchment_m2$/);
+  for (const [project, object, name] of [[bad, undefined, "surface-drainage-results_А_Б_В_Г_Д_Е_Ж_З_И_К.csv"], [undefined, "Щ".repeat(150), `surface-drainage-results_А_Б_В_Г_Д_Е_Ж_З_И_К_${"Щ".repeat(60)}.csv`], ["???", undefined, "surface-drainage-results.csv"], ["Проєкт 1", undefined, "surface-drainage-results_Проєкт_1.csv"], [null, undefined, "surface-drainage-results.csv"]]) {
+    await pick(page, project, object); assert.deepEqual(await file(), [name, csv]);
+  }
+});
+
+test("старий файл проєкту й усі його редакції відкриваються з панеллю; вибір на панелі збереженого не змінює", async () => {
+  const page = await open(PROJECTS), files = ["zrazok-v1", "zrazok-kanalizatsiia-v1"].map((x) => read(`tests/data/projects/${x}.vk-project.json`));
+  const list = await page.evaluate(async (files) => {
+    const s = await VKProjects.open(), out = [];
+    for (const text of files) await s.importFile(new File([text], "x.vk-project.json"));
+    for (const p of await s.listProjects()) for (const x of (await s.getProject(p.id)).calculations) out.push({ project: p.name, object: x.object, id: x.id, calculator: x.calculatorId, revisions: (await s.listRevisions(x.id)).length });
+    s.close(); return out;
+  }, files);
+  assert.ok(list.length >= 2);
+  const dump = () => page.evaluate(async () => { const s = await VKProjects.open(), out = []; for (const p of await s.listProjects()) { const x = await s.getProject(p.id); out.push(x.project, x.calculations); for (const c of x.calculations) out.push(await s.listRevisions(c.id)); } s.close(); return JSON.stringify(out); });
+  const before = await dump();
+  for (const x of list) {
+    const opened = await open(address(x.calculator, `#calculation=${x.id}`)); await opened.waitForSelector("#projectBar h2"); await opened.waitForSelector("#projectContext:not([hidden])");
+    assert.deepEqual(await shown(opened), [x.project, x.object || "Без об’єкта"]);
+    assert.deepEqual([await opened.isDisabled("#contextProject"), await opened.isDisabled("#contextObject")], [true, true]);
+    await opened.close();
+    const quick = await calculator(x.calculator); await pick(quick, x.project, x.object || null); await quick.close();
+  }
+  assert.equal(await dump(), before);
 });

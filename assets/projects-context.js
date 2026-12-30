@@ -3,7 +3,7 @@
 // Увесь введений текст виводиться через textContent, а не як розмітка.
 //
 // connect(spec) малює панель у <section id="projectContext"> і повертає контекст. spec:
-//   page          стала назва сторінки: під нею в цій вкладці пам'ятається змінена вручну назва для звіту
+//   page          стала назва сторінки: під нею в браузері пам'ятаються змінені вручну назви для звіту, окремо для кожного проєкту й об'єкта
 //   saves         чи вміє калькулятор зберігати в «Проєкти»
 //   usesPlace     чи бере методика щось із місця будівництва
 //   reportField   ID поля з назвою об'єкта для звіту, якщо воно є
@@ -13,19 +13,19 @@
 //                 place: { code, point, decisions: [{ id, value }], from: "object" | "project" | "own" } | null
 //   lines()       рядки для звіту: [["Проєкт", …], ["Об’єкт", …]]; без проєкту порожньо
 //   fileLabel()   те саме для назви файла, без недозволених символів і пробілів: частина браузерів сама міняє їх на «_»
-//   renewName()   поле назви для звіту знову заповнюється саме (після «Скинути» чи «Показати приклад»)
-//   show(x)       відкрито збережений розрахунок або чернетку: { project, object } беруться із запису й тут не змінюються
+//   renewName()   поле назви для звіту знову заповнюється саме (після «Скинути»)
+//   show(x)       відкрито збережений розрахунок або чернетку: { project, object } беруться із запису й тут не змінюються; gone — проєкту вже немає
 //   reload()      перечитати проєкти, наприклад після збереження
 //
 // Вибір живе в адресі після #, тому переживає оновлення сторінки й на сервер не надсилається.
+// own=1 в адресі означає, що місце вибрано на карті. Без цієї позначки місце поруч із проєктом прийшло з його картки й належить йому.
 const VKProjectContext = (() => {
   "use strict";
 
-  const OPENED = /^#(calculation|draft|compare)\b/, NEW = "+", KNOWN = ["place", "project", "object"];
+  const OPENED = /^#(calculation|draft|compare)\b/, NEW = "+", KNOWN = ["place", "project", "object"], QUICK = "", NAMES = 30;
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter(Boolean)); return node; };
   const quoted = (text) => `«${text}»`;
   const plain = (text) => text.replace(/\s+/g, " ").trim();
-  const samePoint = (a, b) => (!a && !b) || Boolean(a && b && a.lat === b.lat && a.lon === b.lon);
 
   // Об'єкти проєкту: з його розрахунків і з окремих місць. Окремого переліку об'єктів у сховищі немає.
   function objectsOf(project, calculations) {
@@ -37,11 +37,14 @@ const VKProjectContext = (() => {
     const own = object && project?.objectSites?.find((x) => x.object === object)?.site;
     return own ? { site: own, from: "object" } : project?.site ? { site: project.site, from: "project" } : null;
   }
+  const keyOf = (id, object) => (id ? `${id}|${object}` : QUICK);
+  // Чи є новий вибір лише уточненням попереднього: спершу проєкту чи об'єкта не було, а тепер його вказано.
+  const narrower = (from, to) => from !== to && (from === QUICK || (from.endsWith("|") && to.startsWith(from)));
   function readAddress() {
     const params = new URLSearchParams(OPENED.test(location.hash) ? "" : location.hash.slice(1)), code = params.get("place");
     const [lat, lon] = (params.get("point") ?? "").split(",").map(Number), id = params.get("project");
     return {
-      id, object: id ? plain(params.get("object") ?? "") : "",
+      id, object: id ? plain(params.get("object") ?? "") : "", chosen: !id || params.get("own") === "1",
       place: code ? {
         code, point: params.has("point") && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null, from: "own",
         decisions: (params.get("set") ?? "").split(";").filter((x) => x.includes(":")).map((x) => ({ id: x.slice(0, x.indexOf(":")), value: x.slice(x.indexOf(":") + 1) }))
@@ -51,9 +54,10 @@ const VKProjectContext = (() => {
 
   function connect({ page, saves = false, usesPlace = false, reportField = null, onChange = () => {} }) {
     const root = document.getElementById("projectContext"), field = reportField && document.getElementById(reportField), locked = OPENED.test(location.hash), MEMORY = `vk-report-name:${page}`;
-    // own — місце з адреси, яке не належить вибраному проєкту: його вибрали на карті.
-    const state = { ready: false, failed: false, missing: false, projects: [], project: null, object: "", objects: [], own: null, typing: false };
-    let turn = 0, sent = null, manual = false, filled = "";
+    // own — місце, яке не належить жодному проєкту: його вибрали на карті. ownName — його назва, ownLinked — воно прийшло з посилання на проєкт, якого тут немає.
+    // news — що змінилося в проєкті, доки сторінка була відкрита; gone — назва проєкту, який за цей час зник.
+    const state = { ready: false, failed: false, stale: false, missing: false, gone: "", projects: [], project: null, object: "", objects: [], own: null, ownName: "", ownLinked: false, typing: false, news: [] };
+    let turn = 0, sent = null;
 
     /* ---------- Панель ---------- */
 
@@ -78,19 +82,29 @@ const VKProjectContext = (() => {
     const line = (...parts) => el("p", { className: "small" }, ...parts);
     const cardUrl = () => `../projects.html${state.project ? `#project=${state.project.id}` : ""}`;
     const place = () => siteFor(state.project, state.object);
+    const siteLine = (site) => `${VKProjects.siteText(site)}${site.point ? `, точка ${VKProjects.coordinates(site.point)}` : ""}`;
+    const drop = () => el("button", { type: "button", className: "link", onclick: () => { setOwn(null); saveAddress(); apply(); } }, "Прибрати це місце");
 
     function describe() {
       if (state.failed) return [line("Проєкти зараз недоступні: браузер не дав відкрити сховище. Швидкий розрахунок працює як звичайно.")];
       if (!state.ready) return [];
       const out = [];
-      if (state.missing) out.push(line("Проєкту з цієї адреси в цьому браузері немає. Можливо, його видалено або він на іншому пристрої."));
-      if (!state.project) return state.projects.length || locked ? out : [...out, line("Проєктів ще немає. ", el("a", { href: cardUrl() }, "Створити проєкт"))];
-      const found = place(), site = found && `${VKProjects.siteText(found.site)}${found.site.point ? `, точка ${VKProjects.coordinates(found.site.point)}` : ""}`;
+      const mine = usesPlace && state.own ? state.ownName || `код ${state.own.code}` : "";
+      if (state.stale) out.push(line("Перечитати проєкт не вдалося. Показано те, що було прочитано раніше."));
+      if (state.gone) out.push(line(`Проєкт ${quoted(state.gone)} переміщено в кошик або видалено. ${locked ? "Розрахунок на екрані не змінено." : "Введене на сторінці лишилося, тепер це швидкий розрахунок."}`));
+      else if (state.missing) out.push(line("Проєкту з цієї адреси в цьому браузері немає. Можливо, його видалено або він на іншому пристрої."));
+      if (!state.project) {
+        if (mine) out.push(line(`${state.ownLinked ? "Місце взято з посилання" : "Місце, вибране на карті"}: ${mine}. До жодного проєкту воно не належить. `, drop()));
+        return state.projects.length || locked ? out : [...out, line("Проєктів ще немає. ", el("a", { href: cardUrl() }, "Створити проєкт"))];
+      }
+      const found = place();
       out.push(line(el("strong", {}, state.project.name), state.object && " → ", state.object && el("strong", {}, state.object), ". ",
-        found ? `Місце будівництва: ${site} (${found.from === "object" ? "власне місце об’єкта" : "місце проєкту"}).`
+        found ? `Місце будівництва: ${siteLine(found.site)} (${found.from === "object" ? "власне місце об’єкта" : "місце проєкту"}).`
           : !usesPlace ? "Місце будівництва не задано."
-          : state.own ? "У проєкті місце будівництва не задано, тому діє місце, вибране на карті."
-          : "Місце будівництва не задано. Параметри, що залежать від місця, не підставлено, а вже введені лишилися без змін."));
+          : mine ? `У проєкті місце будівництва не задано, тому діє місце, вибране на карті: ${mine}. Місцем проєкту воно не є. `
+          : "Місце будівництва не задано. Параметри, що залежать від місця, не підставлено, а вже введені лишилися без змін.", !found && mine && drop()));
+      if (found && mine) out.push(line(`Місце, вибране на карті (${mine}), зараз не діє: у проєкті є своє. `, drop()));
+      for (const text of state.news) out.push(line(text));
       if (locked) out.push(line("Проєкт і об’єкт узято зі збереженого запису. Щоб вибрати інші, натисніть «Зберегти як новий розрахунок»."));
       else if (!saves) out.push(line("Цей калькулятор ще не зберігає розрахунків у «Проєкти». Вибір діє на цій сторінці та в тому, що ви з неї друкуєте чи завантажуєте."));
       else if (state.object && !state.objects.includes(state.object)) out.push(line("Новий об’єкт з’явиться в проєкті після збереження розрахунку."));
@@ -98,7 +112,7 @@ const VKProjectContext = (() => {
     }
     function draw() {
       const { objects } = state, chosen = state.project;
-      root.hidden = locked && !chosen;
+      root.hidden = locked && !chosen && !state.gone;
       root.classList.toggle("quick-context", !chosen);
       fill(project, [["", "Швидкий розрахунок — без проєкту"], ...(locked && chosen ? [[chosen.id, chosen.name]] : state.projects.map((x) => [x.id, x.name]))], chosen?.id ?? "");
       project.disabled = locked || !state.ready || state.failed;
@@ -110,13 +124,17 @@ const VKProjectContext = (() => {
       card.hidden = !chosen; card.href = cardUrl(); card.textContent = "Картка проєкту";
       put(info, describe());
       const text = field?.value.trim() ?? "";
-      put(report, !locked && chosen && manual && state.object && text !== state.object ? [line(text ? `У звіті інша назва об’єкта: ${quoted(text)}, її введено вручну. ` : "Назву об’єкта зі звіту прибрано вручну. ", el("button", { type: "button", className: "link", onclick: renewName }, `Узяти ${quoted(state.object)}`))] : []);
+      put(report, !locked && chosen && title.manual && state.object && text !== state.object ? [line(text ? `У звіті інша назва об’єкта: ${quoted(text)}, її введено вручну. ` : "Назву об’єкта зі звіту прибрано вручну. ", el("button", { type: "button", className: "link", onclick: renewName }, `Узяти ${quoted(state.object)}`))] : []);
     }
 
     /* ---------- Назва об'єкта у звіті ---------- */
 
     // Поле заповнюється саме, доки користувач не змінить його. Прив'язку до об'єкта проєкту текст у полі не змінює.
+    // Ручна назва належить тому проєкту й об'єкту, для якого її введено: до іншого вона не переходить, а з поверненням з'являється знову.
+    // Текст, введений ще до вибору проєкту чи об'єкта, лишається й після вибору, бо належить самому розрахунку.
     const wanted = () => (state.project ? state.object : "");
+    // owner — чий текст зараз у полі; quick — ручний текст швидкого режиму, він живе лише до закриття сторінки.
+    const title = { owner: QUICK, manual: false, quick: null };
     let writing = false;
     function write(text) {
       if (field.value === text) return;
@@ -125,30 +143,46 @@ const VKProjectContext = (() => {
       field.dispatchEvent(new Event("input", { bubbles: true }));
       writing = false;
     }
+    function memory() {
+      try { const x = JSON.parse(localStorage.getItem(MEMORY)); if (Array.isArray(x?.names)) return { owner: x.owner, text: x.text, manual: x.manual === true, names: x.names.filter((y) => Array.isArray(y) && y.every((z) => typeof z === "string")) }; } catch { /* немає або пошкоджено */ }
+      return { owner: QUICK, text: "", manual: false, names: [] };
+    }
+    const kept = (key) => (key === QUICK ? title.quick : memory().names.find(([x]) => x === key)?.[1] ?? null);
     function remember() {
-      try { if (state.project) sessionStorage.setItem(MEMORY, JSON.stringify({ manual, text: field.value })); else sessionStorage.removeItem(MEMORY); } catch { /* без пам'яті вкладки назва лише не переживе оновлення */ }
+      const { owner, manual } = title, names = memory().names.filter(([x]) => x !== owner);
+      if (owner === QUICK) title.quick = manual ? field.value : null;
+      else if (manual) names.push([owner, field.value]);
+      try {
+        if (owner === QUICK && !names.length) localStorage.removeItem(MEMORY);
+        else localStorage.setItem(MEMORY, JSON.stringify({ owner, text: field.value, manual, names: names.slice(-NAMES) }));
+      } catch { /* без пам'яті браузера назва лише не переживе оновлення */ }
+    }
+    // Калькулятор міг повернути в поле текст минулого разу: згадуємо, для якого вибору його введено.
+    function recall() {
+      const { owner, text, manual } = memory(), known = field.value !== "" && text === field.value && typeof owner === "string";
+      Object.assign(title, known ? { owner, manual } : { owner: QUICK, manual: field.value.trim() !== "" });
+      if (title.owner === QUICK) title.quick = title.manual ? field.value : null;
     }
     function named() {
       if (!field || locked) return;
-      // Текст, введений ще до вибору об'єкта, теж ручний.
-      if (!manual) manual = field.value.trim() !== "" && field.value !== filled && field.value !== wanted();
-      if (!manual) write(filled = wanted());
+      const next = keyOf(state.project?.id, state.object), from = title.owner;
+      if (next !== from) {
+        const own = kept(next);
+        // Проєкт зник не з волі користувача: введену ним назву лишаємо.
+        const stay = title.manual && (narrower(from, next) || (state.gone && next === QUICK));
+        title.owner = next;
+        if (own !== null && !(state.gone && stay)) { title.manual = true; write(own); } else if (!stay) title.manual = false;
+      }
+      if (!title.manual) write(wanted());
       remember();
     }
     function renewName() {
       if (!field || locked) return;
-      manual = false;
-      write(filled = wanted());
+      title.manual = false;
+      write(wanted());
       remember(); draw();
     }
-    function recall() {
-      let stored = null;
-      try { stored = JSON.parse(sessionStorage.getItem(MEMORY)); } catch { /* немає або пошкоджено */ }
-      if (typeof stored?.text !== "string") return;
-      manual = stored.manual === true;
-      if (manual) write(stored.text); else filled = stored.text;
-    }
-    field?.addEventListener("input", () => { if (writing || locked) return; manual = field.value.trim() !== wanted(); remember(); draw(); });
+    field?.addEventListener("input", () => { if (writing || locked) return; title.manual = field.value.trim() !== wanted(); remember(); draw(); });
 
     /* ---------- Вибір ---------- */
 
@@ -162,15 +196,17 @@ const VKProjectContext = (() => {
     function tell() {
       const now = current(), key = JSON.stringify(now);
       if (key === sent) return;
-      // Перше повідомлення «проєкту й місця немає» калькулятору нічого не додає.
-      const idle = sent === null && now.mode === "quick" && !now.place;
       sent = key;
-      if (!idle) onChange(now);
+      onChange(now);
+    }
+    function setOwn(place, linked = false) {
+      Object.assign(state, { own: place, ownName: "", ownLinked: linked });
+      if (place && usesPlace && typeof VKPlaces !== "undefined") VKPlaces.place(place.code).then((x) => { if (x && state.own === place) { state.ownName = VKPlaces.label(x); draw(); } }).catch(() => {});
     }
     function saveAddress() {
       if (locked) return;
       const { own } = state, params = new URLSearchParams({
-        ...(own && { place: own.code, ...(own.point && { point: `${own.point.lat},${own.point.lon}` }), ...(own.decisions.length && { set: own.decisions.map((x) => `${x.id}:${x.value}`).join(";") }) }),
+        ...(own && { place: own.code, ...(own.point && { point: `${own.point.lat},${own.point.lon}` }), ...(own.decisions.length && { set: own.decisions.map((x) => `${x.id}:${x.value}`).join(";") }), ...(state.project && { own: "1" }) }),
         ...(state.project && { project: state.project.id, ...(state.object && { object: state.object }) })
       });
       history.replaceState(null, "", String(params) ? `#${params}` : location.pathname + location.search);
@@ -186,43 +222,43 @@ const VKProjectContext = (() => {
       } catch { failed = true; }
       store?.close();
       if (own !== turn) return false;
-      // Сховище підвело вже після вибору: вибраного не втрачаємо.
-      if (failed && id && state.project?.id === id) return true;
+      // Сховище підвело вже після вибору: вибраного не втрачаємо, але кажемо про це.
+      state.stale = Boolean(failed && id && state.project?.id === id);
+      if (state.stale) return true;
       Object.assign(state, { ready: true, failed, projects: projects.map(({ id, name }) => ({ id, name })), project: opened?.project ?? null, objects: opened ? objectsOf(opened.project, opened.calculations) : [], missing: Boolean(id && !opened && !failed) });
       if (!state.project) Object.assign(state, { object: "", typing: false });
       return true;
     }
-    async function choose(id, wantedObject, own) {
-      state.own = own;
+    async function choose(id, wantedObject) {
+      Object.assign(state, { news: [], gone: "" });
       project.setAttribute("aria-busy", "true");
       const done = await load(id);
       if (!done) return false;
       project.removeAttribute("aria-busy");
-      if (state.project) {
-        state.object = wantedObject;
-        // Посилання з картки проєкту несе і його місце. Воно не «вибране на карті», тому далі береться з проєкту.
-        const site = place()?.site;
-        if (own && site && site.code === own.code && samePoint(site.point, own.point)) state.own = null;
-      }
+      if (state.project) state.object = wantedObject;
       return true;
     }
     function apply() { named(); draw(); tell(); }
     async function fromAddress() {
-      const { id, object, place } = readAddress();
+      const { id, object, place, chosen } = readAddress();
       state.typing = false;
-      if (!id) { state.own = place; Object.assign(state, { project: null, object: "", objects: [], missing: false }); tell(); }
-      if (await choose(id, object, place)) apply();
+      // Місце з картки проєкту далі береться з самого проєкту, а не з посилання: воно могло змінитися.
+      setOwn(chosen ? place : null);
+      if (!id) { Object.assign(state, { project: null, object: "", objects: [], missing: false }); tell(); }
+      if (!await choose(id, object)) return;
+      if (id && place && !state.project) setOwn(place, !chosen);
+      apply();
     }
     function pickObject(text) {
       const typed = plain(text), same = (x) => x.toLocaleLowerCase("uk") === typed.toLocaleLowerCase("uk");
       // Та сама назва з іншими великими літерами чи пробілами — той самий об'єкт.
-      Object.assign(state, { object: state.objects.find((x) => x === text) ?? state.objects.find(same) ?? typed, typing: false });
+      Object.assign(state, { object: state.objects.find((x) => x === text) ?? state.objects.find(same) ?? typed, typing: false, news: [] });
       saveAddress(); apply();
     }
 
     project.addEventListener("change", async () => {
       state.typing = false;
-      if (await choose(project.value, "", state.own)) { saveAddress(); apply(); }
+      if (await choose(project.value, "")) { saveAddress(); apply(); }
     });
     object.addEventListener("change", () => {
       if (object.value !== NEW) return pickObject(object.value.slice(1));
@@ -231,9 +267,23 @@ const VKProjectContext = (() => {
     name.addEventListener("change", () => pickObject(name.value));
     name.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); name.blur(); } else if (event.key === "Escape") { state.typing = false; draw(); object.focus(); } });
 
+    // Що змінилося в тому самому проєкті, доки сторінка була відкрита. Введеного на сторінці це не змінює.
+    function changes(before) {
+      const site = (x) => (x ? JSON.stringify([x.site.code, x.site.point, x.site.decisions]) : ""), now = place(), out = [];
+      if (before.name !== state.project.name) out.push(`Проєкт перейменовано, раніше він називався ${quoted(before.name)}.`);
+      if (site(before.place) !== site(now)) out.push(`Місце будівництва в проєкті змінено. ${before.place ? `Раніше було: ${siteLine(before.place.site)}.` : "Раніше його не було задано."}${usesPlace ? " Уже введені параметри лишилися без змін." : ""}`);
+      if (before.listed && !state.objects.includes(state.object)) out.push(`Об’єкта ${quoted(state.object)} у проєкті вже немає: його розрахунки перейменовано, перенесено або видалено. На сторінці він лишається вибраним.`);
+      return out;
+    }
+    const seen = () => state.project && { id: state.project.id, name: state.project.name, place: place(), listed: state.objects.includes(state.object) };
     async function reload() {
-      if (locked || !state.ready) return;
-      if (await load(state.project?.id ?? null)) apply();
+      // Доки користувач вибирає проєкт, його вибір важливіший.
+      if (locked || !state.ready || project.hasAttribute("aria-busy")) return;
+      const before = seen();
+      if (!await load(before?.id ?? null)) return;
+      if (before && !state.project) Object.assign(state, { gone: before.name, news: [] });
+      else if (before && !state.stale) { const found = changes(before); if (found.length) state.news = found; }
+      apply();
     }
     if (!locked) {
       // Посилання «До результату» змінюють адресу. Повертаємо вибір, щоб він пережив оновлення сторінки.
@@ -244,17 +294,21 @@ const VKProjectContext = (() => {
       });
       // Проєкт могли створити або змінити в іншій вкладці.
       addEventListener("focus", reload);
+      addEventListener("pageshow", (event) => { if (event.persisted) reload(); });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reload(); });
     }
 
     const lines = () => (state.project ? [["Проєкт", state.project.name], ["Об’єкт", field ? field.value.trim() : state.object]].filter(([, text]) => text) : []);
     const fileLabel = () => lines().map(([, text]) => plain(text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")).slice(0, 60).trim().replace(/ /g, "_")).filter(Boolean).join("_");
     function show(record) {
-      Object.assign(state, { ready: true, project: record.project, object: record.object, objects: record.object ? [record.object] : [] });
+      const before = seen();
+      Object.assign(state, { ready: true, project: record.project, object: record.object, objects: record.object ? [record.object] : [], gone: record.gone ? record.project.name : "" });
+      if (before?.id === record.project.id) { const found = changes({ ...before, listed: false }); if (found.length) state.news = found; } else state.news = [];
       draw();
     }
 
     draw();
-    if (!locked) queueMicrotask(() => { if (readAddress().id) recall(); fromAddress(); });
+    if (!locked) queueMicrotask(() => { if (field) recall(); fromAddress(); });
     return Object.freeze({ current, lines, fileLabel, renewName, show, reload });
   }
 

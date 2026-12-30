@@ -618,7 +618,7 @@ const dataReady = load();
     if(site)VKPlaces.profile(saved.code,{point:saved.point,ids:['arch-climate']}).then(([trait])=>{if(own===turn){site.trait=trait;drawSite()}}).catch(()=>{});
   };
   // Місце з картки проєкту: порівнюємо з тим, для якого взято норми. Самі нічого не підставляємо.
-  let asked=0,astray=false;
+  let asked=0,astray='';
   showPlace=({project,labels})=>{const object=project.objectSites?.find(x=>x.object===labels.object)?.site;return offerPlace(object??project.site,object?'object':'project')};
   async function offerPlace(x,from){
     const own=++asked;
@@ -634,20 +634,20 @@ const dataReady = load();
   }
   // Місце вибраного проєкту чи об'єкта. У порожній розрахунок його підставляємо, а введене лише порівнюємо й пропонуємо кнопку.
   contextPlace=async({mode,place})=>{
-    astray=false;
-    if(!place){asked++;target=null;astray=mode==='project';return drawNote()}
-    if(place.from==='own'||(!items.length&&!touched&&(!site||byContext))){asked++;target=null;drawNote();return takePlace(place)}
+    astray='';
+    if(!place){asked++;target=null;astray=mode;return drawNote()}
+    if(!items.length&&!touched&&(!site||byContext)){asked++;target=null;drawNote();return takePlace(place)}
     return offerPlace(place,place.from);
   };
   const spot=p=>p?`${p.lat};${p.lon}`:'',district=zone=>zone?`район ${zone}`:'кліматичний район не визначено';
   function drawNote(){
-    const box=$('placeNote'),same=site&&target&&!target.failed&&site.place.code===target.place.code&&spot(site.point)===spot(target.point)&&site.zone===target.zone,where=target?.from==='object'?'для об’єкта':'у проєкті';
+    const box=$('placeNote'),same=site&&target&&!target.failed&&site.place.code===target.place.code&&spot(site.point)===spot(target.point)&&site.zone===target.zone,where={object:'для об’єкта',project:'у проєкті',own:'на карті'}[target?.from];
     let text='',take='';
-    if(astray&&site&&site.from!=='own')text=`Для вибраного проєкту місце будівництва не задано. Норми в розрахунку взято для «${site.name}», ${district(site.zone)}. Перевірте, чи вони підходять: числа не змінено.`;
+    if(astray&&site&&site.from!=='own')text=`${astray==='project'?'Для вибраного проєкту місце будівництва не задано.':'Проєкт не вибрано.'} Норми в розрахунку взято для «${site.name}», ${district(site.zone)}. Перевірте, чи вони підходять: числа не змінено.`;
     else if(target?.failed)text='Місце з проєкту не перевірено: не вдалося завантажити довідник місць. Збережених чисел це не змінює.';
     else if(same)text=`Місце будівництва: ${target.name}, ${district(target.zone)}. Норми взято для цього місця.`;
     else if(target&&!site){text=`Місце будівництва ${where}: ${target.name}, ${district(target.zone)}. У розрахунку місця не записано, норми взято для району ${rowName(field.value)}.`;take='Взяти це місце'}
-    else if(target){text=`${site.from==='own'?'Місце в розрахунку інше, ніж у проєкті':'Місце змінилося'}. Норми в розрахунку взято для «${site.name}», ${district(site.zone)}, а тепер ${where} вказано «${target.name}», ${district(target.zone)}${site.place.code===target.place.code&&spot(site.point)!==spot(target.point)?', інша точка будівництва':''}. Числа розрахунку не змінено.`;take='Взяти нове місце'}
+    else if(target){text=`${site.from==='own'&&target.from!=='own'?'Місце в розрахунку інше, ніж у проєкті':'Місце змінилося'}. Норми в розрахунку взято для «${site.name}», ${district(site.zone)}, а тепер ${where} вказано «${target.name}», ${district(target.zone)}${site.place.code===target.place.code&&spot(site.point)!==spot(target.point)?', інша точка будівництва':''}. Числа розрахунку не змінено.`;take='Взяти нове місце'}
     const key=text+take;
     box.hidden=!text;box.classList.toggle('moved',!!site&&(!!take||astray&&!!text));
     if(box.dataset.key===key)return;
@@ -690,8 +690,8 @@ const dataReady = load();
 })();
 </script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-context.js?v=3fc8a87b"></script>
-<script src="../assets/projects-calculator.js?v=368702bb"></script>
+<script src="../assets/projects-context.js?v=904e519d"></script>
+<script src="../assets/projects-calculator.js?v=42337870"></script>
 <script src="../assets/projects-water-consumption-dbn-64.js?v=23c63a3f"></script>
 <script>
 if (typeof VKProjects !== "undefined" && typeof VKProjectContext !== "undefined") projectContext = VKProjectContext.connect({ page: "water-consumption", saves: true, usesPlace: true, reportField: "objectName", onChange: (x) => contextPlace(x) });

@@ -81,7 +81,7 @@ async function saveNew(page, { project = "Проєкт", ...fields } = {}) {
   return store(page, "async (s, name) => (await s.getProject((await s.listProjects()).find((x) => x.name === name).id)).calculations.at(-1).id", project);
 }
 // Звіт збереженого розрахунку відрізняється від звичайного одним: під заголовком кожної сторінки названо проєкт. Решта має збігатися знак у знак.
-const withProject = (html, name) => html.replaceAll("</h1>", `</h1><p class="report-context"><b>Проєкт:</b> ${name}</p>`);
+const withProject = (html, name) => html.replaceAll("</h1>", `</h1><p class="report-context beside"><b>Проєкт:</b> ${name}</p>`);
 async function openCalculation(id, page = null) {
   if (page) await page.goto("about:blank"), await page.goto(`${PAGE}#calculation=${id}`);
   else page = await open(`${PAGE}#calculation=${id}`);
