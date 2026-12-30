@@ -65,7 +65,7 @@ const bar = (page) => page.textContent("#projectBar");
 const shown = (page, text) => page.waitForFunction((x) => document.getElementById("projectBar").textContent.includes(x), text);
 const barButton = (page, name) => page.locator("#projectBar").getByRole("button", { name, exact: true });
 const store = (page, work, arg) => page.evaluate(`(async (arg) => { const s = await VKProjects.open(); try { return await (${work})(s, arg); } finally { s.close(); } })(${JSON.stringify(arg) ?? "null"})`);
-const HEAT = { winter: 5, summer: null, lossK: 11, lossS: 7, lengthK: null, lengthS: null };
+const HEAT = { winter: 5, summer: 15, lossK: 11, lossS: 7, lengthK: null, lengthS: null };
 const inputsOf = (items, more = {}) => ({ climate: "2", site: null, residential: "A6A9", heat: HEAT, items, ...more });
 const put = (page, inputs) => page.evaluate((x) => host.setRecords([{ itemId: VKProjects.newId(), inputs: x }]), inputs);
 // Усе, що видно в результатах, складі об'єкта, відомості та ході розрахунку.
@@ -144,7 +144,7 @@ test("знімок містить усе потрібне завданням, а
   same(inputs.heat, { ...HEAT, lengthK: 40, lengthS: 25 });
   assert.ok(balance.entries.consumers.length && balance.entries.showers.length && balance.entries.steady.length && balance.spans.length > 3 && balance.heat.valid);
   assert.ok(item.checks.length && item.sources.length && item.rows.length);
-  assert.equal(item.calcVersion, HOST.CALC_VERSION); assert.equal(item.methodVersion, "1.1"); assert.equal(item.data.version, 1);
+  assert.equal(item.calcVersion, HOST.CALC_VERSION); assert.equal(item.methodVersion, "1.0"); assert.equal(item.data.version, 1);
   assert.deepEqual(item.data.sets.map((x) => x.id).sort(), Object.values(water.DATASETS).map((x) => x.id).sort());
   // Відновлений знімок дає ті самі сторінки звіту, що й щойно порахований.
   const fresh = R.snapshot({ climate: { row: "2" }, residential: "A6A9", heat: inputs.heat, items: inputs.items }, data, { calculator: HOST.CALC_VERSION, object: "Цех", climate: { row: "2", text: item.adopted.climate }, place: site, datasets: item.data.sets });
@@ -231,7 +231,7 @@ test("сценарій 10: створити, зберегти, закрити, �
   assert.match(await flat(page, "#saveDialog"), /Немає споживачів/);
   await page.click("#saveCancel");
   await page.fill("#objectName", "Цех 1");
-  await page.selectOption("#consumer", "52");
+  await page.selectOption("#consumer", "48");
   await page.click('[data-shifts="2x8"]');
   await page.locator("#shifts [data-field=people]").nth(0).fill("100"); await page.locator("#shifts [data-field=people]").nth(1).fill("80");
   await page.click("#add");
@@ -494,57 +494,35 @@ test("сценарій 23: зіпсований, підмінений або н�
   await projects.waitForFunction(() => /Тестовий проєкт/.test(document.body.innerText));
 });
 
-// Зразок записано калькулятором 0.2.0 за методикою 1.0, де було дві температури холодної води.
-test("зразок методики 1.0 відкривається; поточна версія дає ті самі витрати й тепло, лише без неопалювального періоду", async () => {
+test("зразок файла відкривається, і поточна версія дає ті самі дані", async () => {
   const sample = read(SAMPLE), page = await open(), all = JSON.parse(sample).payload.revisions.map((x) => x.snapshot);
   await store(page, "async (s, text) => { await s.importFile(new Blob([text])); }", sample);
-  assert.deepEqual(new Set(all.map((x) => x.methodVersion)), new Set(["1.0"]));
-  const heatless = (key) => (x) => Object.fromEntries(Object.entries(x).filter(([k]) => !key.test(k)));
-  const plain = ({ items: [y], table, summary }) => ({ summary, table: table.rows, results: heatless(/_summer$/)(y.results), balance: heatless(/^heat$/)(y.balance), winter: ["average", "hour"].map((k) => [y.balance.heat[k].q, y.balance.heat[k].bare.winter, y.balance.heat[k].full.winter]),
-    checks: y.checks.filter((x) => x.id !== "cold"), state: y.state, status: y.status, display: y.display, adopted: y.adopted, rows: y.rows.filter(([name]) => !/Холодна вода|Температура холодної|Тепло/.test(name)) });
-  for (const saved of all) {
-    const now = await page.evaluate(([{ itemId, inputs }]) => { host.setRecords([{ itemId, inputs }]); return adapter.createSnapshot(); }, saved.items), [item] = now.items;
-    same(plain(now), plain(saved));
-    assert.deepEqual([now.methodVersion, item.inputs.heat.summer, item.balance.heat.t, item.results.heatT_summer, item.results.heatHr_summer], ["1.1", null, { winter: 5, summer: null }, null, null]);
-    await readBack(now);
-  }
+  const plain = (x) => ({ ...x, calcVersion: "", items: x.items.map((y) => ({ ...y, calcVersion: "", data: { ...y.data, sets: y.data.sets.map((z) => ({ ...z, sha256: "" })) } })) });
+  for (const saved of all) same(plain(await page.evaluate(([{ itemId, inputs }]) => { host.setRecords([{ itemId, inputs }]); return adapter.createSnapshot(); }, saved.items)), plain(saved));
   assert.deepEqual(new Set(all.map((x) => x.items[0].state)), new Set(["passed", "caution", "partial"]));
 });
 
-test("редакція методики 1.0: обидві температури на екрані й у друку, порівняння без розбіжностей; після зміни рахує методика 1.1", async () => {
-  const sample = read(SAMPLE), { payload } = JSON.parse(sample), first = await open();
+test("редакція версії 0.3.0 (методика 1.1) відкривається у версії 0.2.0: числа збережені, витрати ті самі, нова редакція за методикою 1.0", async () => {
+  const sample = read("tests/data/projects/zrazok-vodospozhyvannia-0.3.0.vk-project.json"), saved = JSON.parse(sample).payload.revisions[0].snapshot, first = await open();
+  assert.deepEqual([saved.calcVersion, saved.methodVersion, saved.items[0].inputs.heat.summer], ["0.3.0", "1.1", null]);
   await store(first, "async (s, text) => { await s.importFile(new Blob([text])); }", sample);
-  const id = await store(first, "async (s) => { const [{ id }] = await s.listProjects(); return (await s.getProject(id)).calculations[0].id; }"), before = await lastOf(first, id), page = await openCalculation(id), text = (x) => page.evaluate((y) => document.querySelector(y).textContent.replace(/\s+/g, " "), x);
-  same(before, payload.revisions.at(-1).snapshot);
-  assert.match(await text("#heatTable"), /tc = 5 °С, опалювальний період ?tc = 15 °С, неопалювальний період/);
-  assert.ok((await text("#heatTable")).includes("431,439"));
+  const id = await store(first, "async (s) => { const [{ id }] = await s.listProjects(); return (await s.getProject(id)).calculations[0].id; }"), page = await openCalculation(id), text = (x) => page.evaluate((y) => document.querySelector(y).textContent.replace(/\s+/g, " "), x);
+  same(await lastOf(page, id), saved);
   assert.match(await bar(page), /Незбережених змін немає/);
+  assert.doesNotMatch(await text("#heatTable"), /неопалювальний/);
   await page.waitForSelector("#projectCompare:not([hidden])");
-  assert.match(await flat(page, "#projectCompare"), /версією 0\.3\.0.*Розбіжностей у числах і висновках не знайдено/);
+  const compared = await flat(page, "#projectCompare");
+  assert.match(compared, /неопалювальний період/); assert.match(compared, /яка рахувала тепло для однієї температури/);
+  assert.doesNotMatch(compared, /Середня добова|Максимальна добова|Максимальна годинна,|Максимальна секундна/);
   await page.evaluate(() => { window.print = () => { window.printed = 1; }; document.getElementById("printReport").click(); });
   await page.waitForFunction(() => window.printed);
-  assert.match(await page.textContent("#printReportRoot"), /Методика: 1\.0.*холодна вода 5 і 15 °С/s);
+  assert.match(await page.textContent("#printReportRoot"), /Методика: 1\.1.*холодна вода 5 °С;/s);
   await page.evaluate(() => dispatchEvent(new Event("afterprint")));
-  await page.evaluate(() => { document.getElementById("heatInput").open = true; });
-  await page.fill("#tcWinter", "6");
-  assert.match(await bar(page), /Є незбережені зміни/);
-  assert.doesNotMatch(await text("#heatTable"), /опалювальн/);
-  await page.fill("#tcWinter", "5");
-  assert.match(await bar(page), /Незбережених змін немає/, "повернуте значення не є зміною");
-  assert.match(await text("#heatTable"), /неопалювальний період/);
-  await page.fill("#tcWinter", "6");
-  await saveRevision(page, "Інша температура");
-  const now = await lastOf(page, id);
-  assert.deepEqual([now.methodVersion, now.items[0].inputs.heat.winter, now.items[0].inputs.heat.summer, now.items[0].results.heatHr_summer], ["1.1", 6, null, null]);
-  same((await revisions(page, id))[1].snapshot, before);
-});
-
-test("методика 1.1: друга температура або число для неї в запис не потрапляють", async () => {
-  const item = itemOf(everything(), { heat: { lengthK: 40 } });
-  await readBack(snapshotOf(item));
-  for (const [name, change] of Object.entries({
-    "вихідні дані": (x) => { x.inputs.heat.summer = 15; }, "температура": (x) => { x.balance.heat.t.summer = 15; }, "потужність": (x) => { x.balance.heat.hour.full.summer = 100; }, "душові": (x) => { x.balance.heat.showers.byVolume.summer = 100; }, "результат": (x) => { x.results.heatHr_summer = 100; }
-  })) { const x = structuredClone(item); change(x); await assert.rejects(readBack(snapshotOf(x)), /температура холодної води одна/, name); }
+  await page.evaluate(() => { document.getElementById("tcWinter").closest("details").open = true; });
+  await page.fill("#tcWinter", "6"); await saveRevision(page, "Перераховано");
+  const now = await lastOf(page, id), flows = ({ items: [x] }) => Object.fromEntries(Object.entries(x.results).filter(([key]) => !key.startsWith("heat")));
+  assert.deepEqual([now.calcVersion, now.methodVersion], [HOST.CALC_VERSION, "1.0"]);
+  same(flows(now), flows(saved)); same((await revisions(page, id)).at(-1).snapshot, saved);
 });
 
 /* ---------- Екран, друк і звіт проєкту ---------- */
@@ -574,15 +552,6 @@ test("екран, друк розрахунку, звіт проєкту та з
     for (const x of item.sources) assert.ok(text.includes(clean(x)), `${name}: немає джерела ${x}`);
     assert.doesNotMatch(text, /undefined|NaN|\[object/);
   }
-  // Житла в цьому розрахунку немає: ні звіти, ні перегляд редакції про нього не згадують, хоч у записі рядок є.
-  assert.deepEqual(item.rows.find(([name]) => name === "Житло")?.length, 2);
-  assert.doesNotMatch(own + whole, /Житло:/);
-  const view = await open(PROJECTS); await view.goto(`${PROJECTS}#project=${pid}`); await view.reload();
-  await view.click(`[data-key="history:${id}"]`); await view.locator("#dialog .revisions").getByRole("button", { name: "Переглянути" }).first().click();
-  await view.waitForSelector("#dialog .data.rows");
-  const lines = await view.locator("#dialog .data.rows tr").evaluateAll((list) => list.map((x) => [...x.cells].map((y) => y.textContent)));
-  assert.deepEqual(lines.filter(([name]) => /Житло|Максимальні витрати споживачів/.test(name)), [["Максимальні витрати споживачів", "за таблицею А.5"]]);
-  assert.equal(lines.length, item.rows.length);
   // Збережені плоскі числа й таблиця редакції — ті самі, що на екрані.
   for (const key of ["QT", "Qmax", "qhr", "q"]) for (const x of clean(item.display[key]).match(/\d+(?:,\d+)?/g)) assert.ok(own.includes(x) && whole.includes(x), `${key}: ${x}`);
 });

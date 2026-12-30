@@ -8,9 +8,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   const same = (a, b) => VKProjects.canonicalJson(a) === VKProjects.canonicalJson(b);
 
   // Зміни калькулятора після 0.2.0, від яких можуть змінитися числа або висновки. Нові записи додавати в кінець.
-  const VERSION_CHANGES = [
-    { calcVersion: "0.3.0", methodVersion: "1.1", text: "Теплове навантаження рахується для однієї температури холодної води. Число для неопалювального періоду прибрано: ДБН В.2.5-64:2012 його не вимагає. Решту формул не змінено." }
-  ];
+  const VERSION_CHANGES = [];
 
   /* ---------- Джерела: ID → [вид, назва, видання, пункт або таблиця, адреса] ---------- */
 
@@ -32,7 +30,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
 
   /* ---------- Паспорти методики. Паспорт випущеної версії не редагувати, нову версію додавати поруч ---------- */
 
-  // Повний текст: calculators/data/water-consumption/METHOD_1.0.md і METHOD_1.1.md.
+  // Повний текст: calculators/data/water-consumption/METHOD_1.0.md.
   const formula = (id, text, number, reference) => ({ id, text, number, reference }), symbol = (name, meaning, unit = "") => ({ symbol: name, meaning, unit });
   const METHODS = {
     "1.0": {
@@ -60,6 +58,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
       ]
     }
   };
+  // Методика версії 0.3.0, яку 31.12.2026 знято із сайту. Паспорт потрібен, щоб відкривалися збережені нею редакції.
   METHODS["1.1"] = { ...METHODS["1.0"], normsCheckedAt: "2026-12-30", limitations: [...METHODS["1.0"].limitations, "Теплове навантаження рахується для однієї температури холодної води. Її вводить користувач; типові 5 °С є довідковими, ДБН В.2.5-64 їх не встановлює."] };
 
   /* ---------- Величини, стани, набори ---------- */
@@ -69,14 +68,13 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
     QT: ["Середня добова", "м³/добу", (r) => r.daily.average], Qmax: ["Максимальна добова", "м³/добу", (r) => r.daily.maximum], qhr: ["Максимальна годинна", "м³/год", (r) => r.peak.hour],
     q: ["Максимальна секундна", "л/с", (r) => r.peak.second], qT: ["Середня годинна споживачів", "м³/год", (r) => r.average], qmin: ["Мінімальна годинна", "м³/год", (r) => r.minimum]
   };
-  const HEAT = { heatT: ["Тепло за середньою годинною", (h) => h.average.full], heatHr: ["Тепло за максимальною годинною", (h) => h.hour.full] }, SEASONS = ["winter", "summer"];
+  const HEAT = { heatT: ["Тепло за середньою годинною", (h) => h.average.full], heatHr: ["Тепло за максимальною годинною", (h) => h.hour.full] }, SEASONS = { winter: "опалювальний період", summer: "неопалювальний період" };
   const key = (name, part) => `${name}_${part}`;
-  // Неопалювальний період є лише в записах методики 1.0. Поточна версія його не рахує, тому й не порівнює.
   const VALUES = [
     ...Object.entries(FLOWS).flatMap(([id, [name, unit]]) => S.map((s) => [key(id, s), `${name}, ${STREAM[s]}, ${unit}`])),
-    ...Object.entries(HEAT).map(([id, [name]]) => [key(id, "winter"), `${name}, кВт`])
+    ...Object.entries(HEAT).flatMap(([id, [name]]) => Object.entries(SEASONS).map(([t, season]) => [key(id, t), `${name}, ${season}, кВт`]))
   ].map((x) => [...x, 1e-12]);
-  const flat = (r) => Object.fromEntries([...Object.entries(FLOWS).flatMap(([id, [, , at]]) => S.map((s) => [key(id, s), at(r)[s].value])), ...Object.entries(HEAT).flatMap(([id, [, at]]) => SEASONS.map((t) => [key(id, t), r.heat.valid ? at(r.heat)[t] : null]))]);
+  const flat = (r) => Object.fromEntries([...Object.entries(FLOWS).flatMap(([id, [, , at]]) => S.map((s) => [key(id, s), at(r)[s].value])), ...Object.entries(HEAT).flatMap(([id, [, at]]) => Object.keys(SEASONS).map((t) => [key(id, t), r.heat.valid ? at(r.heat)[t] : null]))]);
 
   // Початок статусу дає WaterReport.verdict: чи визначено витрати для всіх груп.
   const statusOf = (r, state) => { const v = R.verdict(r); return `${v.text}. ${v.level === "full" ? { partial: "Є дані, які треба виправити", caution: "Є застереження", passed: "Не виявлено зауважень у межах реалізованих перевірок" }[state] : `Не враховано: ${[...new Set(v.lost)].join("; ")}`}.`; };
@@ -98,7 +96,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
     const { inputs, saved, shot, sets } = record;
     if (saved && same(saved.inputs, inputs)) return saved;
     const base = { itemId: record.itemId ?? VKProjects.newId(), title: TITLE, calcVersion: host.CALC_VERSION, methodVersion: host.METHOD_VERSION, normsCheckedAt: METHODS[host.METHOD_VERSION].normsCheckedAt, data: { version: W.DATA_VERSION, sets }, complete: true, missing: [], inputs };
-    const residential = R.RESIDENTIAL[inputs.residential], extra = { notes: "", warnings: [], infos: [] };
+    const residential = inputs.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою", extra = { notes: "", warnings: [], infos: [] };
     const r = shot?.result, why = !shot ? "Таблиці ДБН не завантажено" : r.stopped ? "Для місця не визначено кліматичного району" : !inputs.items.length ? "Немає споживачів" : r.errors.length ? r.errors.map((e) => `${e.name}: ${e.problems.map((p) => p.text).join(" ")}`).join(" ").replace(/\.$/, "") : "";
     if (why) return { ...base, adopted: { climate: "", residential }, results: null, balance: null, state: "unfilled", status: `${STATES.unfilled}. ${why}.`, checks: [], display: Object.fromEntries([...Object.keys(FLOWS), "heat"].map((id) => [id, null])), rows: [], ...extra, sources: [] };
     const has = (level) => shot.notes.some((n) => n.level === level), state = has("bad") ? "partial" : has("warn") ? "caution" : "passed", { site, heat } = inputs;
@@ -110,7 +108,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
         ["Кліматичний район", shot.climate.text], ...(site ? [["Місце, для якого взято норми", site.name], ["Код КАТОТТГ", site.code]] : []), ["Житло", residential],
         ...entries.map((e, i) => [`${i + 1}. ${e.name}`, R.describe(e)]),
         ...Object.entries(FLOWS).map(([id, [name, unit]]) => [`${name}, ${unit}: загальна / гаряча / холодна`, three(r, id)]),
-        ["Температура холодної води, °С", R.fmt(r.heat.t.winter)], ["Тепло за середньою / максимальною годинною, кВт", heatText(r)]
+        ["Холодна вода, °С: опалювальний / неопалювальний період", `${R.fmt(r.heat.t.winter)} / ${R.fmt(r.heat.t.summer)}`], ["Тепло за середньою / максимальною годинною, опалювальний період, кВт", heatText(r)]
       ],
       ...extra, sources: R.sources(shot)
     };
@@ -143,11 +141,14 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   // Чому збережені числа могли розійтися з теперішніми, якщо версія калькулятора та сама: змінився файл бібліотеки.
   function reasonsOf(item, host) {
     const now = new Map((host.sets?.() ?? []).map((x) => [x.id, x.sha256])), changed = item.data.sets.filter((x) => x.sha256 && now.get(x.id) && now.get(x.id) !== x.sha256).map((x) => x.id);
-    return changed.length ? [`Після збереження змінено нормативні таблиці бібліотеки: ${changed.join(", ")}.`] : [];
+    return [
+      ...(item.methodVersion === "1.1" ? ["Редакцію збережено версією 0.3.0, яка рахувала тепло для однієї температури холодної води. Теперішня версія рахує ще й неопалювальний період. Витрати води обидві рахують однаково."] : []),
+      ...(changed.length ? [`Після збереження змінено нормативні таблиці бібліотеки: ${changed.join(", ")}.`] : [])
+    ];
   }
 
   const remark = ({ checks }) => checks.filter((x) => x.cls !== "info").map((x) => x.label).filter((x, i, all) => all.indexOf(x) === i).join("; ") || "Не виявлено зауважень у межах реалізованих перевірок";
-  const TABLE = [["Розрахунок", "", (x) => x.title], ...Object.entries(FLOWS).map(([id, [name, unit]]) => [`${name}: загальна / гаряча / холодна`, unit, (x) => x.display[id]]), ["Тепло за середньою / максимальною годинною", "кВт", (x) => x.display.heat], ["Застереження", "", remark]];
+  const TABLE = [["Розрахунок", "", (x) => x.title], ...Object.entries(FLOWS).map(([id, [name, unit]]) => [`${name}: загальна / гаряча / холодна`, unit, (x) => x.display[id]]), ["Тепло за середньою / максимальною годинною, опалювальний період", "кВт", (x) => x.display.heat], ["Застереження", "", remark]];
 
   const SPEC = {
     calculatorId: "water-consumption", title: "Водоспоживання", segmentField: "objectName", dataVersion: 1, resultRequired: true, live: true, problem, reasonsOf,

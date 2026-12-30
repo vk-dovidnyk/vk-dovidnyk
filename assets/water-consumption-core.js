@@ -1,9 +1,9 @@
 // Водоспоживання об'єкта за розділом 5 і додатком А ДБН В.2.5-64:2012 зі Зміною № 1.
 // Тут немає полів сторінки, збереження й мережі: ті самі функції працюють для екрана, PDF і тестів.
-// Паспорт методики: calculators/data/water-consumption/METHOD_1.1.md. Таблиць у файлі немає, їх передає createData().
+// Паспорт методики: calculators/data/water-consumption/METHOD_1.0.md. Таблиць у файлі немає, їх передає createData().
 const WaterConsumption = (() => {
   "use strict";
-  const METHOD_VERSION = "1.1", DATA_VERSION = 1;
+  const METHOD_VERSION = "1.0", DATA_VERSION = 1;
 
   // ЯДРО: початок. Відбиток цієї частини записано в tests/water-consumption-core.test.mjs: будь-яка зміна потребує нової версії методики.
   const STREAMS = ["tot", "hot", "cold"], DAY = 1440, HOUR = 60;
@@ -12,7 +12,7 @@ const WaterConsumption = (() => {
   const SHOWER = { code: 54, minutes: 45, q0: { tot: 0.2, hot: 0.14, cold: 0.14 } };
   const POOL = { code: 45, percent: 10, hours: 8 }, TANK_FROM = 10;
   // Тепловий потік, п. 5.3. Температури холодної води: довідкові, додаток К ДБН В.2.5-39:2008.
-  const HEAT = { factor: 1.16, hot: 55, winter: 5, lossK: 11, lossS: 7 };
+  const HEAT = { factor: 1.16, hot: 55, winter: 5, summer: 15, lossK: 11, lossS: 7 };
   const FOOD = { cafe: { m: 2, psi: 0.45 }, canteen: { m: 3, psi: 0.45 }, restaurant: { m: 1.5, psi: 0.55 }, other: null };
   const FOOD_CODES = [28, 29, 30];
   // Одиниці, які є людьми: лише такі споживачі мають спільну кількість U.
@@ -494,14 +494,13 @@ const WaterConsumption = (() => {
   }
 
   // Тепловий потік, формули (5)–(7), кВт. Qht у нормі виходить у ватах, тому ділиться на 1000.
-  // Температура холодної води одна (методика 1.1). Поле summer лишилося порожнім заради записів методики 1.0, де було два періоди.
   function heatOf(h, time) {
-    const t = { winter: h?.winter ?? HEAT.winter, summer: null }, loss = { lossK: h?.lossK ?? HEAT.lossK, lossS: h?.lossS ?? HEAT.lossS, lengthK: h?.lengthK ?? 0, lengthS: h?.lengthS ?? 0 };
-    const valid = Number.isFinite(t.winter) && t.winter >= 0 && t.winter < HEAT.hot && Object.values(loss).every((x) => Number.isFinite(x) && x >= 0);
+    const t = { winter: h?.winter ?? HEAT.winter, summer: h?.summer ?? HEAT.summer }, loss = { lossK: h?.lossK ?? HEAT.lossK, lossS: h?.lossS ?? HEAT.lossS, lengthK: h?.lengthK ?? 0, lengthS: h?.lengthS ?? 0 };
+    const valid = [t.winter, t.summer].every((x) => Number.isFinite(x) && x >= 0 && x < HEAT.hot) && Object.values(loss).every((x) => Number.isFinite(x) && x >= 0);
     if (!valid) return { valid: false, t, loss };
     const watts = tidy(loss.lossK * loss.lengthK + loss.lossS * loss.lengthS), kw = tidy(watts / 1000), power = (q, tc) => tidy(HEAT.factor * q * (HEAT.hot - tc));
     const of = (cell) => ({ q: cell.value, state: cell.state, missing: cell.missing, bare: seasons((tc) => (cell.value === null ? null : power(cell.value, tc))), full: seasons((tc) => (cell.value === null ? null : tidy(power(cell.value, tc) + kw))) });
-    const seasons = (f) => ({ winter: f(t.winter), summer: null });
+    const seasons = (f) => ({ winter: f(t.winter), summer: f(t.summer) });
     return { valid: true, t, loss, watts, kw, withLoss: watts > 0, average: of(time.average.hot), hour: of(time.peak.hour.hot),
       showers: time.baths && { volume: time.baths.hour.hot.value, rate: time.baths.complete ? time.baths.rate.hot : null, byVolume: seasons((tc) => (time.baths.hour.hot.value === null ? null : power(time.baths.hour.hot.value, tc))), byRate: seasons((tc) => (time.baths.complete ? power(time.baths.rate.hot, tc) : null)) } };
   }

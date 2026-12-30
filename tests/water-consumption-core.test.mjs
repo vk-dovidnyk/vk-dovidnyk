@@ -152,9 +152,7 @@ test("сценарій 8: полив і басейн не чіпають реш�
 test("сценарії 9 і 18: тепло у кВт, втрати з Вт переведено", () => {
   const { heat } = calc([consumer(SHOP, 100, fitted(10))], { heat: { lengthK: 200, lengthS: 300 } });
   scenario("9", { "average.bare": heat.average.bare.winter, "hour.q": heat.hour.q, "hour.bare": heat.hour.bare.winter, loss: heat.kw, "average.full": heat.average.full.winter, "hour.full": heat.hour.full.winter });
-  // Методика 1.1: температура холодної води одна, її можна змінити; неопалювального періоду немає.
-  assert.deepEqual([heat.t, heat.average.full.summer, heat.hour.bare.summer], [{ winter: 5, summer: null }, null, null]);
-  near(calc([consumer(SHOP, 100, fitted(10))], { heat: { winter: 15, summer: 8 } }).heat.average.bare.winter, 1.16 * 0.1375 * 40, "15 °С");
+  near(heat.average.bare.summer, 1.16 * 0.1375 * 40, "15 °С");
   assert.equal(calc([consumer(SHOP, 100)]).heat.withLoss, false);
   const wet = (m) => calc([showers(10, [cycle(10, null, m)])]).heat.showers;
   scenario("18", { byVolume: wet(45).byVolume.winter, byRate: wet(45).byRate.winter, rate60: wet(60).rate });
@@ -398,5 +396,5 @@ test("таблиць у ядрі немає, а пошкоджені дані в
 test("ядро не змінилося без нової версії методики", () => {
   const core = read(CORE), from = core.indexOf("// ЯДРО: початок"), to = core.indexOf("// ЯДРО: кінець");
   assert.ok(from > 0 && to > from);
-  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.1", "1cf0b616f6fa775f"]);
+  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.0", "b9464768741d96f8"]);
 });
