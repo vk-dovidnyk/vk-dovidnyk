@@ -442,6 +442,11 @@ test("звіт PDF: три режими, ті самі числа й засте�
     assert.equal(x.notes, notes, "усі застереження екрана");
   }
   for (const part of [/Методика та розрахункові залежності/, /4,5 × 1,53 = 6,885/, /500 × 10 \/ 1000 = 5 м³/, /0,2 × 10 = 2 л\/с/, /Староверов И\. Г\., Шиллер Ю\. И\./, /табл\. 2\.1, с\. 6, і табл\. 2\.2, рядок 33, с\. 10 .*с\. 15 \(45 хв/, /Висновок.*Максимальна годинна: загальна 5 \(частково\).*Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Виробничі цехи звичайні: питома витрата/, /Об’єм за найбільшу рухому годину, за середніми витратами.*?5,266.*?2,817.*?2,449/, /Теплова потужність за середньою інтенсивністю водорозбору протягом душового періоду \(довідкова оцінка\)/, /не довше за годину, тому за найбільшу годину проходить увесь об’єм/]) assert.match(note.text, part);
+  // Літери, індекси й знаки формул (1)–(7) такі, як у розділі 5 ДБН: без риски зверху, k з індексом d, «hr min» без коми.
+  const printed = await page.evaluate(() => { const t = document.createElement("div"); t.innerHTML = R.html(shot, "note", printBook); const show = (x) => ({ msubsup: (c) => `${show(c[0])}^${c[2].textContent}_${c[1].textContent}`, msub: (c) => `${show(c[0])}_${c[1].textContent}`, msup: (c) => `${show(c[0])}^${c[1].textContent}`, mfrac: (c) => `${show(c[0])}/${show(c[1])}`, mtable: (c) => c.map(show).join("; "), mspace: () => " " }[x.localName]?.([...x.children]) ?? (x.children.length ? [...x.children].map(show).join("") : x.textContent)); return { text: t.textContent, list: [...t.querySelectorAll(".book .eq")].map((x) => `${x.querySelector(".no").textContent} ${show(x.querySelector("math"))}`) }; });
+  assert.deepEqual(printed.list, ["(1) Q^tot_max=Q^tot_T×k_d; Q^h_max=Q^h_T×k_d; Q^c_max=Q^c_T×k_d", "(2) q^tot_T=Q^tot_T/T; q^h_T=Q^h_T/T; q^c_T=Q^c_T/T", "(3) q_hr min=q_T×k_min", "(4) k_max=q_hr/q_T",
+    "(5) Q^h_T=1,16 q^h_T (55−t^c)+Q^ht", "(6) Q^h_hr=1,16 q^h_hr (55−t^c)+Q^ht", "(7) Q^ht=q_w,k ℓ_w,k+q_w,s ℓ_w,s"]);
+  assert.doesNotMatch(printed.text, /[\u0304¯]|K_?d|hr,min/);
   assert.doesNotMatch(full.text, /undefined|NaN|\[object/); assert.doesNotMatch(full.text, /Витрати визначено для всього|для всіх введених груп/);
   assert.deepEqual(errors, []);
   await page.close();

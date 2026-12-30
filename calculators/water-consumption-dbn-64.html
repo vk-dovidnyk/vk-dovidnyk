@@ -134,7 +134,7 @@
 <div class="field full hint" id="basis"></div>
 <details class="more full" id="devicesMore"><summary>Кількість приладів <span class="now" id="devicesNow"></span></summary><div class="fields">
 <div class="field"><label for="devices">Усіх, N</label><input autocomplete="off" id="devices" type="number" min="0" step="1" placeholder="не задано"></div><div class="field"><label for="devicesHot">Гарячої води, Nh</label><input autocomplete="off" id="devicesHot" type="number" min="0" step="1" placeholder="Nh = N"></div><div class="field"><label for="devicesCold">Холодної води, Nc</label><input autocomplete="off" id="devicesCold" type="number" min="0" step="1" placeholder="Nc = N"></div>
-<p class="hint full">Скільки приладів установлено насправді. Якщо N введено, Kd і таблиця А.5 рахуються за приладами. Коли зміни перетинаються, кількість приладів не подвоюється.</p></div></details>
+<p class="hint full">Скільки приладів установлено насправді. Якщо N введено, kd і таблиця А.5 рахуються за приладами. Коли зміни перетинаються, кількість приладів не подвоюється.</p></div></details>
 </div>
 <div class="fields form" data-form="showers" hidden>
 <p class="hint full">Групові душові промислових підприємств, таблиця А.2, рядок 20: 500 л на сітку за зміну, з них 270 л гарячої.</p>
@@ -183,7 +183,7 @@
 <div class="edge-note" id="edgeNote" role="status"></div>
 <h3>Добові витрати</h3>
 <table class="flows"><thead><tr><td></td><th scope="col">Загальна</th><th scope="col">Гаряча</th><th scope="col">Холодна</th></tr></thead><tbody id="dailyFlows"></tbody></table>
-<details class="more" id="partsMore" hidden><summary>Склад добового балансу й K<sub>d</sub></summary><div class="table-wrap" id="parts"></div></details>
+<details class="more" id="partsMore" hidden><summary>Склад добового балансу й k<sub>d</sub></summary><div class="table-wrap" id="parts"></div></details>
 <p class="sheet-note" id="fillNote"></p>
 <h3>Годинні та секундні витрати</h3>
 <table class="flows"><thead><tr><td></td><th scope="col">Загальна</th><th scope="col">Гаряча</th><th scope="col">Холодна</th></tr></thead><tbody id="peakFlows"></tbody></table>
@@ -206,21 +206,21 @@
 <details class="more" id="spansMore" hidden><summary>Усі проміжки доби</summary><div class="table-wrap" id="spans"></div></details></section>
 <section class="panel docs"><h2>Подробиці й методика</h2>
 <details id="stepsMore"><summary>Хід розрахунку з числами</summary><div id="steps"></div></details>
-<details><summary>Формули</summary><p>Номери формул з розділу 5 ДБН В.2.5-64:2012. Формули (1)–(4) однакові для загальної, гарячої та холодної води.</p><div class="book" id="book"></div></details>
+<details><summary>Формули</summary><p>Номери формул з розділу 5 ДБН В.2.5-64:2012. Позначення такі самі, як у нормі: tot – загальна вода, h – гаряча, c – холодна. Формули (3) і (4) однакові для всіх трьох.</p><div class="book" id="book"></div></details>
 <details><summary>Як рахується об’єкт із кількома змінами</summary>
 <p><b>Три різні числа.</b> U за добу: усі люди всіх змін, за ними визначають добовий об’єм. U одночасно: люди, присутні в певний час, за ними визначають піки. N: прилади, які справді встановлено; від перетину змін їх не стає більше.</p>
 <p><b>Проміжки.</b> Доба ділиться за всіма початками й завершеннями: змін, душових, поливу, басейну. Для кожного проміжку береться те, що справді працює. Найбільше для загальної, гарячої та холодної води визначається окремо, поруч указано час.</p>
 <p><b>Одна група.</b> Люди, які беруть воду одночасно, рахуються разом: питома витрата є середньою для групи, а число береться з таблиці А.5 один раз. Тому 100 людей одним рядком і десятьма рядками дають той самий результат. Люди, прилади, страви, кілограми білизни не мають спільного знаменника, тому їх рахують окремими групами, а витрати одночасних груп додають.</p>
 <p><b>Об’єм за найбільшу рухому годину</b> рахується за середніми витратами й справжнім графіком: для частини години береться частина об’єму. Перебираються всі 60-хвилинні вікна, що починаються або закінчуються разом із якоюсь подією, зокрема через північ. Це не максимальна годинна витрата.</p>
 <p><b>Максимальна годинна витрата</b> є табличним числом для групи споживачів плюс об’єм душових, поливу й басейну за ті самі 60 хвилин. Таблиця стосується незмінного складу, тому число за часткою години не ділиться. Якщо в годину, коли склад змінюється, витрата могла б бути більшою, результат позначено як частковий, а довідкову оцінку наведено лише в застереженні.</p>
-<p><b>Максимальна добова.</b> K<sub>d</sub> за таблицею А.4 береться окремо для кожної однорідної групи. Сума для різних груп є прийнятим правилом калькулятора, а не формулою ДБН.</p>
+<p><b>Максимальна добова.</b> Коефіцієнт k<sub>d</sub> за таблицею А.4 береться окремо для кожної однорідної групи. Сума для різних груп є прийнятим правилом калькулятора, а не формулою ДБН.</p>
 <div class="table-wrap" id="kdTable"></div></details>
 <details><summary>Групові душові: що з норми, а що з довідника</summary>
 <p>Об’єм 500 / 270 / 230 л на сітку за зміну дає таблиця А.2 ДБН, рядок 20. Тривалості й секундної витрати в ній немає.</p>
 <p>Витрати сітки 0,20 / 0,14 / 0,14 л/с (табл. 2.1, с. 6; табл. 2.2, рядок 33, с. 10), 45 хв після зміни та одночасну роботу всіх сіток (с. 15) наведено в довіднику «Внутренние санитарно-технические устройства», ч. 2, за ред. І. Г. Староверова і Ю. І. Шиллера (1990). Це технічна література, а не чинна вимога.</p>
 <p>Чотири величини різні: об’єм за зміну; об’єм за найбільшу годину; інтенсивність, тобто об’єм, поділений на час роботи; найбільша секундна витрата. Секундну не виводять з об’єму, а об’єм не зменшують на 45/60. У частині старих підручників трапляється 500 л/год × 45/60 = 375 л; калькулятор цього не застосовує.</p></details>
 <details><summary>Межі таблиць і проміжні значення</summary><p>Таблиця А.5 має стовпці від 4 до 80 л/год і рядки до 18 000. Якщо питома витрата групи менша або більша, максимальну витрату не визначено: у підсумок вона не входить, а число крайнього стовпця показано лише довідково в застереженні. Для А.6–А.9 кількість U має бути в межах 1–40 000. Між рядками й стовпцями значення пораховано лінійною інтерполяцією; правила для цього в ДБН немає, це спосіб обчислення калькулятора.</p>
-<p>Мінімальна годинна: q<sub>hr,min</sub> = q̄<sub>T</sub> · k<sub>min</sub>, де k<sub>min</sub> береться з таблиці 1 за k<sub>max</sub> = q<sub>hr</sub> / q̄<sub>T</sub>; понад 3 це 0,02. Вона стосується лише часу роботи споживачів.</p>
+<p>Мінімальна годинна: q<sub>hr min</sub> = q<sub>T</sub> × k<sub>min</sub>, де k<sub>min</sub> береться з таблиці 1 за k<sub>max</sub> = q<sub>hr</sub> / q<sub>T</sub>; понад 3 це 0,02. Вона стосується лише часу роботи споживачів.</p>
 <p>У ДБН є таблиці лише для 150, 210, 250 і 285 л/добу на людину (А.6, А.7, А.8, А.9). Для 170, 230, 235 і 260 л/добу калькулятор бере проміжні набори між сусідніми таблицями, а для норм до 150 л/добу таблицю А.6. Обидва випадки позначено біля результату.</p>
 <p>У таблиці А.5 п’ять клітинок калькулятора відрізняються від надрукованих у ДБН: вони походять із книги Excel. Це невирішена розбіжність джерел, тому нижче наведено обидва числа. Решта клітинок збігається з ДБН, але випадає з ряду. Без офіційного роз’яснення калькулятор нічого не виправляє.</p><div class="table-wrap" id="a5Doubts"></div></details>
 <details><summary>Межі застосування та джерело</summary><p>Калькулятор рахує водоспоживання об’єкта в цілому. Він не визначає діаметрів, втрат тиску, витрат окремих ділянок і не підбирає баків чи водонагрівачів.</p><p>Гаряча витрата є витратою на водорозбір. Залишкова циркуляційна витрата за п. 5.2 і циркуляційний режим за розділом 12 потребують схеми трубопроводів, тому їх не додано.</p><p><a href="https://e-construction.gov.ua/laws_detail/3874234926928758701" target="_blank" rel="noopener">ДБН В.2.5-64:2012 зі Зміною № 1, сторінка документа в державному реєстрі</a></p><p>Калькулятор <span id="versions"></span>. <a href="https://github.com/vk-dovidnyk/vk-dovidnyk/blob/main/calculators/data/water-consumption/METHOD_1.0.md">Паспорт методики</a>.</p></details>
@@ -233,7 +233,7 @@
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
 <script src="../assets/water-consumption-core.js?v=56dda2f4"></script>
-<script src="../assets/water-consumption-report.js?v=956b466c"></script>
+<script src="../assets/water-consumption-report.js?v=e5d7be35"></script>
 <script>
 const CALC_VERSION = "0.2.0";
 const W = WaterConsumption, R = WaterReport, { esc, fmt } = R, S = W.STREAMS, $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)];
@@ -313,7 +313,7 @@ function showForm() {
   const water = data.byCode.get(+$("waterCode").value), wn = W.normOf(data, water.code, $("climate").value, num("waterNorm"));
   $("waterNorm").disabled = water.type !== "RANGE";
   if (water.type !== "RANGE") put("waterNorm", water.other[0]); else if (!(num("waterNorm") >= 3)) put("waterNorm", 3);
-  $("waterHint").textContent = `Норма на одне поливання${water.type === "RANGE" ? ": від 3 до 6 л/м², вибирає інженер" : ""}.${wn.factor !== 1 ? ` Кліматичний коефіцієнт району ${fmt(wn.factor)} буде застосовано.` : ""} Kd до поливу не застосовується.`;
+  $("waterHint").textContent = `Норма на одне поливання${water.type === "RANGE" ? ": від 3 до 6 л/м², вибирає інженер" : ""}.${wn.factor !== 1 ? ` Кліматичний коефіцієнт району ${fmt(wn.factor)} буде застосовано.` : ""} kd до поливу не застосовується.`;
 }
 
 function readForm() {
@@ -495,16 +495,18 @@ async function load() {
 
 /* ---------- Звіт ---------- */
 
-const { M } = Calc, bar = (s, sup, sub) => `<msubsup><mover><mi>${s}</mi><mo>¯</mo></mover><mi>${sub}</mi><mtext>${sup}</mtext></msubsup>`, Qd = bar("Q", "", "T"), qd = bar("q", "", "T"), sup = (a, b, c) => `<msubsup><mi>${a}</mi><mtext>${c}</mtext><mi>${b}</mi></msubsup>`;
-const warm = (q) => M.m("1,16") + M.o("·") + q + M.o("·") + `<mo>(</mo>${M.m(55)}${M.o("−")}<msup><mi>t</mi><mi>c</mi></msup><mo>)</mo>` + M.o("+") + `<msup><mi>Q</mi><mi>ht</mi></msup>`;
+// Літери, індекси й знаки такі, як надруковано в розділі 5 ДБН В.2.5-64:2012 (сторінки 6–8).
+const { M } = Calc, sup = (a, b, c) => `<msubsup><mi>${a}</mi>${c.length > 1 ? `<mtext>${c}</mtext>` : `<mi>${c}</mi>`}<mtext>${b}</mtext></msubsup>`, up = (a, b) => `<msup><mi>${a}</mi><mi>${b}</mi></msup>`, gap = '<mspace width=".17em"/>';
+const FLOW = ["tot", "h", "c"], each = (a, sub) => FLOW.map((s) => sup(a, s, sub)).join(M.o(",")), rows = (f) => `<mtable displaystyle="true">${FLOW.map((s) => `<mtr><mtd>${f(s)}</mtd></mtr>`).join("")}</mtable>`;
+const warm = (q) => M.m("1,16") + gap + q + gap + `<mo>(</mo>${M.m(55)}${M.o("−")}${up("t", "c")}<mo>)</mo>` + M.o("+") + up("Q", "ht");
 const FORMULAS = [
-  { no: "1", eq: M.t("Q", "max") + M.o("=") + Qd + M.o("·") + M.n("K", "d"), where: [[M.t("Q", "max"), "максимальна добова витрата, м³/добу"], [Qd, "середня добова витрата, м³/добу: норма, помножена на кількість U"], [M.n("K", "d"), "коефіцієнт добової нерівномірності за таблицею А.4"]] },
-  { no: "2", eq: qd + M.o("=") + M.f(Qd, M.i("T")), where: [[qd, "середня годинна витрата, м³/год"], ["T", "розрахунковий час водорозбору, год"]] },
-  { no: "3", eq: M.t("q", "hr,min") + M.o("=") + qd + M.o("·") + M.t("k", "min"), where: [[M.t("q", "hr,min"), "мінімальна годинна витрата, м³/год"], [M.t("k", "min"), "коефіцієнт за таблицею 1 залежно від k max"]] },
-  { no: "4", eq: M.t("k", "max") + M.o("=") + M.f(M.t("q", "hr"), qd), where: [[M.t("q", "hr"), "максимальна годинна витрата за таблицями А.5–А.9, м³/год"]] },
-  { no: "5", eq: bar("Q", "h", "T") + M.o("=") + warm(bar("q", "h", "T")), where: [[bar("Q", "h", "T"), "тепловий потік за середньою годинною витратою гарячої води, кВт"], ["<msup><mi>t</mi><mi>c</mi></msup>", "температура холодної води, °С"]] },
+  { no: "1", eq: rows((s) => sup("Q", s, "max") + M.o("=") + sup("Q", s, "T") + M.o("×") + M.t("k", "d")), where: [[each("Q", "max"), "максимальні добові витрати загальної, гарячої та холодної води, м³/добу"], [each("Q", "T"), "середні добові витрати, м³/добу: норма, помножена на кількість U"], [M.t("k", "d"), "коефіцієнт максимальної добової нерівномірності за таблицею А.4"]] },
+  { no: "2", eq: rows((s) => sup("q", s, "T") + M.o("=") + M.f(sup("Q", s, "T"), M.i("T"))), where: [[each("q", "T"), "середні годинні витрати, м³/год"], ["T", "розрахунковий час водорозбору, год"]] },
+  { no: "3", eq: M.t("q", "hr min") + M.o("=") + M.t("q", "T") + M.o("×") + M.t("k", "min"), where: [[M.t("q", "hr min"), "мінімальна годинна витрата, м³/год"], [M.t("k", "min"), "коефіцієнт за таблицею 1 залежно від k max"]] },
+  { no: "4", eq: M.t("k", "max") + M.o("=") + M.f(M.t("q", "hr"), M.t("q", "T")), where: [[M.t("q", "hr"), "максимальна годинна витрата за таблицями А.5–А.9, м³/год"], [M.t("q", "T"), "середня годинна витрата за формулою (2), м³/год"]] },
+  { no: "5", eq: sup("Q", "h", "T") + M.o("=") + warm(sup("q", "h", "T")), where: [[sup("Q", "h", "T"), "тепловий потік за середньою годинною витратою гарячої води, кВт"], [up("t", "c"), "температура холодної води, °С"]] },
   { no: "6", eq: sup("Q", "h", "hr") + M.o("=") + warm(sup("q", "h", "hr")), where: [[sup("Q", "h", "hr"), "тепловий потік за максимальною годинною витратою, кВт"]] },
-  { no: "7", eq: "<msup><mi>Q</mi><mi>ht</mi></msup>" + M.o("=") + M.f(M.t("q", "w,k") + M.o("·") + M.t("l", "w,k") + M.o("+") + M.t("q", "w,s") + M.o("·") + M.t("l", "w,s"), M.m(1000)), where: [["<msup><mi>Q</mi><mi>ht</mi></msup>", "тепловтрати труб, кВт; ділення на 1000 переводить ват у кіловат"], [M.t("q", "w,k"), "питомі тепловтрати труб у підвалах, техпідпіллях і на горищах, Вт/м; l — їхня довжина, м"], [M.t("q", "w,s"), "те саме для труб у шахтах, каналах і штрабах"]] },
+  { no: "7", eq: up("Q", "ht") + M.o("=") + M.t("q", "w,k") + gap + M.t("ℓ", "w,k") + M.o("+") + M.t("q", "w,s") + gap + M.t("ℓ", "w,s"), where: [[up("Q", "ht"), "тепловтрати труб; питомі втрати задано у Вт/м, тому для формул (5) і (6) суму ділять на 1000 і дістають кіловати"], [M.t("q", "w,k") + M.o(",") + M.t("ℓ", "w,k"), "питомі тепловтрати, Вт/м, і довжина, м, труб у підвалах, техпідпіллях і на горищах"], [M.t("q", "w,s") + M.o(",") + M.t("ℓ", "w,s"), "те саме для труб у шахтах, каналах і штрабах"]] },
 ];
 $("book").innerHTML = Calc.formulas(FORMULAS);
 const printBook = `<div class="book eqs">${FORMULAS.map((f) => `<div class="eq"><math display="block">${f.eq}</math><span class="no">(${f.no})</span></div>`).join("")}</div><div class="symbols">${FORMULAS.flatMap((f) => f.where).map(([s, text]) => `<div><math><mrow>${s.includes("<") ? s : M.i(s)}</mrow></math> — ${text};</div>`).join("").replace(/;<\/div>$/, ".</div>")}</div>`;
@@ -673,7 +675,7 @@ const dataReady = load();
 </script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
 <script src="../assets/projects-calculator.js?v=140aeb89"></script>
-<script src="../assets/projects-water-consumption-dbn-64.js?v=7212be79"></script>
+<script src="../assets/projects-water-consumption-dbn-64.js?v=7482fa6d"></script>
 <script>
 // Збереження в «Проєкти». Якщо ці файли не завантажилися, калькулятор працює як звичайно, лише без кнопки збереження.
 if (typeof VKProjects !== "undefined" && typeof VKWaterConsumption !== "undefined") {

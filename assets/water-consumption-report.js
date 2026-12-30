@@ -14,8 +14,8 @@ const WaterReport = (() => {
   const uniq = (x) => [...new Set(x)];
 
   const NAMES = {
-    QT: ["Середня добова", "Q̄<sub>T</sub>", "м³/добу", 3], Qmax: ["Максимальна добова", "Q<sub>max</sub>", "м³/добу", 3],
-    qT: ["Середня годинна споживачів", "q̄<sub>T</sub>", "м³/год", 3], qhr: ["Максимальна годинна", "q<sub>hr</sub>", "м³/год", 2], volume: ["Об’єм за найбільшу рухому годину, за середніми витратами", "V<sub>60</sub>", "м³", 3], qmin: ["Мінімальна годинна", "q<sub>hr,min</sub>", "м³/год", 4], q: ["Максимальна секундна", "q", "л/с", 2],
+    QT: ["Середня добова", "Q<sub>T</sub>", "м³/добу", 3], Qmax: ["Максимальна добова", "Q<sub>max</sub>", "м³/добу", 3],
+    qT: ["Середня годинна споживачів", "q<sub>T</sub>", "м³/год", 3], qhr: ["Максимальна годинна", "q<sub>hr</sub>", "м³/год", 2], volume: ["Об’єм за найбільшу рухому годину, за середніми витратами", "V<sub>60</sub>", "м³", 3], qmin: ["Мінімальна годинна", "q<sub>hr min</sub>", "м³/год", 4], q: ["Максимальна секундна", "q", "л/с", 2],
   };
   const SUP = { tot: "tot", hot: "h", cold: "c" };
   const sym = (key, s) => `${NAMES[key][1].replace("<sub>", `<sup>${SUP[s]}</sup><sub>`)}${key === "q" ? `<sup>${SUP[s]}</sup>` : ""}`;
@@ -99,7 +99,7 @@ const WaterReport = (() => {
     // Частковий максимум не менший за об'єм, який за середніми нормами проходить за ту саму годину.
     const hour = r.peak.hour.tot, volume = r.volume.tot;
     if (hour.missing.length && volume.value > (hour.value ?? 0) + 1e-9 && hour.value !== null) note("warn", "bound", "Максимальна годинна неповна", `Відома частина ${fmt(hour.value)} м³/год. Уже за середніми нормами за годину ${period(volume.span) || "роботи"} проходить ${fmt(volume.value, 3)} м³, тому справжній максимум не менший за це число.`);
-    // Частина без Kd лишається в середній добовій, але випадає з максимальної: показати, що порівнювати їх не можна.
+    // Частина без kd лишається в середній добовій, але випадає з максимальної: показати, що порівнювати їх не можна.
     const short = S.filter((s) => { const x = r.daily.maximum[s]; return x.missing.length && x.value !== null && x.value < r.daily.average[s].value - 1e-9; });
     if (short.length) note("warn", "boundDaily", "Максимальна добова неповна", `${short.map((s) => `${STREAM[s]}: відома частина ${fmt(r.daily.maximum[s].value, 3)} м³/добу, а середня добова всіх груп ${fmt(r.daily.average[s].value, 3)} м³/добу`).join("; ")}. Склад цих чисел різний. Справжня максимальна добова не менша за середню.`);
     const cellsUsed = new Map();
@@ -115,7 +115,7 @@ const WaterReport = (() => {
       if (below) note("warn", "below150", "Норма менша за 150 л/добу", `Для норми ${fmt(norm)} л/добу таблиці в ДБН немає, узято А.6 для 150 л/добу.`);
       if (near) note("warn", "between", "Проміжний набір, а не таблиця ДБН", `Для норми ${fmt(norm)} л/добу значення інтерпольовано між сусідніми таблицями (${near}).`);
     }
-    if (shot.homes) note("warn", "method", "Житло пораховано за А.5, а не за А.6–А.9", `Таблиці А.6–А.9 складено лише для житла з однаковою нормою. У спільній групі з іншими споживачами діє А.5, тому числа змінюються стрибком. Саме житло за методом «${shot.homes.method}»: ${fmt(shot.homes.second)} л/с і ${fmt(shot.homes.hour)} м³/год; уся група за А.5: ${fmt(r.peak.second.tot.value)} л/с і ${fmt(r.peak.hour.tot.value)} м³/год.${r.daily.maximum.tot.value !== null && r.daily.maximum.tot.value < shot.homes.Qmax ? ` Максимальна добова стала меншою (${fmt(shot.homes.Qmax, 1)} і ${fmt(r.daily.maximum.tot.value, 1)} м³/добу), бо для більшої групи з іншою питомою витратою таблиця А.4 дає менший Kd.` : ""}`);
+    if (shot.homes) note("warn", "method", "Житло пораховано за А.5, а не за А.6–А.9", `Таблиці А.6–А.9 складено лише для житла з однаковою нормою. У спільній групі з іншими споживачами діє А.5, тому числа змінюються стрибком. Саме житло за методом «${shot.homes.method}»: ${fmt(shot.homes.second)} л/с і ${fmt(shot.homes.hour)} м³/год; уся група за А.5: ${fmt(r.peak.second.tot.value)} л/с і ${fmt(r.peak.hour.tot.value)} м³/год.${r.daily.maximum.tot.value !== null && r.daily.maximum.tot.value < shot.homes.Qmax ? ` Максимальна добова стала меншою (${fmt(shot.homes.Qmax, 1)} і ${fmt(r.daily.maximum.tot.value, 1)} м³/добу), бо для більшої групи з іншою питомою витратою таблиця А.4 дає менший kd.` : ""}`);
     if (consumers.some((e) => e.assumedT)) note("info", "time", "Тривалість для житла", "* T = 24 год для житла є припущенням: у таблиці А.1 її немає. Іншу тривалість можна ввести в даних споживача.");
     const changed = people.filter((e) => e.changedT);
     if (changed.length) note("info", "ownT", "Власна тривалість T", `${changed.map((e) => `${e.name}: ${uniq(e.events.map((x) => fmt(x.T))).join(" і ")} год замість ${fmt(e.table)} год за таблицею А.2`).join("; ")}.`);
@@ -123,7 +123,7 @@ const WaterReport = (() => {
     if (own.length) note("info", "own", "Норму введено користувачем", `${own.map((e) => `${e.name}, джерело: ${e.item.source.trim()}${e.item.factor ? `, ручний кліматичний коефіцієнт ${fmt(e.item.factor)}` : ""}`).join("; ")}. Кліматичний коефіцієнт району до таких норм автоматично не застосовується.`);
     if (showers.length) {
       if (showers.some((e) => S.some((s) => e.item.q0[s] !== null))) note("info", "showerSecond", "Секундна витрата душових не є вимогою ДБН", `${showers.every((e) => e.byBook) ? "0,20 / 0,14 / 0,14 л/с на сітку (загальна, гаряча, холодна) за одночасної роботи: Староверов, Шиллер (ред.), «Внутренние санитарно-технические устройства», ч. 2, 1990." : "Значення однієї сітки змінив користувач."} Загальна витрата не дорівнює сумі гарячої й холодної: це окремі найбільші значення підводок, їх не складають.`);
-      if (r.baths.complete) note("info", "showerTime", "Тривалість роботи душових", `${uniq(showers.flatMap((e) => e.cycles.map((c) => c.minutes))).map((m) => `${fmt(m)} хв`).join(" і ")}, проєктне припущення. Тривалість 45 хв після зміни є усталеною практикою, наведеною в технічній літературі; у ДБН В.2.5-64:2012 вона не встановлена. Тривалість не змінює об’єму за зміну, а T для вибору Kd береться саме з неї.`);
+      if (r.baths.complete) note("info", "showerTime", "Тривалість роботи душових", `${uniq(showers.flatMap((e) => e.cycles.map((c) => c.minutes))).map((m) => `${fmt(m)} хв`).join(" і ")}, проєктне припущення. Тривалість 45 хв після зміни є усталеною практикою, наведеною в технічній літературі; у ДБН В.2.5-64:2012 вона не встановлена. Тривалість не змінює об’єму за зміну, а T для вибору kd береться саме з неї.`);
       const twice = people.filter((e) => [26, 41, 42, 44].includes(e.item.code));
       if (twice.length) note("warn", "double", "Можливий подвійний облік душових", `Норма «${uniq(twice.map(name)).join("», «")}» уже охоплює душові. Якщо групові душові введено для тих самих людей, приберіть один із записів.`);
       if (r.tanks) note("warn", "tanks", "Баки-акумулятори, п. 15.2", "Установлено 10 або більше душових сіток. Для групових душових промислових підприємств п. 15.2 ДБН В.2.5-64 вимагає передбачати баки-акумулятори. Бак тут не підбирається.");
@@ -134,7 +134,7 @@ const WaterReport = (() => {
     if (r.unscheduled.length && (r.scheduled || r.entries.consumers.length + showers.length + steady.length > 1)) note("info", "schedule", "Графік не задано", `${uniq(r.unscheduled).join(", ")}: початок не вказано, тому вважається, що вода витрачається одночасно з усіма іншими. Щоб урахувати справжній час, вкажіть початок.`);
     const flows = steady.filter((e) => e.peak && !e.ownLs && !e.noT);
     if (flows.length) note("info", "steady", "Полив і басейн", `${uniq(flows.map(name)).join(", ")}: витрату в піку взято рівномірною протягом заданого часу. Це припущення; фактичну витрату л/с можна ввести в записі.`);
-    if (r.daily.several && r.daily.maximum.tot.value !== null) note("info", "daily", "Сума максимальних добових витрат груп", "Для різних одиниць (люди, душові сітки, м² поливу, місткість басейну) ДБН не дає спільного Kd. Kd узято для кожної групи окремо, а максимальні добові витрати груп додано. Це прийняте правило підсумовування, а не формула ДБН. До поливу й басейну Kd не застосовано.");
+    if (r.daily.several && r.daily.maximum.tot.value !== null) note("info", "daily", "Сума максимальних добових витрат груп", "Для різних одиниць (люди, душові сітки, м² поливу, місткість басейну) ДБН не дає спільного kd. Цей коефіцієнт узято для кожної групи окремо, а максимальні добові витрати груп додано. Це прийняте правило підсумовування, а не формула ДБН. До поливу й басейну kd не застосовано.");
     if (consumers.length && uniq(consumers.map((e) => e.pool)).length > 1) note("info", "pools", "Групи з різною основою", "Споживачі U, прилади N та інші одиниці не мають спільного знаменника для таблиць А.4 і А.5. Кожну групу пораховано окремо, а витрати одночасно активних груп додано.");
     if (active.some(({ g, s, unit }) => g[unit][s].between)) note("info", "nodes", "Проміжні значення таблиць", "Між рядками або стовпцями таблиць А.5–А.9 значення пораховано лінійною інтерполяцією. Це спосіб обчислення калькулятора, а не формула ДБН. За межі таблиць розрахунок не виходить.");
     if (r.idle && r.minimum.tot.value !== null) note("info", "idle", "Мінімальна годинна", "Стосується лише часу, коли споживачі працюють. У решту доби витрати немає, і це число її не описує. Душові, полив і басейн до неї не входять.");
@@ -178,7 +178,7 @@ const WaterReport = (() => {
     for (const e of steady) rows1.push(`<b>${all(e)}.</b> ${e.kind === "pool" ? eq("Q", `${fmt(e.item.volume)} × ${fmt(e.item.percent)} / 100`, sig(e.Q.tot), "м³/добу") : `${e.norm.factor !== 1 ? `Норма ${fmt(e.norm.base.tot)} × ${fmt(e.norm.factor)} = ${fmt(e.norm.tot, 4)} л/м². ` : ""}${eq("Q", `${fmt(e.norm.tot, 4)} × ${fmt(e.item.area)} × ${e.times} / 1000`, sig(e.Q.tot), "м³/добу")}`}${e.daily ? "" : ". До добового балансу не включено"}${e.fill ? `. Початкове заповнення ${fmt(e.fill.volume)} м³${e.fill.rate ? ` за ${fmt(e.fill.hours)} год, ${sig(e.fill.rate)} м³/год` : ""} у баланс не входить` : ""}`);
     if (rows1.length) out.push(["Середні добові витрати", rows1]);
     const rows2 = r.daily.parts.map((p) => {
-      const lines = S.map((s) => { const m = p.max[s]; if (!(p.Q[s] > 0)) return ""; if (m.kd === null && !m.missing.length) return `${sym("Qmax", s)} = ${sig(m.value)} м³/добу, без Kd`; if (m.kd === null) return `${sym("Qmax", s)}: ${esc(m.missing.map(reason).join("; "))}`; return `питома ${fmt(m.specific, 3)} л/год на ${fmt(m.count, 0)} од., K<sub>d</sub> = ${fmt(m.kd)}, ${eq(sym("Qmax", s), `${sig(m.Q)} × ${fmt(m.kd)}`, sig(m.value))}`; }).filter(Boolean);
+      const lines = S.map((s) => { const m = p.max[s]; if (!(p.Q[s] > 0)) return ""; if (m.kd === null && !m.missing.length) return `${sym("Qmax", s)} = ${sig(m.value)} м³/добу, без k<sub>d</sub>`; if (m.kd === null) return `${sym("Qmax", s)}: ${esc(m.missing.map(reason).join("; "))}`; return `питома ${fmt(m.specific, 3)} л/год на ${fmt(m.count, 0)} од., k<sub>d</sub> = ${fmt(m.kd)}, ${eq(sym("Qmax", s), `${sig(m.Q)} × ${fmt(m.kd)}`, sig(m.value))}`; }).filter(Boolean);
       return `<b>${esc(p.label)}.</b> ${lines.join("; ")}`;
     });
     if (r.daily.several) rows2.push(`<b>${three((s) => (r.daily.maximum[s].value === null ? "" : r.daily.maximum[s].parts.length < 2 ? `${sym("Qmax", s)} = ${sig(r.daily.maximum[s].value)}` : eq(sym("Qmax", s), r.daily.maximum[s].parts.map((x) => sig(x.value)).join(" + "), sig(r.daily.maximum[s].value))))} м³/добу</b>`);
@@ -195,7 +195,7 @@ const WaterReport = (() => {
     if (r.heat.valid && r.average.hot.value + (r.peak.hour.hot.value ?? 0) > 0) {
       const h = r.heat, rows = [], tail = h.withLoss ? ` + ${sig(h.kw)}` : "";
       rows.push(h.withLoss ? `Q<sup>ht</sup> = (${fmt(h.loss.lossK)} × ${fmt(h.loss.lengthK)} + ${fmt(h.loss.lossS)} × ${fmt(h.loss.lengthS)}) / 1000 = <b>${sig(h.kw)}</b> кВт` : "Довжини труб не введено: результат без тепловтрат.");
-      for (const [left, x] of [["Q̄<sup>h</sup><sub>T</sub>", h.average], ["Q<sup>h</sup><sub>hr</sub>", h.hour]]) if (x.q > 0) rows.push(["winter", "summer"].map((t) => eq(left, `1,16 × ${sig(x.q)} × (55 − ${fmt(h.t[t])})${tail}`, fmt(x.full[t], 3), "кВт")).join("; "));
+      for (const [left, x] of [["Q<sup>h</sup><sub>T</sub>", h.average], ["Q<sup>h</sup><sub>hr</sub>", h.hour]]) if (x.q > 0) rows.push(["winter", "summer"].map((t) => eq(left, `1,16 × ${sig(x.q)} × (55 − ${fmt(h.t[t])})${tail}`, fmt(x.full[t], 3), "кВт")).join("; "));
       if (h.showers) rows.push(`Душові окремо, без тепловтрат: за об’ємом у найбільшій годині ${["winter", "summer"].map((t) => `1,16 × ${sig(h.showers.volume)} × (55 − ${fmt(h.t[t])}) = <b>${fmt(h.showers.byVolume[t], 2)}</b> кВт`).join("; ")}${h.showers.rate === null ? "" : `; ${RATE[0].toLowerCase()}${RATE.slice(1)} ${["winter", "summer"].map((t) => `1,16 × ${sig(h.showers.rate)} × (55 − ${fmt(h.t[t])}) = <b>${fmt(h.showers.byRate[t], 2)}</b> кВт`).join("; ")}`}`);
       out.push(["Теплове навантаження, формули (5)–(7)", rows]);
     }
@@ -249,8 +249,8 @@ const WaterReport = (() => {
   const HEADS = ["Величина", "Загальна (tot)", "Гаряча (h)", "Холодна (c)", "Стан"];
   function heatRows(h) {
     const row = (name, x) => [name, ...["winter", "summer"].map((t) => (x.full[t] === null ? "не визначено" : `<b>${fmt(x.full[t], 3)}</b>${h.withLoss ? `<br>без втрат ${fmt(x.bare[t], 3)}` : ""}`)), x.missing.length ? `частково: не враховано ${esc(lost(x))}` : ""];
-    // Середня годинна q̄T за формулою (2) стосується споживачів. Душові мають власні рядки, тому нуль тут ввів би в оману.
-    const average = row("За середньою годинною Q̄<sup>h</sup><sub>T</sub>", h.average);
+    // Середня годинна qT за формулою (2) стосується споживачів. Душові мають власні рядки, тому нуль тут ввів би в оману.
+    const average = row("За середньою годинною Q<sup>h</sup><sub>T</sub>", h.average);
     if (h.showers && !h.average.missing.length) average[3] = "лише споживачі; душові наведено окремо";
     if (h.showers && h.average.q === 0) average.splice(1, 2, "—", "—");
     const out = [average, row("За максимальною годинною Q<sup>h</sup><sub>hr</sub>", h.hour), ["Тепловтрати труб Q<sup>ht</sup>", h.withLoss ? fmt(h.kw, 3) : "0", h.withLoss ? fmt(h.kw, 3) : "0", h.withLoss ? "входять у перші два рядки" : "довжини труб не введено, результат без тепловтрат"]];
@@ -265,12 +265,12 @@ const WaterReport = (() => {
       return { e, cells: [i + 1, esc(e.name), e.kind === "showers" ? e.n : e.kind === "watering" ? fmt(e.item.area) : e.kind === "pool" ? fmt(e.item.volume) : fmt(e.people, 0), esc(e.kind === "watering" ? `м² × ${e.times} поливання` : e.unit), ...S.map((s) => (e.Q ? fmt(e.Q[s], 3) : "—")), ...S.map((s) => (e.n && typeof e.n === "object" ? fmt(e.n[s], 0) : "—")), T, esc(describe(e))] };
     });
   }
-  const ENTRY_HEADS = ["№", "Споживач", "Кількість за добу", "Од. вим.", "Q̄<sup>tot</sup><sub>T</sub>, м³/добу", "Q̄<sup>h</sup><sub>T</sub>", "Q̄<sup>c</sup><sub>T</sub>", "N", "N<sup>h</sup>", "N<sup>c</sup>", "T, год", "Дані, зміни й графік"];
+  const ENTRY_HEADS = ["№", "Споживач", "Кількість за добу", "Од. вим.", "Q<sup>tot</sup><sub>T</sub>, м³/добу", "Q<sup>h</sup><sub>T</sub>", "Q<sup>c</sup><sub>T</sub>", "N", "N<sup>h</sup>", "N<sup>c</sup>", "T, год", "Дані, зміни й графік"];
   const partRows = (r) => r.daily.parts.flatMap((p) => [[esc(p.label), ...S.map((s) => fmt(p.Q[s], 3)), ...S.map((s) => (p.max[s].kd === null ? "—" : fmt(p.max[s].kd))), ...S.map((s) => (p.max[s].value === null ? "не визначено" : fmt(p.max[s].value, 3)))]]);
-  const PART_HEADS = ["Група", "Q̄<sup>tot</sup><sub>T</sub>, м³/добу", "Q̄<sup>h</sup><sub>T</sub>", "Q̄<sup>c</sup><sub>T</sub>", "K<sup>tot</sup><sub>d</sub>", "K<sup>h</sup><sub>d</sub>", "K<sup>c</sup><sub>d</sub>", "Q<sup>tot</sup><sub>max</sub>, м³/добу", "Q<sup>h</sup><sub>max</sub>", "Q<sup>c</sup><sub>max</sub>"];
+  const PART_HEADS = ["Група", "Q<sup>tot</sup><sub>T</sub>, м³/добу", "Q<sup>h</sup><sub>T</sub>", "Q<sup>c</sup><sub>T</sub>", "k<sub>d</sub>, загальна", "k<sub>d</sub>, гаряча", "k<sub>d</sub>, холодна", "Q<sup>tot</sup><sub>max</sub>, м³/добу", "Q<sup>h</sup><sub>max</sub>", "Q<sup>c</sup><sub>max</sub>"];
   // Що відбувається в кожному проміжку доби.
   const spanRows = (r) => r.spans.map((x) => [period(x) || "уся доба", esc([...x.groups.map((g) => `${g.names.join(", ")} (${g.basis === "N" ? "N" : "U"} = ${fmt(g.count.tot, 0)})`), ...x.showers.map((w) => `${w.name} (${w.together} сіток)`), ...x.flows].join("; ") || "витрати немає"), ...S.map((s) => fmt(x.average[s].value, 4)), ...S.map((s) => fmt(x.intensity[s].value, 3)), ...S.map((s) => (x.second[s].value === null ? "не визн." : fmt(x.second[s].value) + (x.second[s].missing.length && x.second[s].value ? " част." : "")))]);
-  const SPAN_HEADS = ["Час", "Що працює", "q̄<sup>tot</sup><sub>T</sub> споживачів, м³/год", "q̄<sup>h</sup><sub>T</sub>", "q̄<sup>c</sup><sub>T</sub>", "Інтенсивність усіх, м³/год", "гаряча", "холодна", "q<sup>tot</sup>, л/с", "q<sup>h</sup>", "q<sup>c</sup>"];
+  const SPAN_HEADS = ["Час", "Що працює", "q<sup>tot</sup><sub>T</sub> споживачів, м³/год", "q<sup>h</sup><sub>T</sub>", "q<sup>c</sup><sub>T</sub>", "Інтенсивність усіх, м³/год", "гаряча", "холодна", "q<sup>tot</sup>, л/с", "q<sup>h</sup>", "q<sup>c</sup>"];
   const showerRows = (rows) => rows.map(([name, unit, v, src]) => [`${name}, ${unit}`, ...S.map((s) => (v === null || v[s] === null ? "не визначено" : fmt(v[s], unit.startsWith("л/год") ? 1 : 3))), src]);
   const showersHtml = (r) => (showerTable(r) ?? []).map((x) => `<h3>${esc(x.name)}: ${esc(x.about)}</h3>${table(["Показник", "Загальна", "Гаряча", "Холодна", "Джерело"], [["<b>Одна сітка</b>", "", "", "", ""], ...showerRows(x.one), [`<b>Усі сітки, ${x.count}</b>`, "", "", "", ""], ...showerRows(x.all)])}${x.hour ? `<p>${esc(x.hour)}</p>` : ""}`).join("");
   const conditions = (shot) => `${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)} <b>Житло:</b> ${shot.input.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою"}.`;

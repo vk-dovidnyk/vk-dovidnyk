@@ -289,6 +289,10 @@ test("водоспоживання: увесь баланс зі знімка, �
     assert.doesNotMatch(text, /undefined|\bnull\b|NaN|\[object|відповідає нормам|вимоги ДБН виконано|у межах реалізованих перевірок/);
   }
   for (const x of [...item.checks.map((y) => y.detail), ...item.sources, ...waters[2].datasets.map((y) => y.id), "Методика 1.0", "(1)", "(7)", "0,2 × 10 = 2 л/с", "не вимога ДБН"]) has(note, x, "записка");
+  // Паспорт формул: позначення розділу 5 ДБН.
+  assert.deepEqual(waters[2].methods[0].formulas.filter((x) => x.number).map((x) => x.text), ["Q^{tot}_{max} = Q^{tot}_{T} × k_{d}; Q^{h}_{max} = Q^{h}_{T} × k_{d}; Q^{c}_{max} = Q^{c}_{T} × k_{d}", "q^{tot}_{T} = Q^{tot}_{T}/T; q^{h}_{T} = Q^{h}_{T}/T; q^{c}_{T} = Q^{c}_{T}/T",
+    "q_{hr min} = q_{T} × k_{min}", "k_{max} = q_{hr}/q_{T}", "Q^{h}_{T} = 1,16 q^{h}_{T} (55 − t^{c}) + Q^{ht}", "Q^{h}_{hr} = 1,16 q^{h}_{hr} (55 − t^{c}) + Q^{ht}", "Q^{ht} = q_{w,k} ℓ_{w,k} + q_{w,s} ℓ_{w,s}"]);
+  assert.doesNotMatch(note, /[\u0304¯]|Kd|hr,min/);
   // Сторінки довідника Староверова і Шиллера: у паспорті джерел і в переліку джерел запису.
   for (const x of ["табл. 2.1, с. 6; табл. 2.2, рядок 33, с. 10; с. 15: тривалість 45 хв після зміни", "табл. 2.1, с. 6, і табл. 2.2, рядок 33, с. 10"]) has(note, x, "джерело душових");
   await done(page);
