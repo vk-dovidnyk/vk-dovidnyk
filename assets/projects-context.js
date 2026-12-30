@@ -56,7 +56,7 @@ const VKProjectContext = (() => {
     const root = document.getElementById("projectContext"), field = reportField && document.getElementById(reportField), locked = OPENED.test(location.hash), MEMORY = `vk-report-name:${page}`;
     // own — місце, яке не належить жодному проєкту: його вибрали на карті. ownName — його назва, ownLinked — воно прийшло з посилання на проєкт, якого тут немає.
     // news — що змінилося в проєкті, доки сторінка була відкрита; gone — назва проєкту, який за цей час зник.
-    const state = { ready: false, failed: false, stale: false, missing: false, gone: "", projects: [], project: null, object: "", objects: [], own: null, ownName: "", ownLinked: false, typing: false, news: [] };
+    const state = { ready: false, failed: false, stale: false, missing: false, gone: "", projects: [], project: null, object: "", objects: [], own: null, ownName: "", ownLinked: false, typing: false, news: [], lost: false };
     let turn = 0, sent = null;
 
     /* ---------- Панель ---------- */
@@ -107,7 +107,7 @@ const VKProjectContext = (() => {
       for (const text of state.news) out.push(line(text));
       if (locked) out.push(line("Проєкт і об’єкт узято зі збереженого запису. Щоб вибрати інші, натисніть «Зберегти як новий розрахунок»."));
       else if (!saves) out.push(line("Цей калькулятор ще не зберігає розрахунків у «Проєкти». Вибір діє на цій сторінці та в тому, що ви з неї друкуєте чи завантажуєте."));
-      else if (state.object && !state.objects.includes(state.object)) out.push(line("Новий об’єкт з’явиться в проєкті після збереження розрахунку."));
+      else if (state.object && !state.objects.includes(state.object) && !state.lost) out.push(line("Новий об’єкт з’явиться в проєкті після збереження розрахунку."));
       return out;
     }
     function draw() {
@@ -230,7 +230,7 @@ const VKProjectContext = (() => {
       return true;
     }
     async function choose(id, wantedObject) {
-      Object.assign(state, { news: [], gone: "" });
+      Object.assign(state, { news: [], gone: "", lost: false });
       project.setAttribute("aria-busy", "true");
       const done = await load(id);
       if (!done) return false;
@@ -252,7 +252,7 @@ const VKProjectContext = (() => {
     function pickObject(text) {
       const typed = plain(text), same = (x) => x.toLocaleLowerCase("uk") === typed.toLocaleLowerCase("uk");
       // Та сама назва з іншими великими літерами чи пробілами — той самий об'єкт.
-      Object.assign(state, { object: state.objects.find((x) => x === text) ?? state.objects.find(same) ?? typed, typing: false, news: [] });
+      Object.assign(state, { object: state.objects.find((x) => x === text) ?? state.objects.find(same) ?? typed, typing: false, news: [], lost: false });
       saveAddress(); apply();
     }
 
@@ -272,7 +272,8 @@ const VKProjectContext = (() => {
       const site = (x) => (x ? JSON.stringify([x.site.code, x.site.point, x.site.decisions]) : ""), now = place(), out = [];
       if (before.name !== state.project.name) out.push(`Проєкт перейменовано, раніше він називався ${quoted(before.name)}.`);
       if (site(before.place) !== site(now)) out.push(`Місце будівництва в проєкті змінено. ${before.place ? `Раніше було: ${siteLine(before.place.site)}.` : "Раніше його не було задано."}${usesPlace ? " Уже введені параметри лишилися без змін." : ""}`);
-      if (before.listed && !state.objects.includes(state.object)) out.push(`Об’єкта ${quoted(state.object)} у проєкті вже немає: його розрахунки перейменовано, перенесено або видалено. На сторінці він лишається вибраним.`);
+      state.lost = state.objects.includes(state.object) ? false : state.lost || before.listed;
+      if (before.listed && state.lost) out.push(`Об’єкта ${quoted(state.object)} у проєкті вже немає: його розрахунки перейменовано, перенесено або видалено. На сторінці він лишається вибраним${saves ? " і знову з’явиться в проєкті після збереження" : ""}.`);
       return out;
     }
     const seen = () => state.project && { id: state.project.id, name: state.project.name, place: place(), listed: state.objects.includes(state.object) };

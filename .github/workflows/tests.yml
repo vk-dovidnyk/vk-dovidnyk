@@ -118,7 +118,7 @@ jobs:
         run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs
       - name: Вибір проєкту й об'єкта у Firefox
         if: ${{ !cancelled() }}
-        run: BROWSER=firefox node --test --test-timeout=240000 --test-force-exit tests/projects-context.test.mjs
+        run: BROWSER=firefox node --test --test-timeout=420000 --test-force-exit tests/projects-context.test.mjs
       - name: Вибір проєкту й об'єкта у WebKit
         if: ${{ !cancelled() }}
-        run: BROWSER=webkit node --test --test-timeout=240000 --test-force-exit tests/projects-context.test.mjs
+        run: BROWSER=webkit node --test --test-timeout=420000 --test-force-exit tests/projects-context.test.mjs

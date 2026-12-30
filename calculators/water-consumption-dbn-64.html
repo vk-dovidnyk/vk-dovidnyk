@@ -618,7 +618,7 @@ const dataReady = load();
     if(site)VKPlaces.profile(saved.code,{point:saved.point,ids:['arch-climate']}).then(([trait])=>{if(own===turn){site.trait=trait;drawSite()}}).catch(()=>{});
   };
   // Місце з картки проєкту: порівнюємо з тим, для якого взято норми. Самі нічого не підставляємо.
-  let asked=0,astray='';
+  let asked=0,astray='',chosen='';
   showPlace=({project,labels})=>{const object=project.objectSites?.find(x=>x.object===labels.object)?.site;return offerPlace(object??project.site,object?'object':'project')};
   async function offerPlace(x,from){
     const own=++asked;
@@ -636,7 +636,10 @@ const dataReady = load();
   contextPlace=async({mode,place})=>{
     astray='';
     if(!place){asked++;target=null;astray=mode;return drawNote()}
-    if(!items.length&&!touched&&(!site||byContext)){asked++;target=null;drawNote();return takePlace(place)}
+    // Щойно вибране на карті місце — теж рішення інженера, тому в порожньому розрахунку воно новіше за район, змінений вручну.
+    const key=place.from==='own'?JSON.stringify(place):chosen,fresh=key!==chosen;
+    chosen=key;
+    if(!items.length&&(fresh||!touched&&(!site||byContext))){asked++;target=null;drawNote();return takePlace(place)}
     return offerPlace(place,place.from);
   };
   const spot=p=>p?`${p.lat};${p.lon}`:'',district=zone=>zone?`район ${zone}`:'кліматичний район не визначено';
@@ -690,7 +693,7 @@ const dataReady = load();
 })();
 </script>
 <script src="../assets/projects.js?v=12a03d9c"></script>
-<script src="../assets/projects-context.js?v=904e519d"></script>
+<script src="../assets/projects-context.js?v=21081f03"></script>
 <script src="../assets/projects-calculator.js?v=42337870"></script>
 <script src="../assets/projects-water-consumption-dbn-64.js?v=7212be79"></script>
 <script>
