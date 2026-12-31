@@ -489,7 +489,10 @@ test("сценарій 23: зіпсований, підмінений або н�
     "змінений без контрольної суми": [text.replace(/"Qmax_tot":[\d.]+/, '"Qmax_tot":1'), /пошкоджено|змінено|контрольн/i], "змінене число з правильною сумою": [await fileOf(wrong), /не відповіда/i], "новіший": [await fileOf(newer), /новіш/i]
   };
   const projects = await open(PROJECTS), state = () => store(projects, "async (s) => { const { files } = await s.exportWorkspace(); return JSON.parse(await files[0].blob.text()).payload; }"), was = await state();
+  // Користувач не може вибрати файл, доки сховище відкривається: кнопка ще вимкнена. Тест чекає так само.
+  const ready = () => projects.waitForSelector("#openFile:enabled");
   for (const [name, [content, reason]] of Object.entries(files)) {
+    await ready();
     await projects.locator('input[type="file"]').first().setInputFiles({ name: "proiekt.vk-project.json", mimeType: "application/json", buffer: Buffer.from(content) });
     await projects.waitForFunction((x) => new RegExp(x, "i").test(document.body.innerText), reason.source).catch(async () => assert.fail(`${name}: ${await projects.evaluate(() => (document.querySelector("dialog[open]") ?? document.getElementById("message") ?? document.body).innerText)}`));
     same(await state(), was);
@@ -497,6 +500,7 @@ test("сценарій 23: зіпсований, підмінений або н�
   }
   same(await lastOf(projects, id), before);
   // Той самий файл без псування відкривається.
+  await ready();
   await projects.locator('input[type="file"]').first().setInputFiles({ name: "proiekt.vk-project.json", mimeType: "application/json", buffer: Buffer.from(text) });
   await projects.waitForFunction(() => /Тестовий проєкт/.test(document.body.innerText));
 });
