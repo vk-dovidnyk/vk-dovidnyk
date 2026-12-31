@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <title>Розрахунок водоспоживання за ДБН В.2.5-64:2012 — ВК / ЗВК Довідник</title>
-<meta name="description" content="Онлайн-калькулятор водоспоживання будівлі або підприємства за ДБН В.2.5-64:2012: добові, годинні й секундні витрати холодної та гарячої води, душові, полив, тепло на гарячу воду.">
+<meta name="description" content="Онлайн-калькулятор водоспоживання за ДБН В.2.5-64:2012: добові, годинні й секундні витрати холодної та гарячої води за складом споживачів і приладами, душові, полив, басейн, тепло на гарячу воду.">
 <link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/calculators/water-consumption-dbn-64.html">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/calc.css">
@@ -213,7 +213,9 @@
 <section class="panel"><h2>Групи у визначальний проміжок</h2><p class="sheet-note" id="groupNote"></p><div class="table-wrap"><table class="data-table peak-table"><thead><tr><th>Група</th><th>Таблиця</th><th>U або N (заг.; гар.; хол.)</th><th>Питома, л/год (заг.; гар.; хол.)</th><th>k<sub>max</sub> / k<sub>min</sub> (заг.; гар.; хол.)</th><th>q<sup>tot</sup>, л/с</th><th>q<sup>h</sup>, л/с</th><th>q<sup>c</sup>, л/с</th><th>q<sup>tot</sup><sub>hr</sub>, м³/год</th><th>q<sup>h</sup><sub>hr</sub>, м³/год</th><th>q<sup>c</sup><sub>hr</sub>, м³/год</th></tr></thead><tbody id="peakRows"></tbody></table></div>
 <details class="more" id="spansMore" hidden><summary>Усі проміжки доби</summary><div class="table-wrap" id="spans"></div></details></section>
 <section class="panel docs"><h2>Подробиці й методика</h2>
-<details><summary>Що рахує калькулятор</summary><p>Добові, годинні та секундні витрати загальної, гарячої й холодної води для житла, громадської будівлі або підприємства, а також тепло на гарячу воду. Вихідні дані: типи споживачів і їхня кількість, кількість приладів, тривалість роботи та зміни, за потреби групові душові, полив і басейн.</p>
+<details><summary>Що рахує калькулятор</summary><p>Добові, годинні та секундні витрати загальної, гарячої й холодної води для житла, громадської будівлі або підприємства за таблицями й формулами ДБН В.2.5-64:2012, а також тепло на гарячу воду.</p>
+<p>Склад об’єкта задаєте ви: типи споживачів та їхню кількість, кількість приладів, тривалість роботи й зміни, за потреби групові душові, полив і басейн. Припущення, які приймає сам калькулятор, показано на сторінці, їх треба перевірити.</p>
+<p>Не все в розрахунку є вимогою ДБН. Значення між рядками й стовпцями таблиць калькулятор знаходить лінійною інтерполяцією, а максимальні добові витрати різних груп споживачів додає. Це прийняті правила калькулятора, а не формули норми. Докладніше нижче: «Як рахується об’єкт із кількома змінами» та «Межі таблиць і проміжні значення».</p>
 <p>На цьому сайті також: <a href="water-pressure.html">розрахунок напірного водопроводу</a>, <a href="../map.html">карта кліматичних даних</a>, <a href="../reference/normative.html">нормативна база</a>.</p></details>
 <details id="stepsMore"><summary>Хід розрахунку з числами</summary><div id="steps"></div></details>
 <details><summary>Формули</summary><p>Номери формул з розділу 5 ДБН В.2.5-64:2012. Позначення такі самі, як у нормі: tot – загальна вода, h – гаряча, c – холодна. Формули (3) і (4) однакові для всіх трьох.</p><div class="book" id="book"></div></details>

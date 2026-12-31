@@ -81,6 +81,23 @@ test("калькулятори: у заголовку або описі назв
   }
 });
 
+test("«Що рахує калькулятор»: блок є на всіх шести сторінках і зберігає погоджені застереження", () => {
+  const expected = { // [опис, блок]
+    "water-pressure": [[/втрати напору на заданих місцевих опорах/], [/Місцеві опори можна не враховувати, задати відсотком .* або сумою коефіцієнтів опору/, /Кільцевих мереж калькулятор не ув’язує й насосів не підбирає/]],
+    "sewer-hydraulics": [[/перевірка гідравлічних параметрів і нормативних обмежень для заданих діаметра й ухилу/], [/Діаметр та ухил задаєте ви/, /Витрату стоків калькулятор не визначає/]],
+    "water-consumption-dbn-64": [[/за складом споживачів і приладами/], [/Склад об’єкта задаєте ви/, /лінійною інтерполяцією/, /максимальні добові витрати різних груп споживачів додає/, /правила калькулятора, а не формули норми/]],
+    "roof-runoff": [[/Стояків і відвідних труб не розраховує/], [/лише для ознайомлення/, /не змінює K у вашому розрахунку/, /не повний гідравлічний розрахунок/]],
+    "pe-pipe-bending": [[/найменшого радіуса вигину/], [/Найменший радіус/]],
+    "surface-drainage": [[/Попередній аналіз/, /оцінка/, /Не є гідрологічним розрахунком/], [/залежать від триангуляції/, /водозбору не є гідрологічним розрахунком/, /орієнтовними точками, які має перевірити проєктувальник/, /а не затоплення за певного дощу/, /Опадів, інфільтрації/]],
+  };
+  for (const [name, [description, block]] of Object.entries(expected)) {
+    const x = seo.find((y) => y.path === `calculators/${name}.html`);
+    const shown = text(one([...x.html.matchAll(/<details><summary>Що рахує калькулятор<\/summary>([\s\S]*?)<\/details>/g)], `${name}, «Що рахує калькулятор»`)[1]);
+    for (const pattern of description) assert.match(x.description, pattern, name);
+    for (const pattern of block) assert.match(shown, pattern, name);
+  }
+});
+
 test("canonical і адреса для соцмереж збігаються зі справжньою адресою", () => {
   for (const x of seo) {
     assert.equal(x.canonical, address(x.path));
@@ -108,8 +125,8 @@ test("кожна сторінка досяжна звичайними посил
   assert.deepEqual([...all.keys()].filter((x) => !seen.has(x)), []);
   const body = (x) => links(x.html.match(/<main\b[\s\S]*<\/main>/)[0].replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, ""), x.path);
   const normative = body(seo.find((x) => x.path === "reference/normative.html"));
-  for (const x of seo.filter((y) => y.path.startsWith("calculators/") && !y.path.endsWith("surface-drainage.html"))) { // для рельєфу норми немає
+  for (const x of seo.filter((y) => y.path.startsWith("calculators/"))) {
     assert.ok(body(x).includes(address("reference/normative.html")), `${x.path}: немає посилання на нормативну базу`);
-    assert.ok(normative.includes(x.canonical), `нормативна база: немає посилання на ${x.path}`);
+    if (!x.path.endsWith("surface-drainage.html")) assert.ok(normative.includes(x.canonical), `нормативна база: немає посилання на ${x.path}`);
   }
 });
