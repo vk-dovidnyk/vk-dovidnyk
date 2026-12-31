@@ -220,26 +220,52 @@ details{font-size:14px}summary{padding:6px 0;font-weight:600;cursor:pointer}
   // Лишаються рішення лише для того самого місця.
   async function showPlace(place, { point = null, near = [], decisions = new Map(), move = false } = {}) {
     const own = ++turn;
-    let traits;
-    try { traits = await VKPlaces.profile(place.code, { point }); } catch { return say(FAILED); }
+    let traits, neighbours;
+    try { [traits, neighbours] = await Promise.all([VKPlaces.profile(place.code, { point }), move && !point ? twoNearest(place) : []]); } catch { return say(FAILED); }
     if (own !== turn) return;
     Object.assign(state, { place, point, near, traits, decisions: new Map([...decisions].filter(([id, x]) => traits.some((t) => t.id === id) && x)) });
     $("results").replaceChildren();
     say(point ? "Точку будівництва показано на карті. Найближчий пункт вибрано, його можна змінити." : `Вибрано: ${place.name}, ${VKPlaces.describe(place)}.`);
-    drawPlace(move);
+    drawPlace(move, neighbours);
     await renderPlace();
     if (!state.request) history.replaceState(null, "", hash());
     if (narrow()) $("place").scrollIntoView({ block: "nearest" });
   }
-  function drawPlace(move) {
+  // Два найближчі пункти для показу на карті. Без координат або без двох сусідів нічого не показуємо.
+  // Кілька десятків пунктів мають у довіднику спільну точку з іншим, здебільшого однойменним: такі збіги за сусіда не беремо.
+  async function twoNearest(place) {
+    if (place.lat === null) return [];
+    const taken = new Set([`${place.lat},${place.lon}`]);
+    const found = (await VKPlaces.around(place.lat, place.lon)).filter(({ place: x }) => x.code !== place.code && !taken.has(`${x.lat},${x.lon}`) && taken.add(`${x.lat},${x.lon}`)).slice(0, 2);
+    return found.length === 2 ? found : [];
+  }
+  function drawNeighbours(place, neighbours) {
+    const at = [place.lat, place.lon], spots = neighbours.map((x) => [x.place.lat, x.place.lon]);
+    map.fitBounds([at, ...spots], { padding: [80, 60], maxZoom: 12, animate: false });
+    for (const spot of spots) L.polyline([at, spot], { interactive: false, color: "#b93a0b", weight: 2, dashArray: "5 5" }).addTo(layers.place);
+    const markers = spots.map((spot) => L.circleMarker(spot, { interactive: false, radius: 6, color: "#b93a0b", weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(layers.place));
+    // Підпис стає з того боку, де він не виходить за карту й не закриває маркерів та іншого підпису.
+    const frame = map.getSize(), busy = [at, ...spots].map((x) => { const { x: left, y: top } = map.latLngToContainerPoint(x); return { left: left - 11, right: left + 11, top: top - 11, bottom: top + 11 }; });
+    const SHIFT = { right: [4, 0], left: [-4, 0], top: [0, -4], bottom: [0, 4] };
+    const free = (a, own) => a.left >= 0 && a.top >= 0 && a.right <= frame.x && a.bottom <= frame.y && busy.every((b) => b === own || a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    markers.forEach((marker, i) => {
+      const { place: x, distanceKm } = neighbours[i], east = x.lon >= place.lon, north = x.lat >= place.lat;
+      marker.bindTooltip(el("div", {}, x.name, el("span", { className: "sub" }, VKPlaces.formatKm(distanceKm))), { permanent: true, interactive: false, opacity: 1 });
+      const label = marker.getTooltip(), sides = [east ? "right" : "left", north ? "top" : "bottom", north ? "bottom" : "top", east ? "left" : "right"];
+      const box = (side) => { Object.assign(label.options, { direction: side, offset: SHIFT[side] }); label.update(); const a = label.getElement().getBoundingClientRect(), b = map.getContainer().getBoundingClientRect(); return { left: a.left - b.left, right: a.right - b.left, top: a.top - b.top, bottom: a.bottom - b.top }; };
+      busy.push(box(sides.find((side) => free(box(side), busy[i + 1])) ?? sides[0]));
+    });
+  }
+  function drawPlace(move, neighbours = []) {
     const { place, point } = state, at = point ?? place;
     layers.place.clearLayers();
+    if (neighbours.length) drawNeighbours(place, neighbours);
     if (place.lat !== null) L.circleMarker([place.lat, place.lon], { interactive: false, radius: 9, color: "#b93a0b", weight: 3, fillColor: "#fff", fillOpacity: 0.85 }).addTo(layers.place);
     if (point) {
       if (place.lat !== null) L.polyline([[point.lat, point.lon], [place.lat, place.lon]], { interactive: false, color: "#b93a0b", weight: 2, dashArray: "5 5" }).addTo(layers.place);
       L.circleMarker([point.lat, point.lon], { interactive: false, radius: 6, color: "#fff", weight: 2, fillColor: "#b93a0b", fillOpacity: 1 }).addTo(layers.place);
     }
-    if (move && at.lat !== null) map.setView([at.lat, at.lon], Math.max(map.getZoom(), 9));
+    if (move && !neighbours.length && at.lat !== null) map.setView([at.lat, at.lon], Math.max(map.getZoom(), 9));
   }
   // Адреса з готовим місцем. Усе стоїть після #, тому на сервер не надсилається.
   const hash = () => "#" + new URLSearchParams({ place: state.place.code, ...(state.point && { point: `${state.point.lat},${state.point.lon}` }), ...(state.decisions.size && { set: [...state.decisions].map(([id, x]) => `${id}:${x.value}`).join(";") }) });

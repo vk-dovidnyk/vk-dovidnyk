@@ -149,6 +149,75 @@ test("вибір для проєкту: без запиту режиму нем�
   assert.deepEqual([...hosts], []);
 });
 
+// Очікувані сусіди пораховано тут окремо від сторінки: прямо з таблиці пунктів, за теоремою косинусів.
+const PLACES = readFileSync(new URL("data/library/geography/katottg-places.csv", root), "utf8").replace(/^\uFEFF/, "").split(/\r?\n/).filter((x) => x && !x.includes('"')).map((x) => x.split(","));
+const [HEAD, ...ROWS] = PLACES, cell = (row, name) => row[HEAD.indexOf(name)];
+function expected(code) {
+  const rad = Math.PI / 180, own = ROWS.find((x) => cell(x, "code") === code), [lat, lon] = [cell(own, "lat"), cell(own, "lon")].map((x) => x * rad);
+  return ROWS.filter((x) => "MXCK".includes(cell(x, "category")) && cell(x, "lat") !== "" && cell(x, "code") !== code).map((x) => {
+    const [a, b] = [cell(x, "lat"), cell(x, "lon")].map((v) => v * rad);
+    return { name: cell(x, "name"), km: 6371 * Math.acos(Math.min(1, Math.sin(lat) * Math.sin(a) + Math.cos(lat) * Math.cos(a) * Math.cos(lon - b))) };
+  }).filter((x) => x.km > 0.01).sort((a, b) => a.km - b.km).slice(0, 2).map(({ name, km }) => `${name}\n${km < 10 ? km.toFixed(1).replace(".", ",") : Math.round(km)} км`);
+}
+const LABELS = "#map .leaflet-tooltip:not(.zone-name)", MARKS = '#map path[stroke="#b93a0b"]';
+const labels = (page) => page.locator(LABELS).allInnerTexts();
+const drawn = async (page) => ({ lines: await page.locator(`${MARKS}[stroke-dasharray]`).count(), markers: await page.locator(`${MARKS}:not([stroke-dasharray])`).count() });
+const code = (page) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("place");
+
+test("два найближчі пункти: маркери, пунктир, назви й відстані; оновлення після іншого вибору; 390 і 1366", async () => {
+  for (const width of [390, 1366]) {
+    const page = await open();
+    await page.setViewportSize({ width, height: 844 });
+    assert.deepEqual([await labels(page), await drawn(page)], [[], { lines: 0, markers: 0 }], "до вибору нічого не показано");
+    const seen = []; // Leaflet прибирає старий підпис за частку секунди, тому чекаємо, доки лишиться два нових.
+    for (const [query, name] of [["Галич, Івано", "Галич"], ["Східниця, Львівська", "Східниця"], ["Ужгород", "Ужгород"]]) {
+      await find(page, query, name);
+      await page.waitForFunction(([x, old]) => { const now = [...document.querySelectorAll(x)].map((e) => e.innerText).join(); return document.querySelectorAll(x).length === 2 && now !== old; }, [LABELS, seen.at(-1)?.join() ?? ""]);
+      const now = await labels(page);
+      assert.deepEqual(now, expected(code(page)), `${name}, ${width}`);
+      assert.ok(now.every((x) => !x.startsWith(`${name}\n`)), "сам пункт не є своїм сусідом");
+      assert.deepEqual(await drawn(page), { lines: 2, markers: 3 }, name);
+      const outside = await page.evaluate((all) => { const m = document.getElementById("map").getBoundingClientRect(); return [...document.querySelectorAll(all)].filter((x) => { const b = x.getBoundingClientRect(); return b.left < m.left || b.right > m.right || b.top < m.top || b.bottom > m.bottom; }).length; }, `${MARKS}, ${LABELS}`);
+      assert.equal(outside, 0, `усе в межах карти: ${name}, ${width}`);
+      const covered = await page.evaluate(([marks, tips]) => { const box = (x) => [...document.querySelectorAll(x)].map((e) => e.getBoundingClientRect()), t = box(tips), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; return hit(t[0], t[1]) || t.some((a) => box(marks).some((b) => hit(a, b))); }, [`${MARKS}:not([stroke-dasharray])`, LABELS]);
+      assert.equal(covered, false, `підписи нічого не закривають: ${name}, ${width}`);
+      seen.push(now);
+    }
+    assert.equal(new Set(seen.map(String)).size, 3);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.close();
+  }
+});
+
+test("два найближчі пункти не змінюють профілю, картки й точки будівництва", async () => {
+  const page = await open();
+  await find(page, "Галич, Івано", "Галич");
+  await page.waitForFunction((x) => document.querySelectorAll(x).length === 2, LABELS);
+  const profile = () => page.evaluate(async (x) => JSON.stringify(await VKPlaces.profile(x)), code(page));
+  const before = await profile(), card = await page.locator("#place [data-trait]").allInnerTexts();
+  assert.equal(await page.getByText("Будівництво в іншому пункті поруч").count(), 0, "картка після пошуку така, як була");
+  assert.equal(await page.locator("#place input:checked").count(), 0);
+  await find(page, "Ужгород", "Ужгород");
+  await find(page, "Галич, Івано", "Галич");
+  assert.equal(await profile(), before);
+  assert.deepEqual(await page.locator("#place [data-trait]").allInnerTexts(), card);
+  // Натиснута точка будівництва працює як раніше: точка, її пункт і одна лінія між ними.
+  const box = await page.locator("#map").boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + 60);
+  await page.waitForFunction(() => document.getElementById("place").textContent.includes("Точка будівництва:"));
+  await page.waitForFunction((x) => !document.querySelector(x), LABELS);
+  assert.equal((await drawn(page)).lines, 1);
+});
+
+test("пункт без координат: карта лишається на місці, сусідів не вигадано", async () => {
+  const page = await open(), lost = ROWS.find((x) => "MXC".includes(cell(x, "category")) && cell(x, "lat") === "");
+  const view = () => page.locator(".zone-name").evaluateAll((all) => all.map((x) => x.getBoundingClientRect().x));
+  const before = await view();
+  await page.evaluate((x) => { location.hash = `place=${x}`; }, cell(lost, "code"));
+  await shown(page, cell(lost, "name"));
+  assert.deepEqual([await labels(page), await drawn(page), await view()], [[], { lines: 0, markers: 0 }, before]);
+});
+
 test("збій завантаження: пояснення замість порожньої сторінки, значення не вигадано", async () => {
   broken = /arch-climate-zones/;
   const page = await context.newPage();
