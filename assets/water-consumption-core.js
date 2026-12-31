@@ -1,9 +1,9 @@
 // Водоспоживання об'єкта за розділом 5 і додатком А ДБН В.2.5-64:2012 зі Зміною № 1.
 // Тут немає полів сторінки, збереження й мережі: ті самі функції працюють для екрана, PDF і тестів.
-// Паспорт методики: calculators/data/water-consumption/METHOD_1.1.md. Таблиць у файлі немає, їх передає createData().
+// Паспорт методики: calculators/data/water-consumption/METHOD_1.2.md. Таблиць у файлі немає, їх передає createData().
 const WaterConsumption = (() => {
   "use strict";
-  const METHOD_VERSION = "1.1", DATA_VERSION = 1;
+  const METHOD_VERSION = "1.2", DATA_VERSION = 2;
 
   // ЯДРО: початок. Відбиток цієї частини записано в tests/water-consumption-core.test.mjs: будь-яка зміна потребує нової версії методики.
   const STREAMS = ["tot", "hot", "cold"], DAY = 1440, HOUR = 60;
@@ -11,8 +11,10 @@ const WaterConsumption = (() => {
   // Групові душові. Об'єм дає таблиця А.2, секундні витрати й 45 хв дає довідник (1990), це не вимога ДБН.
   const SHOWER = { code: 54, minutes: 45, q0: { tot: 0.2, hot: 0.14, cold: 0.14 } };
   const POOL = { code: 45, percent: 10, hours: 8 }, TANK_FROM = 10;
-  // Тепловий потік, п. 5.3. Температури холодної води: довідкові, додаток К ДБН В.2.5-39:2008.
-  const HEAT = { factor: 1.16, hot: 55, winter: 5, lossK: 11, lossS: 7 };
+  // Тепловий потік, п. 5.3. Температура холодної води: довідкова, додаток К ДБН В.2.5-39:2008. percent є припущенням калькулятора для невідомих довжин труб.
+  const HEAT = { factor: 1.16, hot: 55, winter: 5, lossK: 11, lossS: 7, percent: 10, maxPercent: 20 };
+  // Прилад із найбільшою секундною витратою стоків за замовчуванням: унітаз зі змивним бачком, таблиця А.3.
+  const DRAIN = 8;
   const FOOD = { cafe: { m: 2, psi: 0.45 }, canteen: { m: 3, psi: 0.45 }, restaurant: { m: 1.5, psi: 0.55 }, other: null };
   const FOOD_CODES = [28, 29, 30];
   // Одиниці, які є людьми: лише такі споживачі мають спільну кількість U.
@@ -79,12 +81,12 @@ const WaterConsumption = (() => {
     return sum;
   }
 
-  // Таблиця А.5. key: total_ls, total_m3h, cold_ls, cold_m3h. Поза межами value = null, а edge це число крайнього стовпця лише для довідки.
+  // Таблиця А.5. key: total_ls, total_m3h, cold_ls, cold_m3h. q: питома витрата, n: кількість приладів.
+  // За питомої витрати менше 4 або понад 80 л/год береться крайній стовпець, тоді limit = 4 або 80. Це правило калькулятора, а не ДБН. Поза рядками N числа немає.
   function a5(data, key, q, n) {
     if (!whole(n)) return { value: null, reason: "count" };
     if (n > A5_COUNT) return { value: null, reason: "count-high" };
     const t = data.a5[key], wn = weights(t.n, n), low = q < A5_MIN * (1 - 1e-9), high = q > A5_MAX * (1 + 1e-9);
-    if (low || high) return { value: null, reason: low ? "low" : "high", edge: mix(t.v, wn, [[low ? 0 : t.q.length - 1, 1]]) };
     const wq = weights(t.q, Math.min(A5_MAX, Math.max(A5_MIN, q))), value = mix(t.v, wn, wq);
     if (value === null) return { value: null, reason: "empty" };
     const doubts = [];
@@ -92,7 +94,7 @@ const WaterConsumption = (() => {
       const i = t.n.indexOf(d.n), j = t.q.indexOf(d.q);
       if (wn.some(([x]) => x === i) && wq.some(([x]) => x === j)) doubts.push({ ...d, other: d.dbn === d.library ? null : tidy(mix(t.v, wn, wq, { i, j, v: d.dbn })) });
     }
-    return { value: tidy(value), reason: null, between: wn.length > 1 || wq.length > 1, doubts };
+    return { value: tidy(value), reason: null, between: wn.length > 1 || wq.length > 1, doubts, ...((low || high) && { limit: low ? A5_MIN : A5_MAX }) };
   }
   // Таблиці А.6–А.9: шість показників для житла з однаковою нормою.
   function house(data, norm, u) {
@@ -158,6 +160,12 @@ const WaterConsumption = (() => {
   }
   const dishes = (f) => Math.round(2.2 * f.seats * f.m * f.hours * f.psi);
 
+  // Кількість приладів запису. null: не введено, тоді діє U (п. 5.2). Nh і Nc без власного числа дорівнюють N.
+  function devicesOf(item) {
+    const { tot = null, hot = null, cold = null } = item.n ?? {};
+    return tot === null && hot === null && cold === null ? null : { tot, hot: hot ?? tot, cold: cold ?? tot };
+  }
+
   /* ---------- Перевірка введеного ---------- */
 
   // Помилки одного запису: [поле, текст]. Запис із помилкою не бере участі в розрахунку й названий серед неврахованих.
@@ -179,13 +187,13 @@ const WaterConsumption = (() => {
           if (item.shifts.length > 1 && !s.start) bad("shifts", `Зміна ${i + 1}: вкажіть початок, інакше перетину змін не визначити.`);
         }
       } else {
-        if (!whole(item.qty)) bad("qty", "Кількість U має бути цілим числом, більшим за нуль.");
+        if (!whole(item.qty)) bad("qty", d && FOOD_CODES.includes(d.code) ? "Введіть кількість страв за добу: ціле число, більше за нуль." : "Кількість U має бути цілим числом, більшим за нуль.");
         hours(item.hours, "hours"); time(item.start, "start");
       }
       if (d?.type === "A1" && peopleOf(item) > HOUSE_COUNT) bad("qty", "Для таблиць А.6–А.9 кількість споживачів U має бути в межах 1–40 000.");
-      if (item.basis === "N") {
-        const n = item.n;
-        if (!whole(n.tot)) bad("n", "Кількість приладів N має бути цілим числом, більшим за нуль.");
+      const n = devicesOf(item) && item.n;
+      if (n) {
+        if (n.tot !== null && !whole(n.tot)) bad("n", "Кількість приладів N має бути цілим числом, більшим за нуль.");
         for (const s of ["hot", "cold"]) if (n[s] !== null && !(Number.isInteger(n[s]) && n[s] >= 0)) bad("n", "Nh та Nc мають бути цілими невід’ємними числами.");
         if ([n.tot, n.hot, n.cold].some((x) => x > A5_COUNT)) bad("n", "Таблиця А.5 має рядки лише до 18 000 приладів.");
         const norm = d ? normOf(data, d.code, "2").hot : item.hot;
@@ -249,18 +257,19 @@ const WaterConsumption = (() => {
   const nameOf = (item, data) => (item.title?.trim() || (item.kind === "custom" ? item.name?.trim() : item.kind === "showers" ? "Групові душові" : item.kind === "pool" ? "Поповнення басейну" : item.kind === "fixtures" ? "Санітарні прилади за А.3" : data.byCode.get(item.code)?.name)) || "Без назви";
   const event = (start, length, more) => ({ start: start ? minutesOf(start) : null, length: tidy(length), ...more });
 
+  // До чого віднесено питому витрату: спільний вибір об'єкта або, для "each", власний вибір запису.
+  const basisOf = (item, specific) => (specific === "U" || specific === "N" ? specific : item.basis);
   // Споживач з А.1, А.2 або власний: об'єм, події (зміни) і спосіб рахувати кількість.
-  function consumer(item, data, row) {
+  function consumer(item, data, row, specific) {
     const d = item.kind === "consumer" ? data.byCode.get(item.code) : null, own = item.kind === "custom";
     const norm = own ? { tot: tidy(item.total * (item.factor ?? 1)), hot: tidy(item.hot * (item.factor ?? 1)), factor: item.factor ?? 1, base: { tot: item.total, hot: item.hot } } : normOf(data, d.code, row, null);
     const food = d && FOOD_CODES.includes(d.code) && item.food, table = own ? null : food ? item.food.hours : d.T;
     const list = item.shifts.length ? item.shifts : [{ people: food ? dishes(item.food) : item.qty, start: item.start, hours: food ? item.food.hours : item.hours }];
     const shifts = list.map((s) => ({ people: s.people, start: s.start, T: s.hours ?? table })), unit = own ? item.unit.trim() : d.unit;
     const people = add(shifts.map((s) => s.people)), per = { tot: norm.tot, hot: norm.hot, cold: tidy(norm.tot - norm.hot) };
-    const kind = PEOPLE.test(unit) ? "people" : unit.toLowerCase();
+    const kind = PEOPLE.test(unit) ? "people" : unit.toLowerCase(), basis = basisOf(item, specific);
     return { item, name: nameOf(item, data), kind: item.kind, unit, norm, per, people, Q: streams((s) => tidy(per[s] * people / 1000)), house: d?.type === "A1" ? norm.tot : null,
-      basis: item.basis, pool: item.basis === "N" ? "N" : `U:${kind}`, poolName: item.basis === "N" ? "Прилади" : kind === "people" ? "Споживачі" : unit,
-      n: item.basis === "N" ? { tot: item.n.tot, hot: item.n.hot ?? item.n.tot, cold: item.n.cold ?? item.n.tot } : null, noT: shifts.some((s) => !positive(s.T)), table,
+      basis, pool: basis === "N" ? "N" : `U:${kind}`, poolName: basis === "N" ? "Прилади" : kind === "people" ? "Споживачі" : unit, n: devicesOf(item), noT: shifts.some((s) => !positive(s.T)), table,
       changedT: !own && table !== null && shifts.some((s) => s.T !== table), assumedT: d?.type === "A1" && list.every((s) => s.hours === null),
       events: shifts.filter((s) => positive(s.T)).map((s) => event(s.start, s.T * HOUR, { people: s.people, T: s.T, rate: streams((x) => per[x] * s.people / 1000 / s.T) })) };
   }
@@ -300,22 +309,23 @@ const WaterConsumption = (() => {
   /* ---------- Група споживачів за А.5 або А.6–А.9 ---------- */
 
   // members: [{ entry, people, rate }], усі з однієї групи (люди, прилади або однакова одиниця).
+  // count: на що поділено середню витрату (U або N); devices: рядок таблиці А.5, завжди за приладами N, а без них за U.
   function groupPeak(data, members, options) {
     const first = members[0].entry, uses = (m, s) => m.rate[s] > 0;
-    const count = streams((s) => { const list = members.filter((m) => uses(m, s)); return list.reduce((sum, m) => sum + (first.basis === "N" ? m.entry.n[s] : m.people), 0); });
+    const countOf = (of) => streams((s) => members.filter((m) => uses(m, s)).reduce((sum, m) => sum + of(m, s), 0)), devices = countOf((m, s) => m.entry.n?.[s] ?? m.people), count = first.basis === "N" ? devices : countOf((m) => m.people);
     const q = streams((s) => add(members.map((m) => m.rate[s]))), specific = streams((s) => (count[s] > 0 ? tidy(q[s] * 1000 / count[s]) : null));
-    const names = [...new Set(members.map((m) => m.entry.name))].sort(), base = { key: first.pool, label: first.poolName, basis: first.basis, names, count, q, specific };
-    const sameHouse = first.basis === "U" && options.residential === "A6A9" && members.every((m) => m.entry.house !== null && m.entry.house === first.house);
+    const names = [...new Set(members.map((m) => m.entry.name))].sort(), base = { key: first.pool, label: first.poolName, basis: first.basis, names, count, devices, q, specific };
+    const sameHouse = options.residential === "A6A9" && members.every((m) => m.entry.house !== null && m.entry.house === first.house && (first.basis === "U" || m.entry.n === null));
     const h = sameHouse ? house(data, first.house, count.tot) : null;
+    // Максимум не буває меншим за середню витрату. Якщо табличне число менше, береться середня як нижня межа оцінки; порожню клітинку це не замінює.
     const finish = (cell, s, unit) => {
-      if (cell.value === null) return cell;
-      const average = unit === "ls" ? q[s] / 3.6 : q[s];
-      return cell.value < average * (1 - 1e-9) ? { value: null, reason: "below", edge: cell.value } : cell;
+      const average = tidy(unit === "ls" ? q[s] / 3.6 : q[s]);
+      return cell.value !== null && cell.value < average * (1 - 1e-9) ? { ...cell, value: average, table: cell.value, floor: true } : cell;
     };
     const cell = (s, unit) => {
       if (!(q[s] > 0)) return { value: 0, reason: null };
       if (h) return finish({ value: h.values[STREAMS.indexOf(s) + (unit === "ls" ? 0 : 3)], reason: null, between: h.between, doubts: h.doubts.filter((d) => d.key === `${s === "tot" ? "total" : s}_${unit}`) }, s, unit);
-      return finish(a5(data, `${s === "cold" ? "cold" : "total"}_${unit}`, specific[s], count[s]), s, unit);
+      return finish(a5(data, `${s === "cold" ? "cold" : "total"}_${unit}`, specific[s], devices[s]), s, unit);
     };
     const m3h = streams((s) => cell(s, "m3h"));
     return { ...base, method: h ? (h.near ? `інтерполяція ${h.near}` : h.table) : "А.5", house: h && { norm: h.norm, below: h.below, near: h.near, key: h.key }, ls: streams((s) => cell(s, "ls")), m3h,
@@ -324,7 +334,7 @@ const WaterConsumption = (() => {
 
   /* ---------- Розрахунок ---------- */
 
-  const ASSUMED = new Set(["shower-second", "shower-time", "shower-kd", "steady", "own-norm", "no-schedule-shower", "t24", "own-t", "house-below", "house-near", "daily-sum"]);
+  const ASSUMED = new Set(["edge-low", "edge-high", "floor", "shower-second", "shower-time", "shower-day", "steady", "own-norm", "no-schedule-shower", "t24", "own-t", "house-below", "house-near", "daily-sum"]);
   // Складає відомі частини. Без жодної відомої частини числа немає; якщо чогось бракує, число часткове.
   function cellOf(parts, missing, more = {}) {
     const known = parts.filter((p) => p.value > 0), flags = [...new Set(known.flatMap((p) => p.flags ?? []))].sort();
@@ -332,7 +342,7 @@ const WaterConsumption = (() => {
     for (const m of missing) seen.set(`${m.name}|${m.reason}`, seen.get(`${m.name}|${m.reason}`) ?? m);
     const lost = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, "uk") || a.reason.localeCompare(b.reason));
     const value = known.length || !lost.length ? add(known.map((p) => p.value)) : null;
-    const state = lost.length ? (value !== null ? "partial" : lost.every((m) => m.reason === "low" || m.reason === "high") ? "out" : "undefined") : flags.some((f) => ASSUMED.has(f)) ? "assumed" : "ok";
+    const state = lost.length ? (value !== null ? "partial" : "undefined") : flags.some((f) => ASSUMED.has(f)) ? "assumed" : "ok";
     return { value, state, missing: lost, flags, parts: known.map(({ name, value }) => ({ name, value })), ...more };
   }
   // Проміжок, де всі відомі витрати нульові, не може витіснити проміжок, де витрату не вдалося визначити.
@@ -359,10 +369,42 @@ const WaterConsumption = (() => {
       if (item.kind === "showers") entries.showers.push(showers(item, data, row));
       else if (item.kind === "watering") entries.steady.push(watering(item, data, row));
       else if (item.kind === "pool") entries.steady.push(pool(item, data));
-      else entries.consumers.push(item.kind === "fixtures" ? fixtures(item, data) : consumer(item, data, row));
+      else entries.consumers.push(item.kind === "fixtures" ? fixtures(item, data) : consumer(item, data, row, input.specific));
     }
     const daily = dailyOf(data, entries, errors), time = timeOf(data, entries, errors, options), heat = heatOf(input.heat, time);
-    return { stopped: null, versions: versions(), errors, entries, daily, ...time, heat, tanks: entries.showers.reduce((sum, e) => sum + e.n, 0) >= TANK_FROM };
+    return { stopped: null, versions: versions(), errors, entries, daily, ...time, heat, ...rowsOf(data, entries, heat, options), drain: drainOf(data, input.drain ?? DRAIN, entries, errors, options, daily, time), tanks: entries.showers.reduce((sum, e) => sum + e.n, 0) >= TANK_FROM };
+  }
+
+  // Рядки зведеної таблиці: кожен запис пораховано так, ніби він на об'єкті один. Порожнє число без причини в lost означає, що величина до запису не застосовується.
+  const CELLS = ["QT", "Qmax", "qT", "qhr", "q", "qmin"];
+  function rowsOf(data, entries, heat, options) {
+    const none = streams(() => null);
+    const rows = Object.entries(entries).flatMap(([kind, list]) => list.map((e) => {
+      const alone = { consumers: [], showers: [], steady: [], [kind]: [e] }, daily = dailyOf(data, alone, []), time = timeOf(data, alone, [], options), metered = kind === "consumers";
+      const day = e.daily !== false, peak = e.peak !== false, cells = { QT: day && daily.average, Qmax: day && daily.maximum, qT: metered && time.average, qhr: peak && time.peak.hour, q: peak && time.peak.second, qmin: metered && time.minimum };
+      const row = Object.fromEntries(CELLS.map((k) => [k, cells[k] ? streams((s) => cells[k][s].value) : none]));
+      const lost = CELLS.flatMap((k) => (cells[k] ? STREAMS.flatMap((s) => cells[k][s].missing.map((m) => ({ cell: k, stream: s, ...m }))) : []));
+      const flags = [...new Set(CELLS.flatMap((k) => (cells[k] ? STREAMS.flatMap((s) => cells[k][s].flags) : [])))].sort();
+      const groupAt = (cell) => time.spans.find((x) => x.from === cell.span?.from)?.groups[0], at = (f) => streams((s) => { const g = groupAt(time.peak.second[s]); return g && g.q[s] > 0 ? f(g, s) : null; }), ofDay = (k) => streams((s) => daily.parts[0]?.max[s][k] ?? null);
+      const read = metered ? { basis: e.basis, specific: at((g, s) => g.specific[s]), count: at((g, s) => g.count[s]), devices: at((g, s) => g.devices[s]), method: time.spans.find((x) => x.groups.length)?.groups[0].method ?? null, kmin: streams((s) => groupAt(time.minimum[s])?.min[s].kmin ?? null),
+        // Для kd: на що поділено середню годинну за добу. Для захисту «не менше середньої»: число, яке було в таблиці.
+        dayCount: ofDay("count"), daySpecific: ofDay("specific"), table: { ls: at((g, s) => (g.ls[s].floor ? g.ls[s].table : null)), m3h: at((g, s) => (g.m3h[s].floor ? g.m3h[s].table : null)) },
+        doubts: [...new Set(STREAMS.flatMap((s) => { const g = groupAt(time.peak.second[s]); return g ? [...g.ls[s].doubts ?? [], ...g.m3h[s].doubts ?? []] : []; }))] } : null;
+      return { id: e.item.id, name: e.name, kind: e.kind, ...row, kd: metered && daily.parts.length ? streams((s) => daily.parts[0].max[s].kd) : none, read, heatT: warm(heat, row.qT.hot), heatHr: warm(heat, row.qhr.hot), lost, flags };
+    }));
+    const total = (list) => { const known = list.filter((x) => x !== null); return known.length ? add(known) : null; }, warmth = (k) => { const x = total(rows.map((row) => row[k])); return x === null ? null : tidy(x + heat.kw); };
+    // Тепловтрати труб є спільними для об'єкта: у рядках їх немає, до суми вони додаються один раз.
+    return { rows, sum: { ...Object.fromEntries(CELLS.map((k) => [k, streams((s) => total(rows.map((row) => row[k][s])))])), heatT: warmth("heatT"), heatHr: warmth("heatHr") } };
+  }
+
+  // Спрощена оцінка стоків об'єкта: вода споживачів і душових, а до секундної додано один прилад із найбільшим стоком. Полив і басейн не входять.
+  function drainOf(data, code, entries, errors, options, daily, time) {
+    const fixture = data.fixtures.find((f) => f.code === code), { consumers, showers: baths, steady: flows } = entries;
+    if (!fixture || fixture.drain === null || !consumers.length && !baths.length) return null;
+    const alone = { consumers, showers: baths, steady: [] }, rest = errors.filter((e) => !["watering", "pool"].includes(e.kind)), same = !flows.length && rest.length === errors.length;
+    const d = same ? daily : dailyOf(data, alone, rest), t = same ? time : timeOf(data, alone, rest, options), part = ({ value, missing }) => ({ value, missing });
+    const second = part(t.peak.second.tot);
+    return { code, name: fixture.name, q0: fixture.drain, second, ls: second.value === null ? null : tidy(second.value + fixture.drain), average: part(d.average.tot), maximum: part(d.maximum.tot), hour: part(t.peak.hour.tot), excluded: flows.map((e) => e.name) };
   }
   const versions = () => ({ method: METHOD_VERSION, data: DATA_VERSION });
   const lostBy = (errors) => errors.map((e) => ({ name: e.name, reason: "input", problems: e.problems.map((p) => p.text) }));
@@ -378,27 +420,17 @@ const WaterConsumption = (() => {
       const max = streams((s) => {
         const used = ready.filter((e) => e.Q[s] > 0), without = list.filter((e) => e.noT && e.Q[s] > 0).map((e) => ({ name: e.name, reason: "T" }));
         if (!used.length) return { value: without.length ? null : 0, Q: 0, kd: null, missing: without };
-        const own = add(used.map((e) => e.Q[s])), count = used.reduce((sum, e) => sum + (byN ? e.n[s] : e.people), 0);
-        // За U: сума середніх годинних усіх змін. За N: об'єм, поділений на час, коли прилади справді в роботі.
-        const hour = add(used.map((e) => (byN ? e.Q[s] / (unionLength(e.events) / HOUR) : add(e.events.map((x) => x.rate[s]))))), specific = tidy(hour * 1000 / count), kd = kdFor(data, specific, count);
+        const own = add(used.map((e) => e.Q[s])), devices = (e) => (byN ? e.n?.[s] ?? null : null), count = used.reduce((sum, e) => sum + (devices(e) ?? e.people), 0);
+        // За U: сума середніх годинних усіх змін. За N: об'єм, поділений на час, коли прилади справді в роботі. Запис без N рахується за U.
+        const hour = add(used.map((e) => (devices(e) !== null ? e.Q[s] / (unionLength(e.events) / HOUR) : add(e.events.map((x) => x.rate[s]))))), specific = tidy(hour * 1000 / count), kd = kdFor(data, specific, count);
         const names = [...new Set(used.map((e) => e.name))].sort().join(", ");
         return { value: kd.value === null ? null : tidy(own * kd.value), Q: own, hour, count, specific, kd: kd.value, missing: [...without, ...(kd.value === null ? [{ name: names, reason: kd.reason }] : [])] };
       });
       parts.push({ key, kind: "consumers", label: [...new Set(list.map((e) => e.name))].sort().join(", "), basis: first.basis, group: first.poolName, Q, max, flags: [...new Set(list.flatMap(flagsOf))] });
     }
-    if (baths.length) {
-      const Q = streams((s) => add(baths.map((e) => e.Q[s]))), ready = baths.filter((e) => !e.noT), count = ready.reduce((sum, e) => sum + e.n, 0);
-      const max = streams((s) => {
-        const missing = baths.filter((e) => e.noT).map((e) => ({ name: e.name, reason: "shower-T" }));
-        if (!ready.length) return { value: null, Q: 0, kd: null, missing };
-        const own = add(ready.map((e) => e.Q[s])), specific = tidy(own * 1000 / add(ready.flatMap((e) => e.cycles.map((c) => c.used * c.T)))), kd = kdFor(data, specific, count);
-        return { value: kd.value === null ? null : tidy(own * kd.value), Q: own, count, specific, kd: kd.value, missing: kd.value === null ? [...missing, { name: "Групові душові", reason: kd.reason }] : missing };
-      });
-      parts.push({ key: "showers", kind: "showers", label: [...new Set(baths.map((e) => e.name))].sort().join(", "), Q, max, flags: ["shower-kd"] });
-    }
-    for (const kind of ["watering", "pool"]) {
-      const list = flows.filter((e) => e.kind === kind && e.daily);
-      if (list.length) { const Q = streams((s) => add(list.map((e) => e.Q[s]))); parts.push({ key: kind, kind, label: [...new Set(list.map((e) => e.name))].sort().join(", "), Q, max: streams((s) => ({ value: Q[s], Q: Q[s], kd: null, missing: [] })), flags: [] }); }
+    // Душові, полив і басейн: об'єм за нормою без kd. Для душових це окреме правило калькулятора: Qmax = QT.
+    for (const [kind, list] of [["showers", baths], ...["watering", "pool"].map((kind) => [kind, flows.filter((e) => e.kind === kind && e.daily)])]) {
+      if (list.length) { const Q = streams((s) => add(list.map((e) => e.Q[s]))); parts.push({ key: kind, kind, label: [...new Set(list.map((e) => e.name))].sort().join(", "), Q, max: streams((s) => ({ value: Q[s], Q: Q[s], kd: null, missing: [] })), flags: kind === "showers" ? ["shower-day"] : [] }); }
     }
     if (consumers.some((e) => e.kind === "fixtures")) lost.push({ name: "Санітарні прилади за А.3", reason: "a3-daily" });
     const average = streams((s) => cellOf(parts.map((p) => ({ name: p.label, value: p.Q[s], flags: p.flags.filter((f) => f === "own-norm") })), lost));
@@ -424,26 +456,26 @@ const WaterConsumption = (() => {
         cache.set(key, [...map].sort(([a], [b]) => a.localeCompare(b, "uk")).map(([, list]) => ({ ...groupPeak(data, list, options), flags: [...new Set(list.flatMap((m) => flagsOf(m.entry)))] }))); }
       return cache.get(key);
     };
-    const nameOfGroup = (g) => g.names.join(", "), houseFlags = (g) => [g.house?.below && "house-below", g.house?.near && "house-near"].filter(Boolean);
-    const lostCell = (g, cell, s, unit) => ({ name: nameOfGroup(g), reason: cell.reason, specific: g.specific[s], count: g.count[s], edge: cell.edge ?? null, unit });
+    const nameOfGroup = (g) => g.names.join(", "), houseFlags = (g) => [g.house?.below && "house-below", g.house?.near && "house-near"].filter(Boolean), cellFlags = (g, cell) => [...houseFlags(g), cell.limit === A5_MIN && "edge-low", cell.limit === A5_MAX && "edge-high", cell.floor && "floor"].filter(Boolean);
+    const lostCell = (g, cell, s, unit) => ({ name: nameOfGroup(g), reason: cell.reason, specific: g.specific[s], count: g.devices[s], edge: null, unit });
     const every = [...base, ...noT];
     const at = spans.map((span) => {
       const mid = (span.from + span.to) / 2, groups = groupsAt(mid);
       const wet = baths.flatMap((e) => liveCycles(e, mid).map((c) => ({ e, c }))), on = flows.filter((e) => e.events.some((x) => isActive(x, mid)));
       return { ...span, groups, showers: wet.map(({ e, c }) => ({ name: e.name, together: c.together, used: c.used })), flows: on.map((e) => e.name),
-        second: streams((s) => cellOf([...groups.map((g) => ({ name: nameOfGroup(g), value: g.ls[s].value ?? 0, flags: [...g.flags.filter((f) => f === "own-norm" || f === "own-t"), ...houseFlags(g)] })), ...wet.map(({ e, c }) => ({ name: e.name, value: c.ls[s] ?? 0, flags: ["shower-second"] })), ...on.map((e) => ({ name: e.name, value: e.ls[s] ?? 0, flags: e.ownLs ? [] : ["steady"] }))],
+        second: streams((s) => cellOf([...groups.map((g) => ({ name: nameOfGroup(g), value: g.ls[s].value ?? 0, flags: [...g.flags.filter((f) => f === "own-norm" || f === "own-t"), ...cellFlags(g, g.ls[s])] })), ...wet.map(({ e, c }) => ({ name: e.name, value: c.ls[s] ?? 0, flags: ["shower-second"] })), ...on.map((e) => ({ name: e.name, value: e.ls[s] ?? 0, flags: e.ownLs ? [] : ["steady"] }))],
           [...every, ...groups.filter((g) => g.ls[s].value === null).map((g) => lostCell(g, g.ls[s], s, "ls")), ...wet.filter(({ c }) => c.ls[s] === null).map(({ e }) => ({ name: e.name, reason: "shower-second" })), ...on.filter((e) => e.ls[s] === null).map((e) => ({ name: e.name, reason: "steady-T" }))], { span })),
         average: streams((s) => cellOf(groups.map((g) => ({ name: nameOfGroup(g), value: g.q[s], flags: g.flags })), every, { span })),
         intensity: streams((s) => cellOf([...groups.map((g) => ({ name: nameOfGroup(g), value: g.q[s], flags: g.flags })), ...wet.filter(({ c }) => c.rate).map(({ e, c }) => ({ name: e.name, value: c.rate[s], flags: ["shower-time"] })), ...on.filter((e) => e.rate).map((e) => ({ name: e.name, value: e.rate[s], flags: ["steady"] }))],
           [...every, ...wet.filter(({ c }) => !c.rate).map(({ e }) => ({ name: e.name, reason: "shower-T" })), ...on.filter((e) => !e.rate).map((e) => ({ name: e.name, reason: "steady-T" }))], { span })),
-        minimum: streams((s) => cellOf(groups.map((g) => ({ name: nameOfGroup(g), value: g.min[s].value ?? 0, flags: [...g.flags, ...houseFlags(g)] })), [...every, ...groups.filter((g) => g.min[s].value === null).map((g) => lostCell(g, g.m3h[s], s, "m3h"))], { span })) };
+        minimum: streams((s) => cellOf(groups.map((g) => ({ name: nameOfGroup(g), value: g.min[s].value ?? 0, flags: [...g.flags, ...cellFlags(g, g.m3h[s])] })), [...every, ...groups.filter((g) => g.min[s].value === null).map((g) => lostCell(g, g.m3h[s], s, "m3h"))], { span })) };
     });
     // Рухома година. Об'єм за вікно лінійно залежить від початку вікна між точками, де початок або кінець вікна збігається з подією,
     // тому найбільший об'єм завжди припадає на одну з цих точок.
     const starts = [...new Set(cuts.length ? [...cuts, ...cuts.map((c) => wrap(c - HOUR))] : [0])].sort((a, b) => a - b);
     // Склад споживачів у вікні: частки години з тим самим складом. Межі душових, поливу й басейну складу не змінюють.
     // Той самий склад означає ті самі групи з тією самою кількістю й середньою витратою, хоч би скількома рядками їх уведено.
-    const crewOf = (groups) => groups.map((g) => [g.key, g.method, ...STREAMS.flatMap((s) => [g.count[s], Number(g.q[s].toPrecision(9))])].join(":")).join("|");
+    const crewOf = (groups) => groups.map((g) => [g.key, g.method, ...STREAMS.flatMap((s) => [g.count[s], g.devices[s], Number(g.q[s].toPrecision(9))])].join(":")).join("|");
     const piecesAt = (from) => spans.flatMap((x) => [-DAY, 0, DAY].map((k) => ({ from: Math.max(from, x.from + k), to: Math.min(from + HOUR, x.to + k) }))).filter((x) => x.to - x.from > 1e-9).sort((a, b) => a.from - b.from).map((x) => ({ at: x.from, share: (x.to - x.from) / HOUR, groups: groupsAt((x.from + x.to) / 2) })).map((x) => ({ ...x, crew: crewOf(x.groups) }));
     const windows = starts.map((from) => {
       const pieces = piecesAt(from), steadyCrew = pieces.every((p) => p.crew === pieces[0].crew);
@@ -455,7 +487,7 @@ const WaterConsumption = (() => {
       const means = (s) => { const map = new Map(); for (const p of pieces) for (const g of p.groups) { const k = nameOfGroup(g), old = map.get(k); map.set(k, { name: k, value: tidy((old?.value ?? 0) + g.q[s] * p.share), flags: [...new Set([...old?.flags ?? [], ...g.flags])] }); } return [...map.values()]; };
       return { from, more, volume: streams((s) => cellOf([...means(s), ...more(s)], lost, { span })), baths: streams((s) => cellOf(wet.filter((x) => x.V).map((x) => ({ name: x.e.name, value: x.V[s] })), wet.filter((x) => !x.V).map((x) => ({ name: x.e.name, reason: "shower-T" })), { span })),
         // Табличний максимум стосується повної години з незмінним складом. Для вікна, де склад змінюється, його не визначено, і за часткою години він не ділиться.
-        hour: steadyCrew ? streams((s) => cellOf([...pieces[0].groups.filter((g) => g.m3h[s].value !== null).map((g) => ({ name: nameOfGroup(g), value: g.m3h[s].value, flags: [...g.flags, ...houseFlags(g)] })), ...more(s)], [...lost, ...pieces[0].groups.filter((g) => g.m3h[s].value === null).map((g) => lostCell(g, g.m3h[s], s, "m3h"))], { span })) : null };
+        hour: steadyCrew ? streams((s) => cellOf([...pieces[0].groups.filter((g) => g.m3h[s].value !== null).map((g) => ({ name: nameOfGroup(g), value: g.m3h[s].value, flags: [...g.flags, ...cellFlags(g, g.m3h[s])] })), ...more(s)], [...lost, ...pieces[0].groups.filter((g) => g.m3h[s].value === null).map((g) => lostCell(g, g.m3h[s], s, "m3h"))], { span })) : null };
     });
     const pick = (list, field) => streams((s) => largest(list.map((x) => x[field][s])));
     // Вікна зі зміною складу: довідкова верхня оцінка. Максимум кожної групи береться повністю, за найбільшим складом у вікні, до нього додається об'єм душових, поливу й басейну.
@@ -472,7 +504,7 @@ const WaterConsumption = (() => {
       const more = risk && risk.upper[s] > (best.value ?? 0) * (1 + 1e-9) + 1e-9 ? [{ name: "Година зі зміною складу споживачів", reason: "mixed", at: risk.at, upper: risk.upper[s] }] : [];
       if (!more.length && !unread.length) return best;
       const missing = cellOf([], [...best.missing, ...unread, ...more]).missing, value = best.value > 0 ? best.value : null;
-      return { ...best, ...(value === null && { parts: [], flags: [] }), value, missing, state: value !== null ? "partial" : missing.every((m) => m.reason === "low" || m.reason === "high") ? "out" : "undefined" };
+      return { ...best, ...(value === null && { parts: [], flags: [] }), value, missing, state: value !== null ? "partial" : "undefined" };
     });
     const working = at.filter((x) => x.groups.length), minimum = streams((s) => {
       if (!working.length) return cellOf([], every.length ? every : [{ name: "Споживачі", reason: "none" }]);
@@ -493,18 +525,22 @@ const WaterConsumption = (() => {
     return streams((s) => add(e.cycles.map((c, i) => c.V[s] * overlap(e.events[i], from, HOUR) / e.events[i].length)));
   }
 
-  // Тепловий потік, формули (5)–(7), кВт. Qht у нормі виходить у ватах, тому ділиться на 1000.
-  // Температура холодної води одна (методика 1.1). Поле summer лишилося порожнім заради записів методики 1.0, де було два періоди.
+  // Тепловий потік, формули (5)–(7), кВт. Qht у нормі виходить у ватах, тому ділиться на 1000. Діє лише один спосіб урахувати тепловтрати:
+  // "pipes" за довжинами труб, формула (7), або "percent", відсоток від тепла на нагрівання. Запис без цього вибору зроблено до методики 1.2, там були довжини.
+  // Температура холодної води одна (з методики 1.1). Поле summer лишилося порожнім заради записів методики 1.0, де було два періоди.
   function heatOf(h, time) {
-    const t = { winter: h?.winter ?? HEAT.winter, summer: null }, loss = { lossK: h?.lossK ?? HEAT.lossK, lossS: h?.lossS ?? HEAT.lossS, lengthK: h?.lengthK ?? 0, lengthS: h?.lengthS ?? 0 };
-    const valid = Number.isFinite(t.winter) && t.winter >= 0 && t.winter < HEAT.hot && Object.values(loss).every((x) => Number.isFinite(x) && x >= 0);
-    if (!valid) return { valid: false, t, loss };
-    const watts = tidy(loss.lossK * loss.lengthK + loss.lossS * loss.lengthS), kw = tidy(watts / 1000), power = (q, tc) => tidy(HEAT.factor * q * (HEAT.hot - tc));
-    const of = (cell) => ({ q: cell.value, state: cell.state, missing: cell.missing, bare: seasons((tc) => (cell.value === null ? null : power(cell.value, tc))), full: seasons((tc) => (cell.value === null ? null : tidy(power(cell.value, tc) + kw))) });
-    const seasons = (f) => ({ winter: f(t.winter), summer: null });
-    return { valid: true, t, loss, watts, kw, withLoss: watts > 0, average: of(time.average.hot), hour: of(time.peak.hour.hot),
-      showers: time.baths && { volume: time.baths.hour.hot.value, rate: time.baths.complete ? time.baths.rate.hot : null, byVolume: seasons((tc) => (time.baths.hour.hot.value === null ? null : power(time.baths.hour.hot.value, tc))), byRate: seasons((tc) => (time.baths.complete ? power(time.baths.rate.hot, tc) : null)) } };
+    const t = { winter: h?.winter ?? HEAT.winter, summer: null }, hot = h?.hot ?? HEAT.hot, mode = h?.loss === "percent" ? "percent" : "pipes", percent = h?.percent ?? HEAT.percent;
+    const loss = { lossK: h?.lossK ?? HEAT.lossK, lossS: h?.lossS ?? HEAT.lossS, lengthK: h?.lengthK ?? 0, lengthS: h?.lengthS ?? 0 }, base = { t, hot, mode, percent, loss };
+    const valid = Number.isFinite(t.winter) && t.winter >= 0 && Number.isFinite(hot) && hot > t.winter && hot <= 100 && (mode === "percent" ? percent >= 0 && percent <= HEAT.maxPercent : Object.values(loss).every((x) => Number.isFinite(x) && x >= 0));
+    if (!valid) return { valid: false, ...base };
+    const watts = mode === "pipes" ? tidy(loss.lossK * loss.lengthK + loss.lossS * loss.lengthS) : 0, kw = tidy(watts / 1000), power = (q, tc) => (q === null ? null : tidy(HEAT.factor * q * (hot - tc)));
+    const seasons = (f) => ({ winter: f(t.winter), summer: null }), full = (x) => (x === null ? null : mode === "percent" ? tidy(x * (1 + percent / 100)) : tidy(x + kw));
+    const of = (cell) => ({ q: cell.value, state: cell.state, missing: cell.missing, bare: seasons((tc) => power(cell.value, tc)), full: seasons((tc) => full(power(cell.value, tc))) });
+    return { valid: true, ...base, watts, kw, withLoss: mode === "percent" ? percent > 0 : watts > 0, average: of(time.average.hot), hour: of(time.peak.hour.hot),
+      showers: time.baths && { volume: time.baths.hour.hot.value, rate: time.baths.complete ? time.baths.rate.hot : null, byVolume: seasons((tc) => power(time.baths.hour.hot.value, tc)), byRate: seasons((tc) => (time.baths.complete ? power(time.baths.rate.hot, tc) : null)) } };
   }
+  // Тепло одного рядка: нагрівання води і відсоток утрат, якщо його вибрано. Утрат за довжинами труб тут немає, вони спільні.
+  const warm = (h, q) => (!h.valid || q === null ? null : tidy(HEAT.factor * q * (h.hot - h.t.winter) * (h.mode === "percent" ? 1 + h.percent / 100 : 1)));
   // ЯДРО: кінець
 
   // Набори бібліотеки, на які спирається розрахунок. Дата звірки й стан такі самі, як у data/library/catalog.csv; це перевіряє тест.
@@ -513,8 +549,15 @@ const WaterConsumption = (() => {
     a3: { id: "DBN64-A3", file: "normative/dbn-v2-5-64-table-a3.csv", verified: "2026-12-28", status: "normative_confirmed" },
     a4: { id: "DBN64-A4", file: "normative/dbn-v2-5-64-table-a4.csv", verified: "2026-12-28", status: "normative_confirmed" },
     t1: { id: "DBN64-T1", file: "normative/dbn-v2-5-64-table-1.csv", verified: "2026-12-28", status: "normative_confirmed" },
-    tables: { id: "DBN64-A5-A9", file: "normative/dbn-v2-5-64-tables-a5-a9.json.gz.b64", verified: "2026-12-29", status: "partially_verified" },
-    doubts: { id: "DBN64-A5-A9-DOUBTS", file: "normative/dbn-v2-5-64-tables-a5-a9-doubts.csv", verified: "2026-12-29", status: "partially_verified" },
+    tables: { id: "DBN64-A5-A9", file: "normative/dbn-v2-5-64-tables-a5-a9.json.gz.b64", verified: "2026-12-31", status: "partially_verified" },
+    doubts: { id: "DBN64-A5-A9-DOUBTS", file: "normative/dbn-v2-5-64-tables-a5-a9-doubts.csv", verified: "2026-12-31", status: "partially_verified" },
   };
-  return { METHOD_VERSION, DATA_VERSION, STREAMS, SHOWER, POOL, HEAT, FOOD, FOOD_CODES, TANK_FROM, DATASETS, parseCsv, createData, a5, house, kdFor, kminFor, normOf, dishes, check, peopleOf, nameOf, minutesOf, needsClimate, calculate };
+  // Введене до методики 1.2 → теперішній вигляд: основа питомої витрати і спосіб тепловтрат ті самі, що були. Числа рахує calculate.
+  function upgrade(input) {
+    if (input.specific !== undefined) return input;
+    const chosen = new Set(input.items.filter((x) => x.kind === "consumer" || x.kind === "custom").map((x) => x.basis)), { heat } = input;
+    return { ...input, specific: chosen.size > 1 ? "each" : [...chosen][0] ?? "U", heat: { ...heat, summer: null, hot: HEAT.hot, loss: "pipes", percent: HEAT.percent }, drain: DRAIN };
+  }
+
+  return { METHOD_VERSION, DATA_VERSION, STREAMS, SHOWER, POOL, HEAT, DRAIN, FOOD, FOOD_CODES, TANK_FROM, DATASETS, parseCsv, createData, a5, house, kdFor, kminFor, normOf, dishes, check, peopleOf, nameOf, minutesOf, needsClimate, devicesOf, upgrade, calculate };
 })();
