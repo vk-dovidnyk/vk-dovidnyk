@@ -264,9 +264,10 @@ test("водоспоживання: середньодобові витрати 
   const { context, page, errors } = await open(`http://127.0.0.1:${server.address().port}/calculators/water-consumption-dbn-64.html`);
   await page.waitForFunction(() => !document.getElementById("add").disabled);
   await page.click("#example");
-  const text = await page.evaluate(() => document.body.innerText);
-  assert.match(text, /мешканець\s+28,5\s+11,5\s+17\s/); // 100 · 285 / 1000, гаряча 100 · 115 / 1000
-  assert.match(text, /дитина\s+2\s+1\s+1\s/); // 50 · 40 / 1000, гаряча 50 · 20 / 1000
+  // Зведена таблиця: одиниця, норми, потім середня добова в стовпцях 13–15.
+  const rows = await page.locator("#summary tbody tr").evaluateAll((all) => all.map((x) => [...x.cells].map((y) => y.innerText.trim())));
+  assert.deepEqual([rows[0][3], ...rows[0].slice(12, 15)], ["мешканець", "28,5", "11,5", "17"]); // 100 · 285 / 1000, гаряча 100 · 115 / 1000
+  assert.deepEqual([rows[1][3], ...rows[1].slice(12, 15)], ["дитина", "2", "1", "1"]); // 50 · 40 / 1000, гаряча 50 · 20 / 1000
   assert.deepEqual(errors, []);
   await context.close();
   server.close();
