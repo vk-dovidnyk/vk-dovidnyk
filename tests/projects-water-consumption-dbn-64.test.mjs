@@ -602,6 +602,22 @@ test("нові поля звіряються: підмінене, зайве а�
   t.diagnostic(`відхилено змін: ${tried}`);
 });
 
+test("душові за таблицями А.4 і А.5: редакція зберігається, відкривається й друкується; підмінені числа відхилено", async () => {
+  const page = await open(), inputs = inputsOf([work(), { ...consumer(54, 11, { hours: 1 }), id: "nets" }], { climate: "1", specific: "U" });
+  await put(page, inputs);
+  const before = await screen(page), id = await saveNew(page, { project: "Душові" }), saved = await lastOf(page, id), project = await openCalculation(id);
+  same(saved.items[0].inputs, inputs); assert.deepEqual(await screen(project), before); assert.equal(saved.items[0].balance.tanks, true);
+  assert.ok(saved.items[0].checks.some((x) => x.id === "showerTables" || /Душові пораховано за таблицями/.test(x.title)));
+  same((await readBack(saved)).items[0], saved.items[0]);
+  for (const change of [(x) => { x.balance.tanks = false; }, (x) => { x.inputs.items[1].qty = 12; }, (x) => { x.inputs.items[1].hours = 2; }, (x) => { x.balance.rows[1].Qmax.tot = 5.5; }, (x) => { x.balance.spans[0].groups.find((g) => g.names[0].startsWith("Душові")).m3h.tot.value = 2.395; }]) {
+    const x = structuredClone(saved); change(x.items[0]); await assert.rejects(readBack(x), /Неправильні дані/);
+  }
+  await project.evaluate(() => { window.print = () => {}; }); await project.click("#printNote");
+  await project.waitForFunction(() => document.getElementById("printReportRoot").textContent.length > 500);
+  assert.match(await project.evaluate(() => document.getElementById("printReportRoot").textContent.replace(/\s+/g, " ")), /Спосіб розрахунку душових вибрав інженер: за таблицями А\.4 і А\.5/);
+  await project.close();
+});
+
 test("режими питомої витрати, страви, тепловтрати й прилад для стоків: збережено, відкрито, експортовано й імпортовано без змін", async () => {
   const page = await open();
   for (const [i, [specific, heat, drain]] of MODES.entries()) {

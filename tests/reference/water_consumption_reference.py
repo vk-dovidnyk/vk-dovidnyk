@@ -131,7 +131,7 @@ def solve(case):
             n, known = x["n"], any(v is not None for v in x["n"].values())
             side = x["basis"] if case.get("specific", "each") == "each" else case["specific"]
             users.append(dict(name=x["title"] or name, norm=dict(tot=tot, hot=hot, cold=tot - hot), home=home, byN=side == "N",
-                              group="N" if side == "N" else "люди" if unit in PEOPLE else unit,
+                              group="N" if side == "N" and x["code"] != 54 else "люди" if unit in PEOPLE else unit,
                               known=known, n=dict(tot=n["tot"], hot=n["tot"] if n["hot"] is None else n["hot"], cold=n["tot"] if n["cold"] is None else n["cold"]),
                               shifts=[(s["people"], minute(s["start"]), F(str(s["hours"])) if s["hours"] else T0) for s in shifts]))
         elif x["kind"] == "showers":
@@ -237,6 +237,7 @@ def solve(case):
             q2 = sum(g[s][1][0] or 0 for g in gs)
             why_sec |= {g[s][1][1] for g in gs} - {None}
             why_hour |= {g[s][2][1] for g in gs} - {None}
+            gs = [g for g in gs if g["key"] != "душова сітка/зміну"]  # душові мінімальної годинної не мають
             if gs:  # спершу хвилини, де пораховано всі групи; якщо таких немає, часткове число за відомими групами
                 (low if all(g[s][2][1] is None for g in gs) else partial).append(sum(g[s][0] * kmin(g[s][2][0] / g[s][0]) if g[s][0] and g[s][2][0] else 0 for g in gs))
             extra, rate = F(0), F(0)  # витрата за годину і об'єм за хвилину, що зводиться до години
@@ -307,7 +308,7 @@ def extra(case, out):
     rows_ = []
     for x in case["items"]:
         one, people_ = solve({**case, "items": [x]}), x["kind"] in ("consumer", "custom")
-        skip = lambda k: k in ("average", "min") and not people_ or k in ("mean", "max") and x.get("daily") is False or k in ("hour", "second") and x.get("peak") is False
+        skip = lambda k: k in ("average", "min") and not people_ or k == "min" and x.get("code") == 54 or k in ("mean", "max") and x.get("daily") is False or k in ("hour", "second") and x.get("peak") is False
         value = lambda k, s: None if skip(k) or one[k][s][1] and not one[k][s][0] else one[k][s][0]
         row = {k: {s: value(k, s) for s in S} for k in KEYS}
         row["heat"] = [None if row[k]["hot"] is None else warm(row[k]["hot"]) for k in ("average", "hour")]
@@ -438,6 +439,11 @@ def basin(i, volume, start, hours, **more):
     return dict(id=f"b{i}", kind="pool", title=f"Басейн {i}", volume=volume, percent=10, hours=hours, start=start, daily=True, peak=True, ls=None, fillHours=24) | more
 
 
+def table_nets(i, *shifts):
+    """Душові сітки за таблицями А.4 і А.5: звичайний споживач із кодом 54, T вводить інженер."""
+    return dict(id=f"b{i}", kind="consumer", title="Душові за таблицями", code=54, qty=None, hours=None, start=None, shifts=[dict(people=p, start=s, hours=h) for p, s, h in shifts], basis="U", n=dict(tot=None, hot=None, cold=None), food=None)
+
+
 SHIFTS = [(100, "06:00", 8), (80, "14:00", 8)]
 TWO = [{**people(1, [(17, "08:00", 12), (17, "20:00", 12)]), "n": dict(tot=7, hot=3, cold=7)}, {**people(2, [(69, "08:00", 12), (69, "20:00", 12)]), "n": dict(tot=22, hot=15, cold=22)}]
 # (назва, записи, ручні відповіді для загальної води, причини неповної максимальної годинної)
@@ -463,6 +469,11 @@ BOUNDARY = [
     ("Понад 80 л/год, табличне менше за середню: береться середня", [people(1, [(1, None, 10)], 1, total=6000, hot=2400)], {"average": F("0.6"), "hour": F("0.6"), "second": F("0.99")}, set()),
     ("Рівно 80 л/год: звичайне табличне число", [people(1, [(1, None, 10)], 1, total=800, hot=400)], {"average": F("0.08"), "hour": F("0.52"), "second": F("0.99")}, set()),
     ("Приладів не введено: у режимі «приладам» N = U", [people(1, [(100, None, 8)])], {"mean": F("2.5"), "max": F("2.5") * F("1.53"), "hour": F("2.38"), "second": F("1.10")}, set(), {"specific": "N"}),
+    # Доповнення до ТЗ від 31.12.2026: другий спосіб для душових. А.5, стовпець 80: N = 10 дає 1,50 л/с і 2,24 м³/год, N = 12 дає 1,61 і 2,55.
+    ("Душові за таблицями: 11 сіток, T = 1 год", [table_nets(1, (11, None, 1))], {"mean": F("5.5"), "max": F("5.5") * F("1.10"), "average": F("5.5"), "hour": F("5.5"), "second": (F("1.50") + F("1.61")) / 2}, set()),
+    ("Душові за таблицями двічі на добу по 2 год", [table_nets(1, (11, "16:00", 2), (11, "00:00", 2))], {"mean": F(11), "max": 11 * F("1.10"), "average": F("2.75"), "hour": F("2.75"), "second": F("1.555")}, set()),
+    ("Душові за таблицями в режимі «приладам»: сітки не змішуються з приладами цеху", [people(1, [(100, None, 8)], 10), table_nets(2, (11, None, 1))], {"mean": F(8), "max": F("2.5") * F("1.17") + F("6.05"), "hour": F("1.5675") + F("5.5")}, set(), {"specific": "N"}),
+    ("Душові за таблицями й цех: дві окремі групи", [people(1, [(100, None, 8)], 10), table_nets(2, (11, None, 1))], {"mean": F(8), "max": F("2.5") * F("1.17") + F("6.05"), "hour": F("1.5675") + F("5.5")}, set()),
 ]
 
 

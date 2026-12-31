@@ -37,6 +37,8 @@ const WaterReport = (() => {
   const modern = (result) => Array.isArray(result.rows);
   const EDGE = ["edge-low", "edge-high", "floor"], edged = (cell) => cell.flags.some((f) => EDGE.includes(f));
   const hotOf = (h) => h.hot ?? W.HEAT.hot;
+  // Чого не стосуються kd і питома витрата. Душові за таблицями А.4 і А.5 рахуються як споживачі, тому їх тут не названо.
+  const apart = (r) => (r.entries.consumers.some((e) => W.isNet(e.item)) ? "душових за довідником" : "душових");
   const lost = (cell) => list(uniq(cell.missing.map((m) => (m.reason === "none" ? reason(m) : `${m.name}: ${reason(m)}`))));
 
   /* ---------- Знімок ---------- */
@@ -132,7 +134,7 @@ const WaterReport = (() => {
     }
     if (shot.homes) note("warn", "method", "Житло пораховано за А.5, а не за А.6–А.9", `Таблиці А.6–А.9 складено лише для житла з однаковою нормою. У спільній групі з іншими споживачами діє А.5, тому числа змінюються стрибком. Саме житло за методом «${shot.homes.method}»: ${fmt(shot.homes.second)} л/с і ${fmt(shot.homes.hour)} м³/год; уся група за А.5: ${fmt(r.peak.second.tot.value)} л/с і ${fmt(r.peak.hour.tot.value)} м³/год.${r.daily.maximum.tot.value !== null && r.daily.maximum.tot.value < shot.homes.Qmax ? ` Максимальна добова стала меншою (${fmt(shot.homes.Qmax, 1)} і ${fmt(r.daily.maximum.tot.value, 1)} м³/добу), бо для більшої групи з іншою питомою витратою таблиця А.4 дає менший kd.` : ""}`);
     if (consumers.some((e) => e.assumedT)) note("info", "time", "Тривалість для житла", "* T = 24 год для житла є припущенням: у таблиці А.1 її немає. Іншу тривалість можна ввести в даних споживача.");
-    const counted = people.filter((e) => e.n), bare = people.filter((e) => !e.n && e.house === null), homesN = counted.filter((e) => e.house !== null && r.spans.some((x) => x.groups.some((g) => g.house && g.names.includes(e.name))));
+    const netted = people.filter((e) => W.isNet(e.item)), counted = people.filter((e) => e.n), bare = people.filter((e) => !e.n && e.house === null && !netted.includes(e)), homesN = counted.filter((e) => e.house !== null && r.spans.some((x) => x.groups.some((g) => g.house && g.names.includes(e.name))));
     if (bare.length) note("info", "noDevices", "Кількість приладів не введено", `${uniq(bare.map(name)).join(", ")}: прийнято N = U, як дозволяє п. 5.2 ДБН В.2.5-64. Якщо фактична кількість приладів відома, введіть її: рядок таблиці А.5 береться за приладами.`);
     if (homesN.length) note("info", "homeDevices", "Прилади житла", `${uniq(homesN.map(name)).join(", ")}: таблиці А.6–А.9 складено за кількістю мешканців U, тому введену кількість приладів тут не використано.`);
     for (const e of counted) { const text = countsText(e); if (text) note("warn", "counts", "Перевірте кількість приладів", `${e.name}: ${text}. Змішувач із гарячою й холодною водою входить і в Nh, і в Nc, а в N один раз. Розрахунок не зупинено.`); }
@@ -144,20 +146,26 @@ const WaterReport = (() => {
       if (showers.some((e) => S.some((s) => e.item.q0[s] !== null))) note("info", "showerSecond", "Секундна витрата душових не є вимогою ДБН", `${showers.every((e) => e.byBook) ? "0,20 / 0,14 / 0,14 л/с на сітку (загальна, гаряча, холодна) за одночасної роботи: Староверов, Шиллер (ред.), «Внутренние санитарно-технические устройства», ч. 2, 1990." : "Значення однієї сітки змінив користувач."} Загальна витрата не дорівнює сумі гарячої й холодної: це окремі найбільші значення підводок, їх не складають.`);
       if (r.baths.complete) note("info", "showerTime", "Тривалість роботи душових", `${uniq(showers.flatMap((e) => e.cycles.map((c) => c.minutes))).map((m) => `${fmt(m)} хв`).join(" і ")}, проєктне припущення. Тривалість 45 хв після зміни є усталеною практикою, наведеною в технічній літературі; у ДБН В.2.5-64:2012 вона не встановлена. Тривалість не змінює об’єму за зміну.`);
       note("info", "showerDay", "Максимальна добова душових", "Для групових душових у калькуляторі прийнято Qmax = QT; це окреме правило калькулятора. Коефіцієнт kd таблиці А.4 до них не застосовано.");
+    }
+    if (netted.length) {
+      const most = Math.max(...netted.map((e) => Math.max(...(e.events.length ? e.events : [e]).map((x) => x.people))));
+      note("info", "showerTables", "Душові пораховано за таблицями А.4 і А.5", `${uniq(netted.map(name)).join(", ")}: спосіб вибрав інженер. Сітки враховано як звичайних споживачів: kd за таблицею А.4, максимальні витрати за таблицею А.5. Тривалості T для душової сітки в таблиці А.2 немає, її введено в записі. За довідником 1990 року секундна витрата ${fmt(most, 0)} сіток, що працюють одночасно, була б ${S.map((s) => fmt(W.SHOWER.q0[s] * most)).join(" / ")} л/с (загальна, гаряча, холодна).`);
+    }
+    if (showers.length || netted.length) {
       const twice = people.filter((e) => [26, 41, 42, 44].includes(e.item.code));
       if (twice.length) note("warn", "double", "Можливий подвійний облік душових", `Норма «${uniq(twice.map(name)).join("», «")}» уже охоплює душові. Якщо групові душові введено для тих самих людей, приберіть один із записів.`);
       if (r.tanks) note("warn", "tanks", "Баки-акумулятори, п. 15.2", "Установлено 10 або більше душових сіток. Для групових душових промислових підприємств п. 15.2 ДБН В.2.5-64 вимагає передбачати баки-акумулятори. Бак тут не підбирається.");
-    } else if (people.some((e) => [52, 53].includes(e.item.code))) note("info", "showersApart", "Душові цеху", "Норма виробничого цеху не охоплює групових душових: за приміткою 1 до таблиці А.2 їх враховують додатково, окремим записом «Душові».");
+    } else if (people.some((e) => [52, 53].includes(e.item.code))) note("info", "showersApart", "Душові цеху", "Норма виробничого цеху не охоплює групових душових: за приміткою 1 до таблиці А.2 їх враховують додатково, окремим записом.");
     if (consumers.some((e) => e.kind === "fixtures") && people.length) note("warn", "doubleA3", "Можливий подвійний облік приладів", "Прилади за таблицею А.3 і споживачі за нормами А.1, А.2 можуть описувати ту саму воду. Вводьте прилади лише для тих приміщень, яких немає серед споживачів.");
     const same = uniq(counted.map(name)).filter((n) => counted.filter((e) => e.name === n).length > 1);
     if (same.length) note("warn", "devices", "Прилади додаються", `«${same.join("», «")}» введено кількома записами з кількістю приладів N. Прилади різних записів додаються. Якщо це ті самі прилади для різних змін, об’єднайте зміни в одному записі.`);
     if (r.unscheduled.length && (r.scheduled || r.entries.consumers.length + showers.length + steady.length > 1)) note("info", "schedule", "Графік не задано", `${uniq(r.unscheduled).join(", ")}: початок не вказано, тому вважається, що вода витрачається одночасно з усіма іншими. Щоб урахувати справжній час, вкажіть початок.`);
     const flows = steady.filter((e) => e.peak && !e.ownLs && !e.noT);
     if (flows.length) note("info", "steady", "Полив і басейн", `${uniq(flows.map(name)).join(", ")}: витрату в піку взято рівномірною протягом заданого часу. Це припущення; фактичну витрату л/с можна ввести в записі.`);
-    if (r.daily.several && r.daily.maximum.tot.value !== null) note("info", "daily", "Сума максимальних добових витрат груп", "Для різних одиниць (люди, душові сітки, м² поливу, місткість басейну) ДБН не дає спільного kd. Цей коефіцієнт узято для кожної групи окремо, а максимальні добові витрати груп додано. Це прийняте правило підсумовування, а не формула ДБН. До душових, поливу й басейну kd не застосовано.");
+    if (r.daily.several && r.daily.maximum.tot.value !== null) note("info", "daily", "Сума максимальних добових витрат груп", "Для різних одиниць (люди, душові сітки, м² поливу, місткість басейну) ДБН не дає спільного kd. Цей коефіцієнт узято для кожної групи окремо, а максимальні добові витрати груп додано. Це прийняте правило підсумовування, а не формула ДБН. До " + `${apart(r)}, поливу й басейну kd не застосовано.`);
     if (consumers.length && uniq(consumers.map((e) => e.pool)).length > 1) note("info", "pools", "Групи з різною основою", "Споживачі U, прилади N та інші одиниці не мають спільного знаменника для таблиць А.4 і А.5. Кожну групу пораховано окремо, а витрати одночасно активних груп додано.");
     if (active.some(({ g, s, unit }) => g[unit][s].between)) note("info", "nodes", "Проміжні значення таблиць", "Між рядками або стовпцями таблиць А.5–А.9 значення пораховано лінійною інтерполяцією. Це спосіб обчислення калькулятора, а не формула ДБН. За межі рядків U чи N розрахунок не виходить, а за межами стовпців 4 і 80 л/год таблиці А.5 бере крайній стовпець.");
-    if (r.idle && r.minimum.tot.value !== null) note("info", "idle", "Мінімальна годинна", "Стосується лише часу, коли споживачі працюють. У решту доби витрати немає, і це число її не описує. Душові, полив і басейн до неї не входять.");
+    if (r.idle && r.minimum.tot.value !== null) note("info", "idle", "Мінімальна годинна", `Стосується лише часу, коли споживачі працюють. У решту доби витрати немає, і це число її не описує. Душові, полив і басейн до неї не входять.`);
     if (r.heat.valid && r.entries.consumers.length + showers.length) {
       if (r.heat.hot !== W.HEAT.hot) note("warn", "hot", "Температура гарячої води", `${fmt(r.heat.hot)} °С: значення змінив користувач. У формулах (5) і (6) ДБН В.2.5-64 стоїть 55 °С.`);
       if (r.heat.mode === "percent") note("info", "percent", "Тепловтрати взято відсотком", `${fmt(r.heat.percent)} % від тепла на нагрівання води. Це проєктне припущення калькулятора, а не формула ДБН. Коли відомі довжини труб, рахуйте втрати за формулою (7): вибір є в блоці «Тепло».`);
@@ -194,7 +202,7 @@ const WaterReport = (() => {
       return e.kind === "pool" ? `${fmt(x.volume)} м³, поповнення ${fmt(x.percent)} % за ${e.T === null ? "T не задано" : `${fmt(e.T)} год`}${when}${where}` : `${fmt(x.area)} м² × ${fmt(e.norm.tot)} л/м² × ${e.times}${e.T === null ? ", тривалість не задано" : `, ${fmt(e.T * 60)} хв`}${when}${where}`;
     }
     if (e.kind === "fixtures") return `${fmt(e.n.tot, 0)} приладів за таблицею А.3, ${fmt(e.events[0].rate.tot * 1000)} л/год`;
-    return `${shiftText(e)}; ${e.unit}; ${fmt(e.norm.tot)} / ${fmt(e.norm.hot)} л${e.n ? `; ${devicesText(e.n)}` : ""}${dishesText(e) ? `; кількість страв ${dishesText(e)}` : ""}`;
+    return `${shiftText(e)}; ${e.unit}; ${fmt(e.norm.tot)} / ${fmt(e.norm.hot)} л${e.n ? `; ${devicesText(e.n)}` : ""}${dishesText(e) ? `; кількість страв ${dishesText(e)}` : ""}${W.isNet(x) ? "; за таблицями А.4 і А.5" : ""}`;
   }
 
   // Підпис таблиці, за якою пораховано групу.
@@ -322,7 +330,8 @@ const WaterReport = (() => {
     for (const row of r.rows) for (const m of row.lost) { const k = `${row.name}: ${reason({ ...m, upper: undefined })}`; lostBy.set(k, uniq([...lostBy.get(k) ?? [], CELL_NAMES[m.cell]])); }
     if (lostBy.size) out.push(`Повністю або частково не враховано в сумі рядків: ${[...lostBy].map(([k, cells]) => `${esc(k)} (${cells.join(", ")})`).join("; ")}.`);
     if (r.heat.valid && r.entries.consumers.length + r.entries.showers.length) out.push(r.heat.mode === "percent" ? `Тепло в рядках уже містить ${fmt(r.heat.percent)} % тепловтрат.` : r.heat.kw > 0 ? "Тепло в рядках споживачів наведено без тепловтрат труб: вони спільні й додаються один раз до кожного підсумку." : "Тепло наведено без тепловтрат: довжини труб не введено.");
-    if (r.entries.showers.length + r.entries.steady.length) out.push("Для душових, поливу й басейну немає k<sub>d</sub>, питомої, середньої та мінімальної годинної витрати. Їхні об’єми входять у добову, максимальну годинну й секундну.");
+    if (r.entries.showers.length + r.entries.steady.length) out.push(`Для ${apart(r)}, поливу й басейну немає k<sub>d</sub>, питомої, середньої та мінімальної годинної витрати. Їхні об’єми входять у добову, максимальну годинну й секундну.`);
+    if (r.entries.consumers.some((e) => W.isNet(e.item))) out.push("Мінімальної годинної витрати для душових немає в обох способах розрахунку.");
     return out;
   }
   const attrs = (x) => `${x.cls ? ` class="${x.cls}"` : ""}${x.span > 1 ? ` colspan="${x.span}"` : ""}${x.tall ? ' rowspan="2"' : ""}`;
@@ -364,6 +373,7 @@ const WaterReport = (() => {
         if (e.kind === "custom" && x.factor) facts.push(P(`${TAG.guess} Кліматичний коефіцієнт ${fmt(x.factor)} введено вручну.`));
         if (dishesText(e)) facts.push(P(x.food ? `${TAG.dbn} Кількість страв розраховано автоматично, примітка 6 до таблиці А.2: U = 2,2 × n × m × T × ψ = 2,2 × ${fmt(x.food.seats)} × ${fmt(x.food.m)} × ${fmt(x.food.hours)} × ${fmt(x.food.psi)} = <b>${fmt(e.people, 0)}</b> страв за добу.` : `${TAG.guess} Кількість страв <b>${fmt(e.people, 0)}</b> за добу введено інженером.`));
         facts.push(P(`U = ${e.events.length > 1 ? `${e.events.map((y) => fmt(y.people, 0)).join(" + ")} = ` : ""}${fmt(e.people, 0)}; ${e.n ? devicesText(e.n) : "N не введено, прийнято N = U (п. 5.2)"}; T = ${hoursText(e)}${hoursText(e) === "не задано" ? "" : " год"}; графік: ${whenText(e)}.`));
+        if (W.isNet(x)) facts.push(P(`${TAG.rule} Спосіб розрахунку душових вибрав інженер: за таблицями А.4 і А.5, як для інших споживачів. Тривалості T для душової сітки в таблиці А.2 немає, її введено в записі.`));
         const read = rowOf(e).read;
         if (read?.method === "А.5") facts.push(P(`Питому витрату віднесено до ${read.basis === "N" ? "санітарних приладів N" : "споживачів U"}; k<sub>d</sub> узято за ${read.basis === "N" ? "N" : "U"}; рядок таблиці А.5 вибрано за кількістю приладів.`));
       } else if (e.kind === "fixtures") facts.push(P(`${TAG.dbn} ${esc(describe(e))}. Добової витрати таблиця А.3 не дає.`));
@@ -384,7 +394,7 @@ const WaterReport = (() => {
       const row = rowOf(e), read = row.read;
       return UNIT(title(e), [CALC("dbn", `Q<sub>max</sub> = Q<sub>T</sub> × k<sub>d</sub>, формула (1); k<sub>d</sub> за таблицею А.4`, lines3((s) => e.Q[s] > 0 && (row.kd[s] === null ? [sym("Qmax", s), "", `не визначено: ${why(e, "Qmax", s)}`] : [sym("Qmax", s), `${sig(e.Q[s])} × ${fmt(row.kd[s])}`, `${sig(row.Qmax[s])} м³/добу`]))),
         S.some((s) => read.dayCount[s] && read.daySpecific[s]) && P(`Для вибору k<sub>d</sub>: ${S.filter((s) => read.dayCount[s] && read.daySpecific[s] !== null).map((s) => `${STREAM[s]} ${fmt(read.daySpecific[s])} л/год на ${fmt(read.dayCount[s], 0)} ${read.basis === "N" && e.n && e.n[s] !== null ? "приладів" : "од. U за добу"}`).join("; ")}.`)]);
-    }), showers.length > 0 && UNIT("Групові душові", [P(`${TAG.rule} Для групових душових прийнято Q<sub>max</sub> = Q<sub>T</sub>: ${showers.map((e) => `${esc(e.name)} ${triple((s) => sig(e.Q[s]))}`).join("; ")} м³/добу. k<sub>d</sub> не застосовано.`)]), steady.some((e) => e.daily) && P(`${TAG.rule} До поливу й басейну k<sub>d</sub> не застосовано: Q<sub>max</sub> = Q<sub>T</sub>.`));
+    }), showers.length > 0 && UNIT("Групові душові", [P(`${TAG.rule} Для групових ${apart(r)} прийнято Q<sub>max</sub> = Q<sub>T</sub>: ${showers.map((e) => `${esc(e.name)} ${triple((s) => sig(e.Q[s]))}`).join("; ")} м³/добу. k<sub>d</sub> не застосовано.`)]), steady.some((e) => e.daily) && P(`${TAG.rule} До поливу й басейну k<sub>d</sub> не застосовано: Q<sub>max</sub> = Q<sub>T</sub>.`));
 
     section("Середні годинні та питомі витрати", consumers.map((e) => {
       const row = rowOf(e), read = row.read;
@@ -395,7 +405,7 @@ const WaterReport = (() => {
         : CALC("dbn", `q<sub>T</sub> = Q<sub>T</sub> / T, формула (2)${live.length > 1 ? "; зміни, що працюють разом, додано" : e.events.length > 1 ? "; за найбільшою зміною" : ""}`, lines3((s) => row.qT[s] > 0 && [sym("qT", s), live.map((x) => `${sig(e.per[s] * x.people / 1000)} / ${fmt(x.T)}`).join(" + "), `${sig(row.qT[s])} м³/год`]));
       return UNIT(title(e), [hour, read.method !== "А.5" ? P(`${TAG.dbn} Житло з однією нормою: максимальні витрати за таблицями А.6–А.9 залежать лише від U, питома витрата не потрібна.`)
         : CALC("dbn", `Питома середня годинна, п. 5.2 а): q<sub>T</sub> × 1000 / ${read.basis}, на ${read.basis === "N" ? "один санітарний прилад" : "одного споживача"}`, lines3((s) => read.specific[s] !== null && [`q<sub>0</sub><sup>${SUP[s]}</sup>`, `${sig(read.specific[s] * read.count[s] / 1000)} × 1000 / ${fmt(read.count[s], 0)}`, `${fmt(read.specific[s], 3)} л/год`]))]);
-    }), (showers.length > 0 || steady.length > 0) && P("Для душових, поливу й басейну питомої та середньої годинної за формулою (2) немає."));
+    }), (showers.length > 0 || steady.length > 0) && P(`Для ${apart(r)}, поливу й басейну питомої та середньої годинної за формулою (2) немає.`));
 
     section("Максимальні секундні та годинні витрати", consumers.map((e) => {
       const row = rowOf(e), read = row.read;

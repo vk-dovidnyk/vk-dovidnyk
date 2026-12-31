@@ -187,7 +187,7 @@ const BOUNDARY = JSON.parse(read("tests/data/water-consumption-boundary.json"));
 const mixedOf = (cell) => cell.missing.find((m) => m.reason === "mixed");
 
 test("граничні приклади: ядро, ручний розрахунок і незалежна програма дають ті самі числа", () => {
-  assert.equal(BOUNDARY.length, 20);
+  assert.equal(BOUNDARY.length, 24);
   for (const c of BOUNDARY) {
     const r = solved(c), found = { mean: r.daily.average, max: r.daily.maximum, average: r.average, intensity: r.intensity, volume: r.volume, second: r.peak.second, hour: r.peak.hour, min: r.minimum, fixed: r.windows.find((w) => w.from === c.window)?.volume };
     assert.equal(r.errors.length, 0, c.name);
@@ -585,6 +585,39 @@ test("ТЗ, розділ 6: знеособлений об'єкт з Excel; ря�
   }
 });
 
+test("доповнення до ТЗ: душові за таблицями А.4 і А.5 на вибір; рядок збігається з Excel, крім години", () => {
+  const base = OBJECT.find((x) => x.specific === "U" && x.meals === "own" && !x.timed), bath = base.items.find((x) => x.kind === "showers"), nets = consumer(54, 11, { id: bath.id, title: "Душові", hours: 1 });
+  const r = solved({ ...base, items: base.items.map((x) => (x === bath ? nets : x)) }), row = r.rows.find((x) => x.id === bath.id), book = EXCEL.rows.p11;
+  assert.equal(r.errors.length, 0);
+  // T = 1 год, як у книзі. Книга округлює до 0,01; kd 1,10 за таблицею А.4 для 11 сіток і понад 80 л/год.
+  for (const [key, by] of [["QT", 0.0051], ["Qmax", 0.0051], ["qT", 0.0051], ["q", 0.0051]]) S.forEach((s, i) => assert.ok(Math.abs(row[key][s] - book[key][i]) <= by, `${key}, ${s}: ${row[key][s]}, у книзі ${book[key][i]}`));
+  S.forEach((s, i) => { assert.equal(row.kd[s], book.kd[i]); assert.equal(+row.read.specific[s].toFixed(6), book.specific[i]); });
+  assert.ok(Math.abs(row.heatT - book.heat[0]) < 0.01, "тепло за середньою годинною");
+  // Година: у книзі табличні 2,40 / 2,40 / 2,05, але за цю годину проходить 5,5 / 2,97 / 2,53 м³. Діє правило Р-1 «не менше середньої», табличне число лишається у знімку.
+  assert.deepEqual(S.map((s) => +row.qhr[s].toFixed(6)), [5.5, 2.97, 2.53]);
+  S.forEach((s, i) => assert.ok(Math.abs(row.read.table.m3h[s] - book.qhr[i]) <= 0.0051 && row.flags.includes("floor") && row.flags.includes("edge-high")));
+  // Решта рядків та сама, що й зі способом за довідником; сума рядків збігається з книгою, крім години.
+  const other = solved(base); for (const x of other.rows) if (x.id !== bath.id) assert.deepEqual(r.rows.find((y) => y.id === x.id), x);
+  for (const [key, by] of [["QT", 0.05], ["Qmax", 0.12], ["q", 0.02]]) S.forEach((s, i) => assert.ok(Math.abs(r.sum[key][s] - EXCEL.sum[key][i]) <= by, `сума, ${key}, ${s}`));
+});
+
+test("доповнення до ТЗ: душові за таблицями мають свою групу, T не менше години, баки за п. 15.2; спосіб за довідником не змінився", () => {
+  const nets = (qty, more) => consumer(54, qty, more), texts = (x) => water.check(x, data).map((y) => y.text).join(" ");
+  assert.match(texts(nets(11, { hours: 0.75 })), /не менша за 1 год/); assert.match(texts(nets(null, { shifts: [shift(11, "16:00", 1), shift(11, "00:00", 0.5)] })), /не менша за 1 год/); assert.equal(texts(nets(11, { hours: 1 })), "");
+  // Без T максимуми не вигадано.
+  assert.deepEqual([calc([nets(11)]).peak.hour.tot.value, reasons(calc([nets(11)]).peak.hour.tot)], [null, ["T"]]);
+  // Люди й сітки не змішуються: числа груп додано.
+  const shop = consumer(SHOP, 100, fitted(10)), both = calc([shop, nets(11, { hours: 1 })]), a = calc([shop]), b = calc([nets(11, { hours: 1 })]);
+  for (const s of S) { near(both.peak.second[s].value, a.peak.second[s].value + b.peak.second[s].value, s); near(both.daily.maximum[s].value, a.daily.maximum[s].value + b.daily.maximum[s].value, s); }
+  for (const specific of ["U", "N"]) { const x = calc([shop, nets(11, { hours: 1 })], { specific }); assert.equal(x.spans[0].groups.length, 2, specific); near(x.peak.hour.tot.value, calc([shop], { specific }).peak.hour.tot.value + 5.5, `режим ${specific}`); }
+  // Мінімальної годинної душові не мають: для об'єкта вона та сама, що без них.
+  for (const s of S) assert.equal(both.minimum[s].value, a.minimum[s].value, s); assert.deepEqual([both.rows[1].qmin.tot, both.rows[1].read.kmin.tot, b.minimum.tot.value], [null, null, null]);
+  // 10 сіток і більше: п. 15.2. Дві зміни на тих самих сітках кількості встановлених не збільшують.
+  assert.deepEqual([9, 10].map((n) => calc([nets(n, { hours: 1 })]).tanks), [false, true]); assert.equal(calc([nets(null, { shifts: [shift(9, "16:00", 1), shift(9, "00:00", 1)] })]).tanks, false); assert.equal(calc([nets(5, { hours: 1 }), showers(5, [cycle(5)])]).tanks, true);
+  // III район: коефіцієнт таблиці А.2 діє в обох способах однаково.
+  near(calc([nets(10, { hours: 1 })], { climate: "3" }).daily.average.tot.value, calc([showers(10, [cycle(10)])], { climate: "3" }).daily.average.tot.value, "III район");
+});
+
 test("ТЗ, розділ 6: неповний запис і нульова кількість не стають нулем і не дають NaN", () => {
   const [base] = OBJECT, clean = solved(base), blank = consumer(SHOP, null, { title: "Пункт керування, дані не введено" }), zero = consumer(27, 0, { title: "Нульова кількість" });
   const r = solved({ ...base, items: [...base.items, blank, zero] });
@@ -608,5 +641,5 @@ test("таблиць у ядрі немає, а пошкоджені дані в
 test("ядро не змінилося без нової версії методики", () => {
   const core = read(CORE), from = core.indexOf("// ЯДРО: початок"), to = core.indexOf("// ЯДРО: кінець");
   assert.ok(from > 0 && to > from);
-  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.2", "27b24987db8ad7f5"]);
+  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.2", "a75787c922e9eb93"]);
 });

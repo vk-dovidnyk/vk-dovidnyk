@@ -462,6 +462,7 @@ const VKProjects = (() => {
     rows: list(pair), notes: TEXT, warnings: list(record({ cls: oneOf("warn", "bad"), text: TEXT })), infos: list(TEXT), sources: list(TEXT)
   });
 
+  const NETS = "U:душова сітка/зміну";
   // Залежності між збереженими числами водного балансу, методика 1.0. Ті самі правила, що в assets/water-consumption-core.js, але без таблиць норми:
   // чи правильно взято число з таблиці, показує порівняння в калькуляторі. Тут файл із виправленим числом не повинен відкритися як справжній.
   // modern — методика 1.2: рядок А.5 завжди за приладами, крайній стовпець замість «не визначено», душові без Kd, рядки зведеної таблиці, стоки.
@@ -487,6 +488,8 @@ const VKProjects = (() => {
     unique(inputs.items.map((x) => x.id), where + ".inputs.items");
     if (!inputs.items.length || canonicalJson(everyone.map((x) => x.id).sort()) !== canonicalJson([...users.keys()].sort())) wrong(at + ".entries", "перелік не відповідає введеним записам");
     if (canonicalJson(item.data.sets.map((x) => x.id).sort()) !== canonicalJson(["DBN64-A1-A2", "DBN64-A3", "DBN64-A4", "DBN64-A5-A9", "DBN64-A5-A9-DOUBTS", "DBN64-T1"])) wrong(where + ".data.sets", "набори таблиць не відповідають методиці");
+    // Душові за таблицями А.4 і А.5: окрема група, до мінімальної годинної не входить.
+    const lowest = (x) => x.groups.filter((g) => !modern || g.key !== NETS);
     const { site } = inputs;
     if (site && site.row === null && !site.manual) wrong(where + ".inputs.site", "для місця не визначено кліматичного району");
     if (/^[IV]+/.exec(item.adopted.climate)?.[0] !== ["I", "II", "III", "IV"][inputs.climate - 1] || (item.adopted.residential === "за таблицею А.5") !== (inputs.residential === "A5")) wrong(where + ".adopted", "текст не відповідає введеним даним");
@@ -605,7 +608,7 @@ const VKProjects = (() => {
       for (const s of STREAMS) {
         const q = sum(x.groups, (g) => g.q[s]), unknown = x.groups.some((g) => g.ls[s].value === null) || wet.some((c) => c.ls[s] === null) || on.some((e) => e.ls[s] === null);
         number(known(x.second[s]), sum(x.groups, (g) => g.ls[s].value ?? 0) + sum(wet, (c) => c.ls[s] ?? 0) + sum(on, (e) => e.ls[s] ?? 0), `${path}.second.${s}`); number(known(x.average[s]), q, `${path}.average.${s}`);
-        number(known(x.intensity[s]), q + sum(wet, (c) => c.rate?.[s] ?? 0) + sum(on, (e) => e.rate?.[s] ?? 0), `${path}.intensity.${s}`); number(known(x.minimum[s]), sum(x.groups, (g) => g.min[s].value ?? 0), `${path}.minimum.${s}`);
+        number(known(x.intensity[s]), q + sum(wet, (c) => c.rate?.[s] ?? 0) + sum(on, (e) => e.rate?.[s] ?? 0), `${path}.intensity.${s}`); number(known(x.minimum[s]), sum(lowest(x), (g) => g.min[s].value ?? 0), `${path}.minimum.${s}`);
         if (unknown && !x.second[s].missing.length) wrong(`${path}.second.${s}.missing`, "неповний результат подано як повний");
         if (modern) marks(x.second[s], x.groups.map((g) => g.ls[s]), `${path}.second.${s}.flags`);
       }
@@ -636,10 +639,10 @@ const VKProjects = (() => {
       // Час, указаний біля числа, має бути саме тим часом, коли воно виникає.
       for (const [name, x, all] of [["peak.second", b.peak.second[s], "second"], ["average", b.average[s], "average"], ["intensity", b.intensity[s], "intensity"], ["minimum", b.minimum[s], "minimum"]]) if (x.span) { const own = spans.find((y) => y.from === x.span.from && y.to === x.span.to); if (!own) wrong(`${at}.${name}.${s}.span`, "такого проміжку немає"); number(known(own[all][s]), known(x), `${at}.${name}.${s}.span`); }
       for (const [name, x, during] of [["peak.hour", b.peak.hour[s], hourIn], ["volume", b.volume[s], volumeIn]]) if (x.span || x.value !== null) { number(x.span?.to ?? null, (x.span?.from ?? 0) + (cuts.length ? HOUR : DAY), `${at}.${name}.${s}.span`); number(known(x), during(s, x.span.from), `${at}.${name}.${s}.span`); }
-      const live = spans.filter((x) => x.groups.length).map((x) => x.minimum[s]).filter((x) => x.value !== null), full = live.filter((x) => !x.missing.length), least = full.length ? full : live;
+      const live = spans.filter((x) => lowest(x).length).map((x) => x.minimum[s]).filter((x) => x.value !== null), full = live.filter((x) => !x.missing.length), least = full.length ? full : live;
       number(b.minimum[s].value, least.length ? Math.min(...least.map((x) => x.value)) : null, `${at}.minimum.${s}`);
     }
-    truth(b.idle, working.length > 0 && spans.some((x) => !x.groups.length), at + ".idle"); truth(b.tanks, sum(showers, (e) => e.n) >= 10, at + ".tanks"); truth(baths !== null, showers.length > 0, at + ".baths");
+    truth(b.idle, working.length > 0 && spans.some((x) => !x.groups.length), at + ".idle"); truth(b.tanks, sum(showers, (e) => e.n) + sum(consumers, (e) => { const x = users.get(e.id); return x.kind === "consumer" && x.code === 54 ? x.n.tot ?? (x.shifts.length ? Math.max(...x.shifts.map((s) => s.people)) : x.qty) : 0; }) >= 10, at + ".tanks"); truth(baths !== null, showers.length > 0, at + ".baths");
     if (baths) {
       truth(baths.complete, showers.every((e) => !e.noT), at + ".baths.complete"); cells(baths.hour, at + ".baths.hour");
       for (const s of STREAMS) { number(baths.hour[s].span?.to ?? null, (baths.hour[s].span?.from ?? 0) + (cuts.length ? HOUR : DAY), `${at}.baths.hour.${s}.span`); number(bathsIn(s, baths.hour[s].span?.from ?? 0), known(baths.hour[s]), `${at}.baths.hour.${s}.span`); number(known(baths.hour[s]), Math.max(...windows.map((from) => bathsIn(s, from))), `${at}.baths.hour.${s}`); number(baths.rate[s], Math.max(0, ...spans.map((x) => sum(wetAt((x.from + x.to) / 2), (c) => c.rate?.[s] ?? 0))), `${at}.baths.rate.${s}`); }
@@ -726,7 +729,7 @@ const VKProjects = (() => {
       const lost = (cell, s) => x.lost.some((m) => m.cell === cell && m.stream === s);
       for (const m of x.lost) if (m.reason === "low" || m.reason === "high" || m.reason === "below") wrong(path + ".lost", "у цій методиці такої причини немає");
       // Порожня величина має причину; без причини вона порожня лише там, де до запису не застосовується.
-      const apply = { QT: !steady || e.daily, Qmax: !steady || e.daily, qT: metered, qhr: !steady || e.peak, q: !steady || e.peak, qmin: metered };
+      const apply = { QT: !steady || e.daily, Qmax: !steady || e.daily, qT: metered, qhr: !steady || e.peak, q: !steady || e.peak, qmin: metered && e.pool !== NETS };
       for (const k of FLOWS) for (const s of STREAMS) { if (!apply[k]) { number(x[k][s], null, `${path}.${k}.${s}`); if (lost(k, s)) wrong(`${path}.lost`, "зайва причина"); } else if (x[k][s] === null && !lost(k, s)) wrong(`${path}.${k}.${s}`, "не названо, чому величину не визначено"); }
       if (apply.QT) flow(x.QT, e.Q ?? none, path + ".QT");
       if (people) for (const s of STREAMS) { if (x.kd[s] !== null) number(x.Qmax[s], e.Q[s] * x.kd[s], `${path}.Qmax.${s}`); else if (e.Q[s] > 0) number(x.Qmax[s], null, `${path}.Qmax.${s}`); else number(x.Qmax[s], 0, `${path}.Qmax.${s}`); }
