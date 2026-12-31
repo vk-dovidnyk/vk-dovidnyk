@@ -618,6 +618,26 @@ test("доповнення до ТЗ: душові за таблицями ма�
   near(calc([nets(10, { hours: 1 })], { climate: "3" }).daily.average.tot.value, calc([showers(10, [cycle(10)])], { climate: "3" }).daily.average.tot.value, "III район");
 });
 
+test("попередній аудит 4: цех, душові, полив і басейн разом; ручні числа, перемикачі, поливання довші за добу", () => {
+  const shop = consumer(52, 100, { start: "08:00", hours: 8, n: { tot: 10, hot: null, cold: null } }), bath = showers(12, [cycle(11, "16:00")]), lawn = watering(60, 2000, 2, { norm: 4, minutes: 60, starts: ["05:00", "16:00"] }), basin = pool(500, { start: "10:00" });
+  const five = (items, more) => { const r = calc(items, more); return [r.daily.average.tot, r.daily.maximum.tot, r.peak.second.tot, r.peak.hour.tot].map((x) => +x.value.toFixed(3)).concat(r.peak.second.tot.span.from / 60); };
+  // Доба: 2,5 + 5,5 + 2 × 8 + 50 = 74; максимальна 2,5 × 1,53 + 71,5. О 16:00 цех уже не працює: 2,2 + 8/3,6 + 6,25/3,6 = 6,158 л/с і 5,5 + 8 + 6,25 = 19,75 м³/год.
+  assert.deepEqual(five([shop, bath, lawn, basin]), [74, 75.325, 6.158, 19.75, 16]);
+  // Перемикачі: лише доба, лише пік, ніде. Інших записів вони не чіпають.
+  assert.deepEqual(five([shop, bath, { ...lawn, peak: false }, basin]), [74, 75.325, 3.936, 11.75, 16]);
+  assert.deepEqual(five([shop, bath, lawn, { ...basin, daily: false }]), [24, 25.325, 6.158, 19.75, 16]);
+  assert.deepEqual(five([shop, bath, { ...lawn, daily: false, peak: false }, basin]), five([shop, bath, basin]));
+  // Власна секундна витрата: 2,2 + 3 + 2,5; об'єми ті самі.
+  assert.deepEqual(five([shop, bath, { ...lawn, ls: 3 }, { ...basin, ls: 2.5 }]), [74, 75.325, 7.7, 19.75, 16]);
+  // IV район: цех × 1,15, душові × 1,1, полив × 1,0 за таблицею А.2 для зелених насаджень у цьому рядку; басейн без коефіцієнта.
+  const factor = data.byCode.get(60).factor;
+  assert.equal(five([shop, bath, lawn, basin], { climate: "4" })[0], +(2.5 * 1.15 + 5.5 * 1.1 + 16 * factor + 50).toFixed(3));
+  // Без часу все враховано одночасно: ще й 0,34 л/с та 0,45 м³/год цеху.
+  assert.deepEqual(five([{ ...shop, start: null }, showers(12, [cycle(11)]), { ...lawn, starts: [] }, { ...basin, start: null }]), [74, 75.325, 6.498, 20.2, 0]);
+  // Одна площа не може поливатися довше за добу: 24 по 60 хв ще вміщуються, 24 по 61 хв ні.
+  assert.deepEqual([60, 61].map((minutes) => calc([watering(60, 100, 24, { minutes })]).errors.map((e) => e.problems[0].field)), [[], ["minutes"]]);
+});
+
 test("ТЗ, розділ 6: неповний запис і нульова кількість не стають нулем і не дають NaN", () => {
   const [base] = OBJECT, clean = solved(base), blank = consumer(SHOP, null, { title: "Пункт керування, дані не введено" }), zero = consumer(27, 0, { title: "Нульова кількість" });
   const r = solved({ ...base, items: [...base.items, blank, zero] });
@@ -641,5 +661,5 @@ test("таблиць у ядрі немає, а пошкоджені дані в
 test("ядро не змінилося без нової версії методики", () => {
   const core = read(CORE), from = core.indexOf("// ЯДРО: початок"), to = core.indexOf("// ЯДРО: кінець");
   assert.ok(from > 0 && to > from);
-  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.2", "a75787c922e9eb93"]);
+  assert.deepEqual([water.METHOD_VERSION, createHash("sha256").update(core.slice(from, to)).digest("hex").slice(0, 16)], ["1.2", "2f6df6edff91bb57"]);
 });

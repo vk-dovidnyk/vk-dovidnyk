@@ -618,6 +618,27 @@ test("душові за таблицями А.4 і А.5: редакція збе
   await project.close();
 });
 
+test("попередній аудит: обидва способи душових, полив, басейн і власний споживач в одному об'єкті: проєкт, файл, форма й друк", async () => {
+  const page = await open(), nets = { ...consumer(54, null, { shifts: [shift(11, "08:00", 1), shift(8, "20:00", 1.5)] }), title: "Душові Б" };
+  const inputs = inputsOf([work(), { ...showers(12, [cycle(11, "14:00", 40, 9), cycle(8, "22:00", 60)], { q0: { tot: 0.22, hot: 0.14, cold: 0.15 } }), title: "Душові А" }, nets,
+    watering(60, 2000, 2, { norm: 4.5, minutes: 45, starts: ["05:00", "14:15"], ls: 3 }), watering(59, 300, 1, { norm: 0.5, minutes: 30, daily: false }), pool(500, { percent: 8, hours: 6, start: "21:00", fillHours: 24, peak: false }), custom(300, 12.5, 4, 7.5, { name: "Мийка тари", unit: "кг продукції", source: "Завдання, арк. 3", factor: 1.2 })], { climate: "3" });
+  await put(page, inputs);
+  const before = await screen(page), id = await saveNew(page, { project: "Способи" }), saved = await lastOf(page, id), project = await openCalculation(id);
+  same(saved.items[0].inputs, inputs); assert.deepEqual(await screen(project), before); assert.match(await bar(project), /Незбережених змін немає/);
+  // Кожен запис відкрито у формі й внесено без змін: жодне поле не загубилося.
+  for (const name of await project.locator("#entries button[aria-label^='Змінити']").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")))) { await project.getByRole("button", { name, exact: true }).click(); await project.click("#add"); }
+  same(await project.evaluate(() => host.captureInputs()), inputs); assert.deepEqual(await screen(project), before);
+  // Спосіб перемкнуто й повернуто: запис знову такий, як у збереженій редакції.
+  for (const [name, there, back] of [["Душові А", "tables", "book"], ["Душові Б", "book", "tables"]]) { await edit(project, name); for (const x of [there, back]) await project.click(`#showerHow [data-value="${x}"]`); await project.click("#add"); }
+  same(await project.evaluate(() => host.captureInputs()), inputs); assert.match(await bar(project), /Незбережених змін немає/);
+  const text = await store(project, "async (s) => { const { files } = await s.exportProject((await s.listProjects())[0].id); return files[0].blob.text(); }"), file = await P.readFile(new Blob([text]));
+  assert.equal(JSON.parse(text).formatVersion, 1); same(file.payload.revisions[0].snapshot, saved);
+  await project.evaluate(() => { window.print = () => {}; }); await project.click("#printReport"); await project.waitForFunction(() => document.getElementById("printReportRoot").textContent.length > 500);
+  const paper = await project.evaluate(() => document.getElementById("printReportRoot").textContent.replace(/\s+/g, " "));
+  for (const part of [/Душові А/, /Душові Б/, /одночасно працює 9, 40 хв/, /Спосіб розрахунку душових вибрав інженер/, /2 000 м² × 5,4 л\/м² × 2/, /Поповнення басейну/, /лише в добовому балансі/, /Мийка тари/, /Завдання, арк\. 3/]) assert.match(paper, part);
+  await project.close();
+});
+
 test("режими питомої витрати, страви, тепловтрати й прилад для стоків: збережено, відкрито, експортовано й імпортовано без змін", async () => {
   const page = await open();
   for (const [i, [specific, heat, drain]] of MODES.entries()) {

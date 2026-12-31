@@ -75,7 +75,7 @@
  #printReportRoot .eqs{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
  #printReportRoot .symbols{columns:2;column-gap:24px;font-size:8pt}#printReportRoot .symbols>div{break-inside:avoid}
  #printReportRoot .state{font-weight:700}#printReportRoot .state.ok{color:#18794e}#printReportRoot .state.warn{color:#855800}#printReportRoot .state.bad{color:#b42318}
- #printReportRoot .wide-part{page:wide}#printReportRoot .unit{break-inside:avoid}#printReportRoot .unit .unit{break-inside:auto}
+ #printReportRoot .wide-part{page:wide}#printReportRoot .table-wrap:has(+ .wide-part){break-inside:avoid}#printReportRoot .unit{break-inside:avoid}#printReportRoot .unit .unit{break-inside:auto}
  #printReportRoot .grid{border-collapse:collapse;font-size:6.6pt;line-height:1.2;break-inside:avoid}#printReportRoot .grid :is(th,td){padding:2px 2.5px;border:1px solid #9eabb3;text-align:right;overflow-wrap:normal;white-space:normal}#printReportRoot .grid th{text-align:center}#printReportRoot .grid :is(.name,.when,.unit,.base,.why){text-align:left}#printReportRoot .grid td.name{min-width:88px;overflow-wrap:anywhere}
  #printReportRoot .grid .tot{background:#fffbe3}#printReportRoot .grid .hot{background:#fff0e3}#printReportRoot .grid .cold{background:#e9f4fb}#printReportRoot .grid .sum td{font-style:italic;break-before:avoid}#printReportRoot .grid .total td{font-weight:700;border-top:1.5px solid #1b8b88}#printReportRoot .grid tr:is(.sum,.total,.pipes){break-before:avoid}#printReportRoot .grid td b{white-space:normal}
  #printReportRoot .calc{margin:3px 0;break-inside:avoid}#printReportRoot .calc-rows{width:auto;font:9pt/1.35 "STIX Two Math",Cambria,"Times New Roman",serif}#printReportRoot .calc-rows :is(th,td){padding:1px 9px 1px 0;border:0;background:none;color:#1d2d3b;font-weight:400;white-space:nowrap}#printReportRoot .calc-rows th{font:8pt/1.35 Arial,sans-serif;color:#5c6f7d}#printReportRoot .calc-rows td:nth-child(3){white-space:normal}
@@ -123,9 +123,10 @@
 <div class="field full" id="rulesHome" hidden><label for="residentialTable">Максимальні витрати житла з однією нормою</label><select autocomplete="off" id="residentialTable"><option value="A6A9">Таблиці А.6–А.9</option><option value="A5">Таблиця А.5</option></select></div></div>
 <div class="panel-head form-head"><h2 id="formTitle">Додати до розрахунку</h2></div>
 <div class="kinds" role="group" aria-label="Що додати"><button type="button" data-kind="consumer" aria-pressed="true">Споживач</button><button type="button" data-kind="showers" aria-pressed="false">Душові</button><button type="button" data-kind="watering" aria-pressed="false">Полив</button><button type="button" data-kind="pool" aria-pressed="false">Басейн</button><button type="button" data-kind="fixtures" aria-pressed="false">Прилади А.3</button></div>
+<div class="fields"><div class="field full"><label for="consumer">Тип споживача за таблицями А.1–А.3</label><select autocomplete="off" id="consumer"></select></div></div>
 <div class="fields" id="showerHowField" hidden><div class="field full"><span class="lbl" id="showerHowLabel">Душові рахувати</span><div class="seg" id="showerHow" role="group" aria-labelledby="showerHowLabel"><button type="button" data-value="book" aria-pressed="true">За довідником</button><button type="button" data-value="tables" aria-pressed="false">За таблицями А.4 і А.5</button></div><p class="hint" id="showerHowHint"></p></div></div>
 <div class="fields form" data-form="consumer">
-<div class="field full"><label for="consumer">Тип споживача за таблицями А.1 і А.2</label><select autocomplete="off" id="consumer"></select></div>
+<div class="field full" id="netTitleField" hidden><label for="netTitle">Назва, необов’язково</label><input id="netTitle" type="text" maxlength="80" placeholder="Душові" autocomplete="off"></div>
 <div class="field full own"><label for="ownName">Назва</label><input id="ownName" type="text" maxlength="120" autocomplete="off"></div>
 <div class="field own"><label for="ownUnit">Одиниця</label><input id="ownUnit" type="text" maxlength="40" value="особа" list="units" autocomplete="off"><datalist id="units"><option value="особа"><option value="працівник"><option value="кг продукції"><option value="одиниця продукції"></datalist></div>
 <div class="field own"><label for="ownTotal">Норма загальна, л</label><input autocomplete="off" id="ownTotal" type="number" min="0" step="any"></div>
@@ -261,7 +262,7 @@
 <div id="printReportRoot" aria-hidden="true"></div>
 <script src="../assets/site.js"></script>
 <script src="../assets/calc.js"></script>
-<script src="../assets/water-consumption-core.js?v=52281c6c"></script>
+<script src="../assets/water-consumption-core.js?v=4affe258"></script>
 <script src="../assets/water-consumption-report.js?v=2203334b"></script>
 <script>
 const CALC_VERSION = "0.4.0";
@@ -279,6 +280,13 @@ let drainCode = W.DRAIN;
 const WORKSHOPS = [52, 53];
 // Душова сітка за таблицями А.4 і А.5: у таблиці А.2 немає T, типово година, для якої й складено таблицю А.5.
 let lastConsumer = "", wasNets = false;
+// Один список для всього: рядки таблиць А.1 і А.2, прилади за А.3 і власний споживач. Рядки душових, басейну й поливу мають свої форми.
+const FIXTURES = "fixtures", POOL = "45", isWater = (code) => ["DAILY", "RANGE"].includes(data?.byCode.get(+code)?.type);
+const kindOf = (value) => (value === FIXTURES ? "fixtures" : value === String(W.SHOWER.code) ? "showers" : value === POOL ? "pool" : isWater(value) ? "watering" : "consumer");
+const listValue = () => ({ showers: String(W.SHOWER.code), pool: POOL, fixtures: FIXTURES, watering: $("waterCode").value })[kind];
+// Введене в іншому способі душових, окремо для кожного запису; власна тривалість; норма поливу, яку вибирає інженер; вибір «споживачам / приладам» кожного запису. Живе до закриття сторінки.
+let otherWay = new Map(), ownHours = "", ownNorm = 3, ownBasis = new Map();
+const formId = () => editing ?? `i${seq}`;
 const isNets = () => kind === "consumer" && current()?.code === W.SHOWER.code, NET_HOURS = 1;
 // Заповнює блок «Кліматичний район за місцем» у кінці сторінки: опис району й чи можна за ним рахувати.
 let climateOrigin = () => "", climateAllowed = () => true, allowClimate = () => {}, placeOf = () => null, restoreSite = () => {}, showPlace = () => {}, contextPlace = () => {}, addressPlace = () => {};
@@ -334,17 +342,27 @@ const foodReady = (f) => Number.isInteger(f.seats) && f.seats > 0 && f.m > 0 && 
 
 // Вигляд форми за вибраним видом запису.
 function showForm() {
-  for (const b of all("[data-kind]")) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
+  if (data && kind !== "consumer") $("consumer").value = listValue();
+  const nets = isNets(), shown = nets ? "showers" : kind; // душові лишаються душовими в обох способах
+  for (const b of all("[data-kind]")) b.setAttribute("aria-pressed", String(b.dataset.kind === shown));
   for (const f of all("[data-form]")) f.hidden = f.dataset.form !== kind;
   $("formTitle").textContent = editing ? "Змінити запис" : "Додати до розрахунку";
-  $("add").textContent = editing ? "Зберегти зміни" : { consumer: "Додати споживача", showers: "Додати душові", watering: "Додати полив", pool: "Додати басейн", fixtures: "Додати прилади" }[kind];
+  $("add").textContent = editing ? "Зберегти зміни" : { consumer: "Додати споживача", showers: "Додати душові", watering: "Додати полив", pool: "Додати басейн", fixtures: "Додати прилади" }[shown];
   $("cancel").hidden = !editing;
   if (!data) return;
   showRules();
-  const own = isOwn(), d = current(), food = isFood(), auto = isAuto(), shifts = !food && $("shifts").children.length > 0, nets = isNets(), hours = shifts || timed || nets || WORKSHOPS.includes(d?.code);
-  if (kind === "consumer") { wasNets = nets; if (!nets) lastConsumer = $("consumer").value; }
-  $("devicesRow").hidden = nets; $("showerHowField").hidden = !nets && kind !== "showers"; setPick("showerHow", nets ? "tables" : "book");
+  $("showerHowField").hidden = shown !== "showers"; setPick("showerHow", nets ? "tables" : "book");
   $("showerHowHint").textContent = nets ? "Як звичайний споживач: kd за таблицею А.4, максимальні витрати за таблицею А.5. Питома витрата сітки більша за 80 л/год, тому діє крайній стовпець, і це оцінка." : "Секундна витрата сітки з довідника 1990 року, за годину береться об’єм, який справді проходить, Qmax = QT.";
+  if (kind === "consumer") showConsumer(nets);
+  const water = data.byCode.get(+$("waterCode").value), wn = W.normOf(data, water.code, $("climate").value, num("waterNorm"));
+  $("waterNorm").disabled = water.type !== "RANGE";
+  if (water.type !== "RANGE") put("waterNorm", water.other[0]); else ownNorm = $("waterNorm").value;
+  $("waterHint").textContent = `Норма на одне поливання${water.type === "RANGE" ? ": від 3 до 6 л/м², вибирає інженер" : ""}.${wn.factor !== 1 ? ` Кліматичний коефіцієнт району ${fmt(wn.factor)} буде застосовано.` : ""} kd до поливу не застосовується.`;
+}
+function showConsumer(nets) {
+  const own = isOwn(), d = current(), food = isFood(), auto = isAuto(), shifts = !food && $("shifts").children.length > 0, hours = shifts || timed || nets || WORKSHOPS.includes(d?.code);
+  wasNets = nets; if (!nets) lastConsumer = $("consumer").value; if (own) ownHours = $("duration").value;
+  $("devicesRow").hidden = nets; $("netTitleField").hidden = !nets;
   $("shiftPeople").textContent = nets ? "Сіток у зміні" : "Людей у зміні"; for (const x of all("[data-shifts]")) x.hidden = nets;
   for (const x of all(".own")) x.hidden = !own;
   $("foodFields").hidden = !food; $("foodAuto").hidden = $("foodFormula").hidden = !auto; $("basisField").hidden = pick("specific") !== "each"; $("shiftBox").hidden = !shifts; $("shiftOff").hidden = !shifts;
@@ -369,20 +387,16 @@ function showForm() {
     $("foodFormula").textContent = ok ? `U = 2,2 × ${fmt(f.seats)} × ${fmt(f.m)} × ${fmt(f.hours)} × ${fmt(f.psi)} = ${fmt(W.dishes(f), 0)} страв/добу. Тривалість T також ${fmt(f.hours)} год.` : "Заповніть n, m, T та ψ. Для інших підприємств ψ має бути в межах 0,17–1,0.";
   }
   // Незвичне співвідношення приладів: лише попередження, розрахунку воно не зупиняє.
-  const x = kind === "consumer" ? readForm() : null, n = x && W.devicesOf(x), odd = n ? R.countsText({ n, events: [{ people: W.peopleOf(x) ?? 0 }], per: { hot: own ? num("ownHot") : W.normOf(data, d.code, $("climate").value, null).hot } }) : "";
+  const x = readForm(), n = W.devicesOf(x), odd = n ? R.countsText({ n, events: [{ people: W.peopleOf(x) ?? 0 }], per: { hot: own ? num("ownHot") : W.normOf(data, d.code, $("climate").value, null).hot } }) : "";
   $("devicesHint").classList.toggle("odd", !!odd);
   $("devicesHint").textContent = `${odd ? `Перевірте кількість: ${odd}. ` : ""}Умивальник із гарячою й холодною водою входить і в Nh, і в Nc, а в N — один раз. N не є сумою Nh і Nc.`;
-  const water = data.byCode.get(+$("waterCode").value), wn = W.normOf(data, water.code, $("climate").value, num("waterNorm"));
-  $("waterNorm").disabled = water.type !== "RANGE";
-  if (water.type !== "RANGE") put("waterNorm", water.other[0]); else if (!(num("waterNorm") >= 3)) put("waterNorm", 3);
-  $("waterHint").textContent = `Норма на одне поливання${water.type === "RANGE" ? ": від 3 до 6 л/м², вибирає інженер" : ""}.${wn.factor !== 1 ? ` Кліматичний коефіцієнт району ${fmt(wn.factor)} буде застосовано.` : ""} kd до поливу не застосовується.`;
 }
 
 function readForm() {
   const id = editing ?? `i${seq}`, text = (x) => $(x).value.trim();
   if (kind === "consumer") {
     const own = isOwn(), food = isAuto() ? readFood() : null, n = { tot: num("devices"), hot: num("devicesHot"), cold: num("devicesCold") }, shifts = isFood() ? [] : lines("shifts");
-    const x = { id, kind: own ? "custom" : "consumer", code: own ? null : current().code, title: "", qty: shifts.length ? null : num("qty"), hours: shifts.length || food ? null : num("duration"), start: shifts.length ? null : clockOf($("start").value), shifts, basis: editing || pick("specific") === "each" ? pick("basisOwn") : pick("specific"), n, food };
+    const x = { id, kind: own ? "custom" : "consumer", code: own ? null : current().code, title: isNets() ? text("netTitle") : "", qty: shifts.length ? null : num("qty"), hours: shifts.length || food ? null : num("duration"), start: shifts.length ? null : clockOf($("start").value), shifts, basis: editing || pick("specific") === "each" ? pick("basisOwn") : pick("specific"), n, food };
     return own ? { ...x, name: text("ownName"), unit: text("ownUnit"), total: num("ownTotal"), hot: num("ownHot"), source: text("ownSource"), factor: num("ownFactor") } : x;
   }
   if (kind === "showers") return { id, kind, title: text("showerTitle"), installed: num("showerCount"), cycles: lines("cycles"), q0: { tot: num("q0tot"), hot: num("q0hot"), cold: num("q0cold") } };
@@ -393,7 +407,7 @@ function readForm() {
 function writeForm(x) {
   kind = x.kind === "custom" ? "consumer" : x.kind;
   if (kind === "consumer") {
-    $("consumer").value = x.kind === "custom" ? OWN : String(x.code);
+    $("consumer").value = x.kind === "custom" ? OWN : String(x.code); put("netTitle", x.title);
     put("qty", x.qty); put("duration", x.hours); put("start", x.start);
     $("shifts").replaceChildren(); x.shifts.forEach(addShift);
     put("devices", x.n.tot); put("devicesHot", x.n.hot); put("devicesCold", x.n.cold); setPick("basisOwn", x.basis); timed = !!x.start || x.shifts.length > 0;
@@ -438,7 +452,7 @@ const withDraft = (x) => (editing ? items.map((y) => (y.id === editing ? x : y))
 // Друкують і зберігають те, що видно: готовий запис із форми спершу вноситься в перелік.
 function commitDraft() { const draft = draftOf(); if (draft && !draft.problem) save(); }
 function edit(id) { const x = items.find((y) => y.id === id); rest(); editing = id; writeForm(x); say("", "ok"); showForm(); render(); $("formTitle").scrollIntoView({ block: "start", behavior: "smooth" }); }
-function stopEditing() { rest(); say("", "ok"); showForm(); }
+function stopEditing() { otherWay.delete(formId()); rest(); say("", "ok"); showForm(); }
 
 function drawFixtures(counts = Object.fromEntries(all("#a3rows input").map((x) => [x.dataset.code, x.value]))) {
   $("a3rows").replaceChildren(...data.fixtures.map((f) => {
@@ -606,8 +620,10 @@ async function load() {
     $("add").disabled = $("example").disabled = true; return;
   }
   status.textContent = "";
-  const option = (value, text) => new Option(text, value);
-  $("consumer").replaceChildren(...data.consumers.filter((d) => ["A1", "A2"].includes(d.type)).map((d) => option(d.code, `${d.code}. ${d.name}`)), option(OWN, "Власний споживач: ввести норму"));
+  const option = (value, text) => new Option(text, value), rows = data.consumers.map((d) => ({ d, own: kindOf(String(d.code)) !== "consumer" })), group = (label, list) => { const x = document.createElement("optgroup"); x.label = label; x.append(...list); return x; };
+  const listed = (label, test) => group(label, rows.filter(test).map(({ d }) => option(d.code, `${d.code}. ${d.name}`)));
+  $("consumer").replaceChildren(listed("Житло, таблиця А.1", (x) => x.d.type === "A1"), listed("Споживачі, таблиця А.2", (x) => x.d.type !== "A1" && !x.own), listed("Душові, басейн і полив, таблиця А.2", (x) => x.own),
+    group("Інше", [option(OWN, "Власний споживач: ввести норму"), option(FIXTURES, "Санітарні прилади: середні витрати за таблицею А.3")]));
   $("waterCode").replaceChildren(...data.consumers.filter((d) => ["DAILY", "RANGE"].includes(d.type)).map((d) => option(d.code, d.name))); $("waterCode").value = "60";
   $("drainFixture").replaceChildren(...data.fixtures.filter((f) => f.drain > 0).map((f) => option(f.code, `${f.name}, ${fmt(f.drain)} л/с`))); $("drainFixture").value = String(drainCode);
   const names = { total_ls: "загальна або гаряча, л/с", total_m3h: "загальна або гаряча, м³/год", cold_ls: "холодна, л/с", cold_m3h: "холодна, м³/год" };
@@ -648,16 +664,29 @@ addEventListener("afterprint", () => { $("printReportRoot").innerHTML = ""; $("p
 
 /* ---------- Події ---------- */
 
-for (const b of all("[data-kind]")) b.onclick = () => { rest(); if (wasNets && (kind !== "consumer" || b.dataset.kind !== "consumer")) leaveNets(); kind = b.dataset.kind; say("", "ok"); showForm(); render(); };
-// Душові зі списку споживачів відкриваються способом за довідником; інший спосіб вибирають перемикачем.
+// «Душові» біля вже відкритих душових способу не міняє.
+for (const b of all("[data-kind]")) b.onclick = () => {
+  const next = b.dataset.kind, stay = isNets() && next === "showers";
+  rest(); say("", "ok");
+  if (!stay) { otherWay.delete(formId()); if (wasNets) clearHours(); kind = next; if (kind === "consumer") $("consumer").value = lastConsumer; }
+  showForm(); render();
+};
 const clearDevices = () => { for (const id of ["devices", "devicesHot", "devicesCold"]) put(id, ""); };
-// Список повертається до попереднього споживача: години сіток до нього не переходять.
-function leaveNets() { $("consumer").value = lastConsumer; $("shifts").replaceChildren(); put("start", ""); put("duration", ""); wasNets = false; }
-function showersFromList() { $("consumer").value = lastConsumer; kind = "showers"; touched = true; say("", "ok"); showForm(); render(); }
+// Години сіток до іншого споживача не переходять.
+function clearHours() { $("shifts").replaceChildren(); put("start", ""); put("duration", ""); wasNets = false; }
+// Стала норма іншої поверхні не заступає норми, яку інженер вибрав для зелених насаджень.
+function setWater(code) { $("waterCode").value = code; if (data.byCode.get(+code).type === "RANGE") put("waterNorm", ownNorm); }
+// Список відкриває потрібну форму. Душові відкриваються способом за довідником; інший спосіб вибирають перемикачем.
 $("consumer").onchange = () => {
-  if (current()?.code === W.SHOWER.code) { showersFromList(); return; }
-  timed = false;
-  put("duration", ""); setPick("foodHow", "auto"); put("qty", isFood() ? "" : num("qty") ?? lines("shifts")[0]?.people ?? 100);
+  const value = $("consumer").value, next = kindOf(value);
+  say("", "ok"); timed = false;
+  if (next !== "consumer") {
+    if (wasNets) clearHours();
+    if (next === "watering") setWater(value);
+    kind = next; touch(); return;
+  }
+  kind = "consumer";
+  put("duration", isOwn() ? ownHours : ""); setPick("foodHow", "auto"); put("qty", isFood() ? "" : num("qty") ?? lines("shifts")[0]?.people ?? 100);
   // Години роботи цеху до іншого споживача не переходять.
   if (wasNets || !WORKSHOPS.includes(current()?.code)) { $("shifts").replaceChildren(); put("start", ""); }
   touch();
@@ -679,28 +708,39 @@ $("q0reset").onclick = () => { for (const s of S) put(`q0${s}`, W.SHOWER.q0[s]);
 $("waterTimes").oninput = () => setStarts(); $("a3type").onchange = () => { drawFixtures(); touch(); };
 $("foodMode").onchange = () => { const f = W.FOOD[$("foodMode").value]; put("foodM", f?.m); put("foodPsi", f?.psi); touch(); };
 document.querySelector(".input-panel").addEventListener("input", (e) => { e.target.removeAttribute?.("aria-invalid"); if (data && e.target.id !== "consumer" && e.target.closest(".form")) touch(); }); // вибір споживача обробляє його власна подія change
-$("waterCode").addEventListener("change", touch);
+$("waterCode").addEventListener("change", () => { setWater($("waterCode").value); touch(); });
 $("climate").addEventListener("change", () => { say("", "ok"); if (data) showForm(); render(); });
 $("residentialTable").onchange = render; $("drainFixture").onchange = () => { drainCode = +$("drainFixture").value; render(); };
 document.addEventListener("change", (e) => { if (e.target.dataset?.clock !== undefined) e.target.value = clockOf(e.target.value) ?? ""; }, { capture: true });
 const onPick = (id, run) => { for (const b of $(id).children) b.onclick = () => { const before = pick(id); if (before === b.dataset.value) return; setPick(id, b.dataset.value); run(b.dataset.value, before); }; };
-// «Окремо для кожного» починається з того, що діяло для всіх.
+// «Окремо для кожного» починається з того, що діяло для всіх, а повернення до нього відновлює вибір, уже зроблений у записах.
 onPick("specific", (now, before) => {
-  if (now === "each") { items = items.map((x) => (x.kind === "consumer" || x.kind === "custom" ? { ...x, basis: before } : x)); setPick("basisOwn", before); }
+  const own = (x) => x.kind === "consumer" || x.kind === "custom";
+  if (before === "each") ownBasis = new Map(items.filter(own).map((x) => [x.id, x.basis]));
+  if (now === "each") { items = items.map((x) => (own(x) ? { ...x, basis: ownBasis.get(x.id) ?? before } : x)); setPick("basisOwn", ownBasis.get(editing) ?? before); }
   if (data) showForm(); render();
 });
-// Введене переходить в інший спосіб: кількість сіток і початок кожного періоду. Тривалість у кожного способу своя.
+// Введене переходить в інший спосіб: назва, кількість сіток і початок кожного періоду. Те, чого в іншому способі немає
+// (хвилини, одночасні сітки, установлені сітки й секундна витрата або години T), чекає на повернення.
 onPick("showerHow", (now) => {
+  const id = formId(), kept = otherWay.get(id) ?? {}, twin = (old, rows, i) => (old?.length === rows.length ? old[i] : old?.find((x) => x.start && x.start === rows[i].start));
   if (now === "tables") {
-    const cycles = lines("cycles"), many = cycles.length > 1;
-    kind = "consumer"; $("consumer").value = String(W.SHOWER.code); timed = false; setPick("foodHow", "auto");
-    clearDevices(); $("shifts").replaceChildren(); if (many) for (const c of cycles) addShift({ people: c.used, start: c.start, hours: NET_HOURS });
-    put("qty", many ? "" : cycles[0]?.used ?? num("showerCount")); put("start", many ? "" : cycles[0]?.start); put("duration", many ? "" : NET_HOURS);
+    const cycles = lines("cycles"), list = cycles.length ? cycles : [{ used: num("showerCount"), start: null }], hours = (i) => { const x = twin(kept.tables, list, i); return x ? x.hours : NET_HOURS; };
+    otherWay.set(id, { ...kept, book: { installed: num("showerCount"), cycles, q0: Object.fromEntries(S.map((s) => [s, num(`q0${s}`)])) } });
+    if (wasNets) clearHours();
+    kind = "consumer"; $("consumer").value = String(W.SHOWER.code); put("netTitle", $("showerTitle").value.trim()); timed = false; setPick("foodHow", "auto"); clearDevices();
+    const many = list.length > 1;
+    $("shifts").replaceChildren(); if (many) list.forEach((c, i) => addShift({ people: c.used, start: c.start, hours: hours(i) }));
+    put("qty", many ? "" : list[0].used); put("start", many ? "" : list[0].start); put("duration", many ? "" : hours(0));
   } else {
-    const shifts = lines("shifts"), all = shifts.length ? shifts : [{ people: num("qty"), start: clockOf($("start").value) }];
-    kind = "showers"; put("showerCount", Math.max(...all.map((s) => s.people ?? 0)) || ""); nets = num("showerCount") ?? nets;
-    $("cycles").replaceChildren(); for (const s of all) addCycle({ used: s.people, start: s.start });
-    leaveNets();
+    const shifts = lines("shifts"), list = shifts.length ? shifts : [{ people: num("qty"), start: clockOf($("start").value), hours: num("duration") }], book = kept.book, most = (all, key) => Math.max(0, ...all.map((x) => x[key] ?? 0)), now = most(list, "people");
+    otherWay.set(id, { ...kept, tables: list });
+    // Установлено могло бути більше сіток, ніж у користуванні: таке число лишається.
+    const spare = book && book.installed > most(book.cycles, "used") && book.installed >= now;
+    kind = "showers"; put("showerTitle", $("netTitle").value.trim()); put("showerCount", (spare ? book.installed : now) || ""); nets = num("showerCount") ?? nets;
+    for (const s of S) put(`q0${s}`, book ? book.q0[s] : W.SHOWER.q0[s]);
+    $("cycles").replaceChildren(); list.forEach((s, i) => { const x = twin(book?.cycles, list, i); addCycle({ used: s.people, start: s.start, together: x?.together <= s.people ? x.together : null, ...(x && { minutes: x.minutes }) }); });
+    clearHours();
   }
   touch();
 });
@@ -868,7 +908,7 @@ if (typeof VKProjects !== "undefined" && typeof VKWaterConsumption !== "undefine
   const host = {
     COMPARE_MODE: false, PROJECT_MODE, CALC_VERSION, METHOD_VERSION: W.METHOD_VERSION, projectSheet: null, context: projectContext, getHistory: records, sets: () => sets,
     setRecords([{ itemId, inputs: stored, saved = null }]) {
-      record = { itemId, saved };
+      record = { itemId, saved }; otherWay = new Map(); ownBasis = new Map();
       const inputs = W.upgrade(stored);
       items = JSON.parse(JSON.stringify(inputs.items)); seq = 1 + Math.max(0, ...items.map((x) => Number(/^i(\d+)$/.exec(x.id)?.[1] ?? 0)));
       $("climate").value = inputs.climate; $("residentialTable").value = inputs.residential;

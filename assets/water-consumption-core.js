@@ -240,6 +240,8 @@ const WaterConsumption = (() => {
       const given = item.starts.filter(Boolean);
       if (given.length && given.length !== item.times) bad("starts", `Поливань за добу ${item.times}, а початків указано ${given.length}. Вкажіть усі або жодного.`);
       else if (given.length > 1 && busiest(given.map((s) => ({ ...event(s, item.minutes ?? 1), n: 1 }))) > 1) bad("starts", "Поливання тієї самої площі накладаються в часі.");
+      // Без початків те саме правило: одна площа не може поливатися довше за добу.
+      else if (!given.length && whole(item.times) && item.minutes > 0 && item.times * item.minutes > DAY) bad("minutes", `Поливання не вміщуються в добу: ${item.times} по ${item.minutes} хв. Зменште кількість або тривалість.`);
       if (item.ls !== null && !positive(item.ls)) bad("ls", "Секундна витрата має бути більшою за нуль.");
     } else if (item.kind === "pool") {
       if (!positive(item.volume)) bad("volume", "Місткість має бути більшою за нуль.");

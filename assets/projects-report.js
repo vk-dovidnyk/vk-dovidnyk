@@ -397,7 +397,7 @@ body>*:not(#projectReport){display:none!important}
 #projectReport .vkr-keep{white-space:nowrap}
 #projectReport .vkr-grid{font-size:6.4pt;line-height:1.2;break-inside:avoid}#projectReport .vkr-grid :is(th,td){padding:2px 2.5px;text-align:right;overflow-wrap:normal}#projectReport .vkr-grid th{text-align:center}#projectReport .vkr-grid :is(.vkr-name,.vkr-when,.vkr-unit,.vkr-base,.vkr-why){text-align:left}#projectReport .vkr-grid td.vkr-name{min-width:84px;overflow-wrap:anywhere}
 #projectReport .vkr-grid .vkr-tot{background:#fffbe3}#projectReport .vkr-grid .vkr-hot{background:#fff0e3}#projectReport .vkr-grid .vkr-cold{background:#e9f4fb}#projectReport .vkr-grid .vkr-sum td{font-style:italic}#projectReport .vkr-grid .vkr-total td{font-weight:700;border-top:1.5px solid #1b8b88}#projectReport .vkr-grid :is(.vkr-sum,.vkr-total,.vkr-pipes){break-before:avoid}
-#projectReport .vkr-wide-part{page:vkwide}
+#projectReport .vkr-wide-part{page:vkwide}#projectReport .vkr-sheet:has(+ .vkr-wide-part){break-inside:avoid}
 #projectReport .vkr-calc{break-inside:avoid}#projectReport .vkr-calc-rows{width:auto;font:8.8pt/1.3 "STIX Two Math",Cambria,"Times New Roman",serif}#projectReport .vkr-calc-rows td{padding:1px 9px 1px 0;border:0;white-space:nowrap}#projectReport .vkr-calc-rows td:first-child{font:7.6pt/1.3 Arial,sans-serif;color:#5c6f7d}#projectReport .vkr-calc-rows td:nth-child(3){white-space:normal}
 ${Object.entries(WIDTHS).flatMap(([name, widths]) => widths.map((x, i) => `#projectReport .vkr-${name} th:nth-child(${i + 1}){width:${x}%}`)).join("")}
 #projectReport .vkr-formula{font-family:"STIX Two Math",Cambria,"Times New Roman",serif;font-size:8.6pt}
