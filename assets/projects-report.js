@@ -286,7 +286,9 @@ const VKProjectReport = (() => {
   const CAUTION = "Висновок стосується лише наведених перевірок. Результати потребують інженерної перевірки: остаточне рішення приймає проєктувальник з урахуванням умов об’єкта та чинних норм.";
 
   const labels = ({ object, system }) => [object && `об’єкт ${object}`, system && `система ${system}`].filter(Boolean).join(", ");
-  const metaOf = ({ revision, snapshot }, created) => [`Калькулятор: версія ${snapshot.calcVersion}`, `Методика: версія ${snapshot.methodVersion}`, `Редакція ${revision.number} від ${day(revision.createdAt)}`, created];
+  // Водний баланс один, тож його версії й є версіями розрахунку: незмінений запис давнішої методики новіший калькулятор зберігає з його власними числами.
+  const madeBy = (snapshot) => (CALCULATORS[snapshot.calculatorId].block ? snapshot.items[0] : snapshot);
+  const metaOf = ({ revision, snapshot }, created) => [`Калькулятор: версія ${madeBy(snapshot).calcVersion}`, `Методика: версія ${madeBy(snapshot).methodVersion}`, `Редакція ${revision.number} від ${day(revision.createdAt)}`, created];
 
   function tablePage(entry, no, created) {
     const { calculation, snapshot } = entry, { columns, rows } = snapshot.table, kit = CALCULATORS[snapshot.calculatorId];

@@ -129,7 +129,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 <script src="assets/projects.js?v=493ea09b"></script>
 <script src="assets/water-consumption-core.js?v=1865b4eb"></script>
 <script src="assets/water-consumption-report.js?v=9b408147"></script>
-<script src="assets/projects-report.js?v=0b0007e3"></script>
+<script src="assets/projects-report.js?v=414e475d"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
 // Увесь текст виводиться через textContent, тому введені чи відкриті з файла назви не стають розміткою.
@@ -742,7 +742,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
     openDialog([el("div", { className: "view" },
       el("div", { className: "actions" }, button("Назад до історії", () => showHistory(x)), isKnown(x, r) && button("Звіт PDF", () => askReport({ calculation: x, revision: r, snapshot })), button("Закрити", closeDialog)),
       el("h2", { id: "dialogTitle" }, `Редакція ${r.number}: ${x.title}`),
-      line("small", `${when(r.createdAt)} · калькулятор ${snapshot.calcVersion}, методика ${snapshot.methodVersion}. Збережені числа, без перерахунку.`),
+      line("small", `${when(r.createdAt)} · калькулятор ${(items[0]?.balance ? items[0] : snapshot).calcVersion}, методика ${(items[0]?.balance ? items[0] : snapshot).methodVersion}. Збережені числа, без перерахунку.`),
       r.comment && line("", r.comment),
       el("div", { className: "main-result" }, resultOf(snapshot.summary, x.calculatorId)),
       ...(snapshot.notices ?? []).map((text) => line("warn", text)),
