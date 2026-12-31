@@ -419,6 +419,7 @@ const WaterReport = (() => {
           : CALC("dbn", "Тепловтрати труб, формула (7), один раз на об’єкт", [["труби", "Q<sup>ht</sup>", `(${fmt(h.loss.lossK)} × ${fmt(h.loss.lengthK)} + ${fmt(h.loss.lossS)} × ${fmt(h.loss.lengthS)}) / 1000`, `${sig(h.kw)} кВт`]]),
         ...[...consumers, ...showers].filter((e) => rowOf(e).heatT > 0 || rowOf(e).heatHr > 0).map((e) => { const row = rowOf(e); return UNIT(title(e), [CALC("dbn", `Q<sup>h</sup> = 1,16 q<sup>h</sup> (t<sup>h</sup> − t<sup>c</sup>)${h.mode === "percent" ? " × (1 + K / 100)" : ", без тепловтрат труб"}, формули (5) і (6)`, [one("середня", qT, row.qT.hot, row.heatT), one("максимальна", qHr, row.qhr.hot, row.heatHr)])]); }),
         UNIT("По об’єкту, спільний розрахунок", [CALC("dbn", `Формули (5) і (6)${h.mode === "pipes" && h.kw > 0 ? ", Q<sup>ht</sup> додано один раз" : ""}`, [["середня", qT, h.average], ["максимальна", qHr, h.hour]].map(([label, name, x]) => x.q > 0 && [label, name, `1,16 × ${sig(x.q)} × ${t}${k}${h.mode === "pipes" && h.kw > 0 ? ` + ${sig(h.kw)}` : ""}`, `${fmt(x.full.winter, 3)} кВт${x.missing.length ? ", частково" : ""}`])), showers.length > 0 && P("Середня годинна стосується лише споживачів; душові входять у максимальну годинну.")]),
+        withGrid === true && UNIT("Теплове навантаження ГВП", [TABLE(heatHeads(h), heatRows(h))]),
       ]));
     }
     if (r.drain) section("Оцінка стоків", P(`${TAG.rule} <b>${DRAIN_NOTE}</b>`), TABLE(DRAIN_HEADS, drainRows(r)), drainAside(r) && P(drainAside(r)));

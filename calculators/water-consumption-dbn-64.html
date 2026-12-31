@@ -103,7 +103,7 @@
 <p><strong>Звірено 26–31.12.2026</strong> з офіційним текстом ДБН В.2.5-64:2012 зі Зміною № 1: формули (1)–(7), таблиці 1, А.1–А.9. Контрольні сценарії й 160 випадкових об’єктів збіглися з окремою програмою.</p>
 <p><strong>Відкриті питання:</strong> таблиця А.5 тепер така сама, як надрукована в ДБН. Але 25 надрукованих клітинок випадають з ряду сусідніх, як і по одній клітинці в А.7 та А.9; їх треба уточнити офіційно. У таблиці А.8 для одного мешканця надруковано підозріле 9,35 м³/год. Коли розрахунок бере такі числа, він про це попереджає.</p>
 <p><strong>Секундна витрата групових душових</strong> взята з довідника 1990 року, а не з ДБН.</p>
-<p><strong>Ще не порівняно</strong> з розрахунками реальних об’єктів.</p></div></details></div>
+<p><strong>З реальними об’єктами</strong> порівняно лише один розрахунок в Excel: рядки споживачів збіглися в межах округлення, відмінність душових пояснено іншим джерелом. Інших порівнянь ще немає.</p></div></details></div>
 <section class="panel no-print" id="projectContext" aria-label="Контекст розрахунку" hidden></section>
 <section class="panel project-bar no-print" id="projectBar" aria-label="Проєкт" hidden></section>
 <section class="panel no-print" id="projectCompare" aria-label="Порівняння з поточною версією" hidden></section>
@@ -469,7 +469,7 @@ const htmlTable = (heads, rows) => `<table class="data-table"><thead><tr>${heads
 function flowTable(rows, r) {
   return rows.map(([key, x]) => `<tr><th scope="row">${R.label(key, r || { daily: {} })}<small>${R.NAMES[key][1]}, ${R.NAMES[key][2]}</small></th>${S.map((s, i) => {
     const c = x?.[s], out = c && c.missing.some((m) => m.reason === "low" || m.reason === "high"), none = c && c.value === null, rough = c && !none && !c.missing.length && R.edged(c);
-    return `<td><span id="${FLOW_IDS[key][i]}" class="${[out && "edge", none && "none"].filter(Boolean).join(" ")}">${c ? R.value(key, c, r) : "—"}</span>${c && R.under(c) ? `<small class="${c.missing.length || rough ? "part" : ""}">${R.under(c).split(", ").map((x) => (x.startsWith("поза") ? x : `<span>${x}</span>`)).join(" ")}</small>` : ""}</td>`;
+    return `<td><span id="${FLOW_IDS[key][i]}" class="${[(out || c && c.value > 0 && R.edged(c)) && "edge", none && "none"].filter(Boolean).join(" ")}">${c ? R.value(key, c, r) : "—"}</span>${c && R.under(c) ? `<small class="${c.missing.length || rough ? "part" : ""}">${R.under(c).split(", ").map((x) => (x.startsWith("поза") ? x : `<span>${x}</span>`)).join(" ")}</small>` : ""}</td>`;
   }).join("")}</tr>`).join("");
 }
 // Вибір таблиці є лише для житла: без нього (ні в переліку, ні у формі) перемикач не показано.
@@ -518,7 +518,7 @@ function render() {
 function drawHeat(r) {
   const h = r?.heat, ok = h?.valid;
   $("heatMore").hidden = !r;
-  $("heatTable").innerHTML = ok ? htmlTable(R.heatHeads(h).slice(0, -1), R.heatRows(h).map((row) => { const note = row.at(-1); return [`${row[0]}${note ? `<small>${note.startsWith("частково") ? "частково, причину названо в застереженнях" : note}</small>` : ""}`, ...row.slice(1, -1)]; })) : r ? '<p class="sheet-note">Перевірте температуру й довжини труб.</p>' : "";
+  $("heatTable").innerHTML = ok ? htmlTable(R.heatHeads(h).slice(0, -1), R.heatRows(h).map((row) => { const note = row.at(-1); return [`${row[0]}${note ? `<small>${note.startsWith("частково") ? "частково, причину названо в застереженнях" : note}</small>` : ""}`, ...row.slice(1, -1)]; })) : r ? '<p class="sheet-note">Перевірте температуру й тепловтрати.</p>' : "";
   $("heatShort").textContent = !r ? "" : !ok ? "перевірте вихідні дані" : h.hour.full.winter === null ? "не визначено" : `${fmt(h.hour.full.winter, 1)} кВт за максимальною годинною${h.hour.missing.length ? ", частково" : ""}`;
 }
 function drawDrain(r) {
