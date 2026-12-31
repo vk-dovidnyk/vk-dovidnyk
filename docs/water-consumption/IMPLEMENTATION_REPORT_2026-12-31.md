@@ -431,13 +431,13 @@ Firefox і WebKit запускаються лише на GitHub. Підсумо�
 
 | Файл | Рядок | Було | Стало |
 |---|---|---|---|
-| `calculators/water-pressure.html` | 958 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
-| `calculators/sewer-hydraulics.html` | 158 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
-| `calculators/roof-runoff.html` | 209 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
-| `calculators/pe-pipe-bending.html` | 123 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
-| `calculators/surface-drainage.html` | 81 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
+| `calculators/water-pressure.html` | 964 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
+| `calculators/sewer-hydraulics.html` | 164 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
+| `calculators/roof-runoff.html` | 214 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
+| `calculators/pe-pipe-bending.html` | 127 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
+| `calculators/surface-drainage.html` | 87 | `projects.js?v=e4521751` | `projects.js?v=a5931950` |
 
-Перевірити самому: `git diff -U0 491bf4b -- calculators/water-pressure.html calculators/sewer-hydraulics.html calculators/roof-runoff.html calculators/pe-pipe-bending.html calculators/surface-drainage.html`.
+Порівняно з опублікованим сайтом, коміт `9998e65`. Перевірити самому: `git diff -U0 9998e65 -- calculators/water-pressure.html calculators/sewer-hydraulics.html calculators/roof-runoff.html calculators/pe-pipe-bending.html calculators/surface-drainage.html`.
 
 **Що підтверджує незмінну поведінку.**
 
@@ -536,4 +536,11 @@ Firefox і WebKit запускаються лише на GitHub. Підсумо�
 
 У Firefox і WebKit по одному тесту в наборах «Вибір проєкту й об'єкта» та «PDF-звіт проєкту» пропущено: вони створюють справжній PDF-файл, а це вміє лише Chromium. Так було й до цієї роботи, у PR 40 цих тестів не змінено. Жодного тесту не послаблено й не вилучено. Один тест попереднього аудиту перевіряв, що після закриття сторінки другий спосіб душових стає типовим; тепер він перевіряє протилежне, бо цього вимагає зауваження 2.
 
-Після цього коміту змінено лише цей звіт. Стан перевірок останнього коміту записано в описі [PR 40](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/40).
+Після цього коміту змінено лише цей звіт і зроблено узгодження з розділу 14.4. Стан перевірок останнього коміту записано в описі [PR 40](https://github.com/vk-dovidnyk/vk-dovidnyk/pull/40).
+
+### 14.4. Узгодження з опублікованим сайтом
+
+31.12.2026 опубліковано PR 42 (підготовка сайту до пошуку Google), і його зміни підтягнуто в PR 40 без конфліктів. Числа й код розрахунку це не зачіпає. Додатково:
+
+- у блоці «Що рахує калькулятор» на сторінці водоспоживання додано два речення про можливості 0.4.0: спрощену оцінку стоків і крайній стовпець таблиці А.5 як оцінку; решту погодженого тексту не змінено;
+- у `sitemap.xml` оновлено дату для `about.html` і `projects.html`.
