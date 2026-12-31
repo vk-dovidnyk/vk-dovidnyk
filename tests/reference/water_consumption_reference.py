@@ -479,6 +479,36 @@ def boundary():
     return cases
 
 
+# ---------- Знеособлений об'єкт за розрахунком власника в Excel ----------
+# Кількості, норми, T і прилади перенесено з книги. Години початку змін у ній не вказані: 08:00 і 20:00 тут є припущенням.
+def post(i, title, code, qty, hours, start, n):
+    return dict(id=f"p{i}", kind="consumer", title=title, code=code, qty=qty, hours=hours, start=start, shifts=[], basis="U", n=dict(zip(S, n)), food=None)
+
+
+def works(meals, timed):
+    """Активні позиції книги. meals: кількість страв введено (own) чи пораховано за приміткою 6 до таблиці А.2 (auto); timed: з годинами роботи чи без них."""
+    at = lambda x: x if timed else None
+    halls = [post(9, "Їдальня, обідній зал", 29, 898, 24, None, (200, 200, 200)), post(10, "Їдальня, страви на реалізацію", 30, 1150, 24, None, (200, 200, 200))]
+    if meals == "auto":
+        for x in halls:
+            x["food"] = dict(seats=48, m=2, hours=24, psi=0.3)
+    return [
+        post(1, "Цех А, бригада 1, зміна 1", 52, 17, 12, at("08:00"), (7, 3, 7)), post(2, "Цех А, бригада 1, зміна 2", 52, 17, 12, at("20:00"), (7, 3, 7)),
+        post(3, "Цех А, бригада 2, зміна 1", 52, 25, 12, at("08:00"), (7, 3, 7)), post(4, "Цех А, бригада 2, зміна 2", 52, 24, 12, at("20:00"), (7, 3, 7)),
+        post(5, "Цех Б, зміна 1", 52, 69, 12, at("08:00"), (22, 15, 22)), post(6, "Цех Б, зміна 2", 52, 69, 12, at("20:00"), (22, 15, 22)),
+        post(7, "Цех Б, 8 годин", 52, 25, 8, at("08:00"), (7, 5, 7)), post(8, "Офіс", 27, 50, 8, at("08:00"), (19, 12, 19)), *halls,
+        {**nets(11, (at("20:00"), 45), n=11), "id": "p11", "title": "Душові"},
+        post(12, "Пункт керування", 52, 16, 12, at("08:00"), (2, 1, 2)), post(14, "Адміністрація окремої будівлі", 27, 2, 8, at("08:00"), (2, 1, 2)),
+        post(15, "Цех окремої будівлі", 52, 3, 8, at("08:00"), (2, 1, 2)), post(16, "Цілодобовий пост", 52, 2, 24, None, (5, 3, 2)),
+    ]
+
+
+def works_cases():
+    heat = dict(winter=5, summer=None, hot=60, loss="percent", percent=10, lossK=11, lossS=7, lengthK=0, lengthS=0)  # як у книзі: 60 °С і 10 %
+    return [dict(name=f"{specific}, {meals}, {'з годинами роботи' if timed else 'без годин роботи'}", climate="1", residential="A6A9", specific=specific, meals=meals, timed=timed, drain=8, heat=heat, items=works(meals, timed))
+            for specific in ("U", "N") for meals in ("own", "auto") for timed in (True, False)]
+
+
 if __name__ == "__main__":
     named = boundary()
     cases = []
@@ -488,10 +518,15 @@ if __name__ == "__main__":
     cases = [options(case) for case in cases]
     with Pool() as pool:  # перебір іде паралельно, порядок об'єктів той самий
         cases = [{**case, "expected": x, "more": more} for case, (x, more) in zip(cases, pool.map(answer, cases, 4))]
+        objects = works_cases()
+        objects = [{**case, "expected": x, "more": more} for case, (x, more) in zip(objects, pool.map(answer, objects, 1))]
     with open("tests/data/water-consumption-reference.json", "w", encoding="utf-8") as out:
         out.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cases) + "\n]\n")
     with open("tests/data/water-consumption-boundary.json", "w", encoding="utf-8") as out:
         out.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in named) + "\n]\n")
+    with open("tests/data/water-consumption-object.json", "w", encoding="utf-8") as out:
+        out.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in objects) + "\n]\n")
+    print(len(objects), "варіантів знеособленого об'єкта")
     print(len(named), "граничних прикладів збіглися з ручними відповідями")
     known = sum(v[0] is not None and not v[1] for c in cases for d in c["expected"].values() for v in d.values())
     print(len(cases), "об'єктів,", known, "повних чисел")

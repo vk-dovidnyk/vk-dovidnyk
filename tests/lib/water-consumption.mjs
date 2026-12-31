@@ -25,4 +25,7 @@ export const showers = (installed, cycles, more = {}) => ({ id: next(), kind: "s
 export const watering = (code, area, times, more = {}) => ({ id: next(), kind: "watering", title: "", code, area, norm: 3, times, minutes: null, starts: [], daily: true, peak: true, ls: null, ...more });
 export const pool = (volume, more = {}) => ({ id: next(), kind: "pool", title: "", volume, percent: 10, hours: 8, start: null, daily: true, peak: true, ls: null, fillHours: null, ...more });
 export const fixtures = (building, counts) => ({ id: next(), kind: "fixtures", title: "", building, counts });
-export const calc = (items, { climate = "2", residential = "A6A9", heat = null } = {}) => water.calculate({ climate: climate && { row: climate }, residential, heat, items }, data);
+// Без specific діє основа, указана в самому записі (basis), як у режимі «окремо для кожного споживача».
+export const calc = (items, { climate = "2", residential = "A6A9", heat = null, specific = "each", drain = null } = {}) => water.calculate({ climate: climate && { row: climate }, residential, specific, heat, drain, items }, data);
+// Об'єкт із файла очікуваних значень: усі поля вихідних даних, як їх отримала незалежна програма.
+export const solved = ({ climate, residential, specific = "each", heat = null, drain = null, items }) => calc(items, { climate, residential, specific, heat, drain });
