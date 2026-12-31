@@ -149,6 +149,103 @@ test("вибір для проєкту: без запиту режиму нем�
   assert.deepEqual([...hosts], []);
 });
 
+// Очікуване пораховано тут окремо від сторінки: прямо з файлів таблиць, відстань за теоремою косинусів.
+function csv(file) {
+  const [head, ...rows] = readFileSync(new URL("data/library/" + file, root), "utf8").replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean).map((x) => [...x.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1] ?? m[2]));
+  return rows.map((r) => Object.fromEntries(head.map((h, k) => [h, r[k]])));
+}
+const PLACES = csv("geography/katottg-places.csv"), RAIN = csv("normative/dbn-v2-5-75-tables-a1-a9-rainfall.csv"), T29 = csv("normative/dstu-n-b-v1-1-27-table-29-precipitation.csv"), SNOW = csv("normative/dstu-n-b-v1-1-27-table-29-snow-cover.csv"), LINKS29 = csv("geography/dstu27-katottg.csv");
+const ua = (x) => String(x === "—" ? x : Number(x)).replace(".", ",");
+const station = (r) => { const l = LINKS29.find((x) => x.name === r.name && x.region === r.region), at = PLACES.find((x) => x.code === l?.katottg_code); return { ...r, lat: at?.lat ?? "", lon: at?.lon ?? "" }; };
+const TABLES = {
+  "rain-a1": [RAIN.filter((r) => r.q20_l_s_ha && r.n1), (r) => [`q₂₀ = ${ua(r.q20_l_s_ha)} л/(с·га)`, `n₁ = ${ua(r.n1)}; n₂ = ${ua(r.n2)}`, `n₃ = ${ua(r.n3)}; n₄ = ${ua(r.n4)}`]],
+  "rain-a9": [RAIN.filter((r) => Number(r.a9_max_mm_day) > 0), (r) => ["Добові опади:", `${ua(r.a9_max_mm_day)} мм`]],
+  precipitation: [T29.filter((r) => r.year_mm).map(station), (r) => ["Опади за рік:", `${ua(r.year_mm)} мм`]],
+  "snow-days": [SNOW.map(station), (r) => ["Дні зі снігом:", `січень ${ua(r.m1_days)}, лютий ${ua(r.m2_days)},`, `березень ${ua(r.m3_days)}`]]
+};
+function expected(table, code) {
+  const rad = Math.PI / 180, own = PLACES.find((x) => x.code === code), [rows, lines] = TABLES[table], lat = own.lat * rad, lon = own.lon * rad;
+  return rows.filter((r) => r.lat !== "").map((r) => ({ r, km: 6371 * Math.acos(Math.min(1, Math.sin(lat) * Math.sin(r.lat * rad) + Math.cos(lat) * Math.cos(r.lat * rad) * Math.cos(lon - r.lon * rad))) }))
+    .sort((a, b) => a.km - b.km).slice(0, 2).map(({ r, km }) => [`${r.current_name && r.current_name !== r.name ? `${r.name} (${r.current_name})` : r.name}, ${km < 10 ? km.toFixed(1).replace(".", ",") : Math.round(km)} км`, ...lines(r)].join("\n"));
+}
+const LABELS = "#map .leaflet-tooltip:not(.zone-name)", MARKS = '#map path[stroke="#b93a0b"]';
+const labels = async (page) => (await page.locator(LABELS).allInnerTexts()).map((x) => x.trim());
+// Leaflet прибирає старий підпис за частку секунди, тому чекаємо, доки лишиться два нових.
+const fresh = (page, old = []) => page.waitForFunction(([x, y]) => { const now = [...document.querySelectorAll(x)].map((e) => e.innerText.trim()); return now.length === 2 && now.join() !== y; }, [LABELS, old.join()]);
+const none = (page) => page.waitForFunction((x) => !document.querySelector(x), LABELS);
+const drawn = async (page) => ({ lines: await page.locator(`${MARKS}[stroke-dasharray]`).count(), markers: await page.locator(`${MARKS}:not([stroke-dasharray])`).count() });
+const code = (page) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("place");
+
+async function inPlace(page, note) {
+  const bad = await page.evaluate(([marks, tips]) => {
+    const all = (x) => [...document.querySelectorAll(x)].map((e) => e.getBoundingClientRect()), map = document.getElementById("map").getBoundingClientRect(), t = all(tips), m = all(marks), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    return [[...t, ...m].some((b) => b.left < map.left || b.right > map.right || b.top < map.top || b.bottom > map.bottom), hit(t[0], t[1]), t.some((a) => m.some((b) => hit(a, b)))];
+  }, [`${MARKS}:not([stroke-dasharray])`, LABELS]);
+  assert.deepEqual(bad, [false, false, false], `усе в межах карти, підписи нічого не закривають: ${note}`);
+}
+
+test("даних для пункту немає: два найближчі пункти, де вони є, зі значеннями; кожна таблиця; 390 і 1366", async () => {
+  for (const width of [390, 1366]) {
+    const page = await open();
+    await page.setViewportSize({ width, height: 844 });
+    assert.deepEqual([await labels(page), await drawn(page)], [[], { lines: 0, markers: 0 }], "до вибору нічого не показано");
+    let old = [];
+    for (const [query, name] of [["Галич, Івано", "Галич"], ["Східниця, Львівська", "Східниця"], ["Квасово, Закарпатська", "Квасово"]]) {
+      await find(page, query, name);
+      await fresh(page, old);
+      old = await labels(page);
+      assert.deepEqual(old, expected("rain-a1", code(page)), `${name}, ${width}`);
+      assert.deepEqual(await drawn(page), { lines: 2, markers: 3 }, name);
+      await inPlace(page, `${name}, ${width}`);
+    }
+    for (const table of ["rain-a9", "precipitation", "snow-days", "rain-a1"]) {
+      await page.selectOption("#points", table);
+      await fresh(page, old);
+      old = await labels(page);
+      assert.deepEqual(old, expected(table, code(page)), `${table}, ${width}`);
+      assert.deepEqual(await drawn(page), { lines: 2, markers: 3 }, table);
+      await inPlace(page, `${table}, ${width}`);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.close();
+  }
+});
+
+test("дані для пункту є: сусідів немає; профіль, картка й точка будівництва без змін", async () => {
+  const page = await open();
+  await page.selectOption("#points", "rain-a1");
+  await find(page, "Галич, Івано", "Галич");
+  await fresh(page);
+  const profile = () => page.evaluate(async (x) => JSON.stringify(await VKPlaces.profile(x)), code(page));
+  const before = await profile(), card = await page.locator("#place [data-trait]").allInnerTexts(), address = page.url();
+  assert.equal(await page.locator("#place input:checked").count(), 0, "значення сусіда само не вибирається");
+  assert.doesNotMatch(address, /set=/);
+  await find(page, "Ужгород", "Ужгород");
+  await none(page);
+  assert.deepEqual(await drawn(page), { lines: 0, markers: 1 }, "Ужгород є в таблиці А.1");
+  await find(page, "Галич, Івано", "Галич");
+  await fresh(page);
+  assert.deepEqual([await profile(), await page.locator("#place [data-trait]").allInnerTexts(), page.url()], [before, card, address]);
+  // Натиснута точка будівництва працює як раніше: точка, її пункт і одна лінія між ними.
+  const box = await page.locator("#map").boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + 20);
+  await page.waitForFunction(() => document.getElementById("place").textContent.includes("Точка будівництва:"));
+  await none(page);
+  assert.equal((await drawn(page)).lines, 1);
+  await page.selectOption("#points", "snow-days");
+  await page.waitForFunction(() => document.getElementById("legend").textContent.includes("таблиці 29"));
+  assert.deepEqual([await labels(page), (await drawn(page)).lines], [[], 1]);
+});
+
+test("пункт без координат: карта лишається на місці, сусідів не вигадано", async () => {
+  const page = await open(), lost = PLACES.find((x) => "MXC".includes(x.category) && x.lat === "");
+  const view = () => page.locator(".zone-name").evaluateAll((all) => all.map((x) => x.getBoundingClientRect().x));
+  const before = await view();
+  await page.evaluate((x) => { location.hash = `place=${x}`; }, lost.code);
+  await shown(page, lost.name);
+  assert.deepEqual([await labels(page), await drawn(page), await view()], [[], { lines: 0, markers: 0 }, before]);
+});
+
 test("збій завантаження: пояснення замість порожньої сторінки, значення не вигадано", async () => {
   broken = /arch-climate-zones/;
   const page = await context.newPage();
