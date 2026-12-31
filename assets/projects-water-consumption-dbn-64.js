@@ -9,7 +9,9 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
 
   // Зміни калькулятора після 0.2.0, від яких можуть змінитися числа або висновки. Нові записи додавати в кінець.
   const VERSION_CHANGES = [
-    { calcVersion: "0.3.0", methodVersion: "1.1", text: "Теплове навантаження рахується для однієї температури холодної води. Число для неопалювального періоду прибрано: ДБН В.2.5-64:2012 його не вимагає. Решту формул не змінено." }
+    { calcVersion: "0.3.0", methodVersion: "1.1", text: "Теплове навантаження рахується для однієї температури холодної води. Число для неопалювального періоду прибрано: ДБН В.2.5-64:2012 його не вимагає. Решту формул не змінено." },
+    { calcVersion: "0.4.0", methodVersion: "1.2", text: "Питому витрату можна віднести до споживачів або до приладів, а рядок таблиці А.5 завжди береться за кількістю приладів. Поза межами 4–80 л/год береться крайній стовпець таблиці А.5. Для групових душових Qmax = QT, без kd. Додано вибір температури гарячої води, тепловтрати відсотком, оцінку стоків і зведену таблицю." },
+    { calcVersion: "0.4.0", methodVersion: "1.2", text: "Набір даних 2: п’ять клітинок таблиці А.5 замінено на надруковані в ДБН В.2.5-64:2012 зі Зміною № 1 (5,58; 34,5; 64,2; 73,8; 395 замість 4,58; 35,4; 62,4; 72,8; 393)." }
   ];
 
   /* ---------- Джерела: ID → [вид, назва, видання, пункт або таблиця, адреса] ---------- */
@@ -17,7 +19,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   const CARD = "https://e-construction.gov.ua/laws_detail/3874234926928758701";
   const dbn64 = (clause) => ["norm", "ДБН В.2.5-64:2012 «Внутрішній водопровід та каналізація»", "2012, зі Зміною № 1", clause, CARD];
   const REFERENCES = {
-    "dbn64-5": dbn64("розділ 5"), "dbn64-5.2": dbn64("п. 5.2"), "dbn64-5.3": dbn64("п. 5.3"), "dbn64-15.2": dbn64("п. 15.2"), "dbn64-t1": dbn64("таблиця 1"), "dbn64-a1-a2": dbn64("таблиці А.1 і А.2"), "dbn64-a3": dbn64("таблиця А.3"),
+    "dbn64-5": dbn64("розділ 5"), "dbn64-5.2": dbn64("п. 5.2"), "dbn64-5.3": dbn64("п. 5.3"), "dbn64-5.4": dbn64("п. 5.4"), "dbn64-15.2": dbn64("п. 15.2"), "dbn64-t1": dbn64("таблиця 1"), "dbn64-a1-a2": dbn64("таблиці А.1 і А.2"), "dbn64-a3": dbn64("таблиця А.3"),
     "dbn64-a4": dbn64("таблиця А.4"), "dbn64-a5": dbn64("таблиця А.5"), "dbn64-a5-a9": dbn64("таблиці А.5–А.9"),
     "showers-1990": ["handbook", "Внутренние санитарно-технические устройства. Ч. 2: Водопровод и канализация / под ред. И. Г. Староверова, Ю. И. Шиллера", "Стройиздат, 1990", "табл. 2.1, с. 6; табл. 2.2, рядок 33, с. 10; с. 15: тривалість 45 хв після зміни та приклад роботи душових сіток; довідкове джерело, не чинна норма", ""],
     "dbn39-k": ["norm", "ДБН В.2.5-39:2008 «Теплові мережі»", "2008", "додаток К, довідково", ""],
@@ -25,14 +27,14 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   };
   // Застереження → на що воно спирається. Решта є власними поясненнями калькулятора.
   const CHECK_REFERENCES = {
-    low: ["dbn64-a5"], high: ["dbn64-a5"], cell: ["dbn64-a5-a9"], below150: ["dbn64-a5-a9"], between: ["dbn64-a5-a9"], method: ["dbn64-5.2", "dbn64-a5-a9"], ownT: ["dbn64-a1-a2"], mixed: ["dbn64-a5-a9"], boundDaily: ["dbn64-a4"], own: ["user"], showerSecond: ["showers-1990"], showerTime: ["showers-1990"],
+    low: ["dbn64-a5"], high: ["dbn64-a5"], edgeLow: ["dbn64-a5"], edgeHigh: ["dbn64-a5"], floor: ["dbn64-a5-a9"], noDevices: ["dbn64-5.2"], homeDevices: ["dbn64-5.2", "dbn64-a5-a9"], counts: ["dbn64-5.2"], showerDay: ["dbn64-a4"], hot: ["dbn64-5.3"], cell: ["dbn64-a5-a9"], below150: ["dbn64-a5-a9"], between: ["dbn64-a5-a9"], method: ["dbn64-5.2", "dbn64-a5-a9"], ownT: ["dbn64-a1-a2"], mixed: ["dbn64-a5-a9"], boundDaily: ["dbn64-a4"], own: ["user"], showerSecond: ["showers-1990"], showerTime: ["showers-1990"],
     double: ["dbn64-a1-a2"], showersApart: ["dbn64-a1-a2"], tanks: ["dbn64-15.2"], doubleA3: ["dbn64-a3"], daily: ["dbn64-a4"], loss: ["dbn64-5.3"], cold: ["dbn39-k"], circulation: ["dbn64-5.2"]
   };
   const sourceOf = (ids) => ids.map((id) => { const [, title, , clause] = REFERENCES[id]; return [title, clause].filter(Boolean).join(", "); }).join("; ") || "Пояснення калькулятора, не норма";
 
   /* ---------- Паспорти методики. Паспорт випущеної версії не редагувати, нову версію додавати поруч ---------- */
 
-  // Повний текст: calculators/data/water-consumption/METHOD_1.0.md і METHOD_1.1.md.
+  // Повний текст: calculators/data/water-consumption/METHOD_1.0.md, METHOD_1.1.md і METHOD_1.2.md.
   const formula = (id, text, number, reference) => ({ id, text, number, reference }), symbol = (name, meaning, unit = "") => ({ symbol: name, meaning, unit });
   const METHODS = {
     "1.0": {
@@ -61,6 +63,23 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
     }
   };
   METHODS["1.1"] = { ...METHODS["1.0"], normsCheckedAt: "2026-12-30", limitations: [...METHODS["1.0"].limitations, "Теплове навантаження рахується для однієї температури холодної води. Її вводить користувач; типові 5 °С є довідковими, ДБН В.2.5-64 їх не встановлює."] };
+  METHODS["1.2"] = {
+    normsCheckedAt: "2026-12-31", scope: METHODS["1.0"].scope,
+    limitations: [
+      ...METHODS["1.0"].limitations.slice(0, 4),
+      "Питому витрату віднесено до споживачів U або до приладів N за вибором користувача; за тією самою основою береться kd. Рядок таблиці А.5 завжди вибрано за кількістю приладів N, Nh, Nc, а без них прийнято N = U за п. 5.2.",
+      "Якщо питома витрата менша за 4 або більша за 80 л/год, узято крайній стовпець таблиці А.5. Це правило калькулятора, а не вимога ДБН; результат є оцінкою. Якщо табличне число нижче за середню витрату, прийнято середню як нижню межу оцінки. Між рядками й стовпцями таблиць взято лінійну інтерполяцію, у нормі її не описано.",
+      METHODS["1.0"].limitations[5], "Для групових душових у калькуляторі прийнято Qmax = QT; це окреме правило калькулятора.", METHODS["1.0"].limitations[6], METHODS["1.1"].limitations.at(-1),
+      "Температуру гарячої води вводить користувач, у формулах ДБН стоїть 55 °С. Тепловтрати труб враховано одним способом: за довжинами, формула (7), або відсотком. Відсоток є проєктним припущенням, а не формулою ДБН.",
+      "Сума рядків зведеної таблиці є довідковою: максимуми окремих груп можуть виникати в різний час. Головним є спільний розрахунок об’єкта.",
+      "Оцінка стоків спрощена: максимальна секундна витрата води плюс один прилад із найбільшим стоком за таблицею А.3. Вона не замінює розрахунку каналізаційного стояка за п. 5.4."
+    ],
+    formulas: [
+      ...METHODS["1.0"].formulas.slice(0, 4), formula("heat-5", "Q^{h}_{T} = 1,16 q^{h}_{T} (t^{h} − t^{c}) + Q^{ht}", "(5)", "dbn64-5.3"), formula("heat-6", "Q^{h}_{hr} = 1,16 q^{h}_{hr} (t^{h} − t^{c}) + Q^{ht}", "(6)", "dbn64-5.3"), METHODS["1.0"].formulas[6],
+      formula("heat-percent", "Q^{h} = 1,16 q^{h} (t^{h} − t^{c}) (1 + K_{тп}/100)", "", "user"), formula("tables-1.2", "q_{hr}, q = f(питома витрата, N)", "", "dbn64-a5-a9"), formula("showers-day", "Q_{max} = Q_{T} для групових душових", "", "dbn64-a1-a2"), formula("drain", "q^{s}_{оц} = q^{tot} + q_{0}^{s}", "", "dbn64-5.4")
+    ],
+    symbols: [...METHODS["1.0"].symbols, symbol("t^{h}", "температура гарячої води; у формулах ДБН 55", "°С"), symbol("K_{тп}", "тепловтрати труб, прийнятий відсоток", "%"), symbol("q^{s}_{оц}", "спрощена оцінка максимальної секундної витрати стоків об’єкта", "л/с"), symbol("q_{0}^{s}", "найбільший стік від приладу за таблицею А.3", "л/с")]
+  };
 
   /* ---------- Величини, стани, набори ---------- */
 
@@ -83,7 +102,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   const STATES = { unfilled: "Розрахунок не заповнено" };
   const LEVELS = { bad: "Увага", warn: "Перевірте", info: "Пояснення" };
   const NONE = "не визначено", TITLE = "Водний баланс об’єкта";
-  const three = (r, id) => { const cells = FLOWS[id][2](r); return S.map((s) => R.value(id, cells[s]) + (cells[s].value !== null && cells[s].missing.length ? " (частково)" : "")).join(" / "); };
+  const three = (r, id) => { const cells = FLOWS[id][2](r); return S.map((s) => R.value(id, cells[s], r) + (cells[s].value !== null && cells[s].missing.length ? " (частково)" : "")).join(" / "); };
   const heatText = (r) => (r.heat.valid ? Object.values(HEAT).map(([, at]) => at(r.heat).winter).map((x) => (x === null ? NONE : R.fmt(x, 3))).join(" / ") : NONE);
   // Повторне застереження того самого виду має власний номер, щоб порівняння зіставляло їх по одному.
   function checksOf(notes) {
@@ -110,7 +129,8 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
         ["Кліматичний район", shot.climate.text], ...(site ? [["Місце, для якого взято норми", site.name], ["Код КАТОТТГ", site.code]] : []), ["Житло", residential],
         ...entries.map((e, i) => [`${i + 1}. ${e.name}`, R.describe(e)]),
         ...Object.entries(FLOWS).map(([id, [name, unit]]) => [`${name}, ${unit}: загальна / гаряча / холодна`, three(r, id)]),
-        ["Температура холодної води, °С", R.fmt(r.heat.t.winter)], ["Тепло за середньою / максимальною годинною, кВт", heatText(r)]
+        ["Температура холодної води, °С", R.fmt(r.heat.t.winter)], ["Температура гарячої води, °С", R.fmt(r.heat.hot)], ["Тепловтрати труб", r.heat.mode === "percent" ? `${R.fmt(r.heat.percent)} % від тепла на нагрівання, проєктне припущення` : `за довжиною труб, формула (7): ${R.fmt(r.heat.kw, 3)} кВт`],
+        ...(r.drain ? [["Оцінка стоків, л/с", `${r.drain.ls === null ? NONE : R.fmt(r.drain.ls, 3)}. ${R.DRAIN_NOTE}`]] : []), ["Тепло за середньою / максимальною годинною, кВт", heatText(r)]
       ],
       ...extra, sources: R.sources(shot)
     };
@@ -132,7 +152,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   // Головне: три загальні максимуми. Неповне число назване неповним, а невідоме лишається «не визначено».
   function summaryOf(items) {
     const count = (state) => items.filter((x) => x.state === state).length, [item] = items;
-    const values = item?.balance ? ["Qmax", "qhr", "q"].map((id) => { const cell = FLOWS[id][2](item.balance).tot, none = cell.value === null; return { key: id, label: id + (!none && cell.missing.length ? ", неповна" : ""), text: R.value(id, cell), unit: none ? "" : FLOWS[id][1] }; }) : [];
+    const values = item?.balance ? ["Qmax", "qhr", "q"].map((id) => { const cell = FLOWS[id][2](item.balance).tot, none = cell.value === null; return { key: id, label: id + (!none && cell.missing.length ? ", неповна" : ""), text: R.value(id, cell, item.balance), unit: none ? "" : FLOWS[id][1] }; }) : [];
     return { itemCount: items.length, warningCount: items.length - count("passed"), partialCount: count("partial"), values };
   }
   // Чому об’єкт ще не можна зберегти редакцією. Чернетка приймає й такий.
@@ -150,7 +170,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
   const TABLE = [["Розрахунок", "", (x) => x.title], ...Object.entries(FLOWS).map(([id, [name, unit]]) => [`${name}: загальна / гаряча / холодна`, unit, (x) => x.display[id]]), ["Тепло за середньою / максимальною годинною", "кВт", (x) => x.display.heat], ["Застереження", "", remark]];
 
   const SPEC = {
-    calculatorId: "water-consumption", title: "Водоспоживання", segmentField: "objectName", dataVersion: 1, resultRequired: true, live: true, problem, reasonsOf,
+    calculatorId: "water-consumption", title: "Водоспоживання", segmentField: "objectName", dataVersion: 2, resultRequired: true, live: true, problem, reasonsOf,
     words: { one: "об’єкт", few: "об’єкти", many: "об’єктів", title: "Об’єкт", whole: "увесь водний баланс", home: "звичайного розрахунку", unchanged: "Дані розрахунку не змінилися" },
     versionChanges: VERSION_CHANGES, values: VALUES, addedLater: [], table: TABLE, toItem, toRecord, usedDatasets, summaryOf, snapshotExtras
   };
