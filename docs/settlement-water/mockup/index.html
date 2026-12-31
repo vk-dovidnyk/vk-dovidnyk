@@ -435,10 +435,11 @@ const Core = (() => {
     const wFire = direct ? fireWater : Math.max(0, fireWater + best - refill);
     const wBreak = s.tank.single && !direct ? 0.7 * avg * s.tank.repair : 0;
     const single = s.tank.single && !direct ? wFire : 0;
-    const hasTower = p.mode !== "follow", towerFire = hasTower ? 0.6 * (max / 3.6 + q1) : 0;
+    const fireUse = homes.length ? max : Math.max(...use.map((v, h) => v - ex[h]));
+    const hasTower = p.mode !== "follow", towerFire = hasTower ? 0.6 * (fireUse / 3.6 + q1) : 0;
     const flow = pump2.map((x, h) => x - use[h]);
     const transit = Math.max(...flow), transitHour = flow.indexOf(transit);
-    return { items, use, total, avg, max, min, maxHour, minHour, k: max / avg, people, onlyPlants: !homes.length, meanDay, leastHour, pump1, pump2, hours1, direct, steps, tower, tank, hasTower,
+    return { items, use, total, avg, max, min, maxHour, minHour, k: max / avg, people, onlyPlants: !homes.length, meanDay, leastHour, fireUse, pump1, pump2, hours1, direct, steps, tower, tank, hasTower,
       fire: { count, outer, q1, q: qFire, known, from: window3, need: best, refill, water: fireWater, volume: wFire, line },
       tankTotal: direct ? wFire : tank.volume + wFire + single + wBreak + s.tank.other, single, wBreak, towerFire, towerTotal: tower.volume + towerFire, transit, transitHour };
   }
