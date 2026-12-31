@@ -638,6 +638,55 @@ test("попередній аудит 4: цех, душові, полив і б�
   assert.deepEqual([60, 61].map((minutes) => calc([watering(60, 100, 24, { minutes })]).errors.map((e) => e.problems[0].field)), [[], ["minutes"]]);
 });
 
+/* ---------- Фінальний аудит: числа пораховано вручну за текстом ДБН, хід у docs/water-consumption/IMPLEMENTATION_REPORT_2026-12-31.md, розділ 11 ---------- */
+
+const all3 = (r) => ({ QT: three(r.daily.average), Qmax: three(r.daily.maximum), q: three(r.peak.second), qhr: three(r.peak.hour) });
+const exact = (r, want, text) => { const got = all3(r); assert.deepEqual(r.errors, [], text); for (const [key, list] of Object.entries(want)) list.forEach((x, i) => near(got[key][i], x, `${text}, ${key} ${S[i]}`, 1e-9)); };
+const workshop = (more = {}) => consumer(52, 100, { start: "08:00", hours: 8, ...counts(10, 10, 10), ...more }), canteen = (more = {}) => consumer(29, 400, { start: "08:00", hours: 8, ...counts(12, 12, 12), ...more });
+
+test("фінальний аудит 1: ручні приклади для загальної, гарячої й холодної: споживачам, приладам, окремо, житло, прилади А.3", () => {
+  const hot = consumer(53, 60, { start: "08:00", hours: 8, ...counts(8, 8, 8), basis: "N" });
+  // Цех: 2,5 / 1,1 / 1,4 м³ за 8 год. Споживачам: до 4 л/год, стовпець 4 рядка 10. Приладам: 31,25 / 13,75 / 17,5 л/год.
+  exact(calc([workshop()], { specific: "U" }), { QT: [2.5, 1.1, 1.4], Qmax: [3.825, 1.683, 2.142], q: [0.34, 0.34, 0.26], qhr: [0.45, 0.45, 0.34] }, "споживачам");
+  exact(calc([workshop()], { specific: "N" }), { QT: [2.5, 1.1, 1.4], Qmax: [2.925, 1.771, 2.142], q: [1.14 + 0.25 * 0.08, 0.63 + 0.875 * 0.08, 0.61 + 0.75 * 0.05], qhr: [1.54 + 0.25 * 0.11, 0.84 + 0.875 * 0.1, 0.82 + 0.75 * 0.07] }, "приладам");
+  // Гарячий цех приладам: 42,1875 / 22,5 / 19,6875 л/год, рядок 8; потім сума з цехом, який рахується споживачам.
+  exact(calc([hot]), { QT: [2.7, 1.44, 1.26], Qmax: [3.159, 2.0304, 1.9278], q: [1.2175, 0.85 + 0.08 * 2.5 / 3, 0.65375], qhr: [1.55625, 1.06 + 0.1 * 2.5 / 3, 0.830625] }, "гарячий цех");
+  exact(calc([workshop(), hot]), { QT: [5.2, 2.54, 2.66], Qmax: [6.984, 3.7134, 4.0698], q: [1.5575, 0.34 + 0.85 + 0.08 * 2.5 / 3, 0.91375], qhr: [2.00625, 0.45 + 1.06 + 0.1 * 2.5 / 3, 1.170625] }, "окремо для кожного");
+  // Житло, 100 мешканців, 285 і 115 л: А.9 між U = 96 і 104 або А.5, рядок 100, стовпці 11,875 / 4,7917 / 7,0833.
+  const home = consumer(6, 100), day = { QT: [28.5, 11.5, 17], Qmax: [41.04, 17.595, 26.01] };
+  exact(calc([home], { specific: "U" }), { ...day, q: [1.455, 0.995, 0.9], qhr: [3.175, 2.04, 1.945] }, "житло, А.9");
+  exact(calc([home], { specific: "U", residential: "A5" }), { ...day, q: [1.55 + 0.9375 * 0.17, 1.1 + 0.19 / 0.48 * 0.13, 0.97 + 0.13 * 13 / 24], qhr: [3.39 + 0.9375 * 0.4, 2.38 + 0.19 / 0.48 * 0.27, 2.11 + 0.33 * 13 / 24] }, "житло, А.5");
+  // Три мийки: 3 × (4 холодної + 6 гарячої) = 30 л/год, стовпці 10 / 6 / 4 рядка 3; добової немає.
+  const sinks = calc([fixtures("residential", { 1: 3 })]); near(sinks.average.tot.value, 0.03, "мийки, середня");
+  assert.deepEqual([three(sinks.average), three(sinks.peak.second), three(sinks.peak.hour)], [[0.03, 0.018, 0.012], [0.42, 0.3, 0.19], [0.37, 0.27, 0.17]]); assert.equal(sinks.daily.maximum.tot.value ?? null, null);
+});
+
+test("фінальний аудит 3: режим «приладам»: різне призначення, одиниці й графіки; сітки, інша основа й незмішані кількості", () => {
+  const byN = { specific: "N" }, groups = (r, hour) => r.spans.find((x) => x.from <= hour * 60 && x.to > hour * 60).groups.map((g) => [g.key, g.count.tot]);
+  const alone = { shop: { q: [1.16, 0.7, 0.6475], qhr: [1.5675, 0.9275, 0.8725] }, food: { q: [1.45, 0.82 + 0.07 / 3, 0.95 + 0.14 / 3], qhr: [2.14, 1.15 + 0.1 / 3, 1.47] } };
+  exact(calc([workshop()], byN), alone.shop, "цех"); exact(calc([canteen()], byN), alone.food, "їдальня");
+  // Працівники й страви, той самий час: у знаменнику прилади 10 + 12 = 22, а не люди й страви. 0,9125 / 0,3375 / 0,575 м³/год; 41,477 / 15,341 / 26,136 л/год.
+  const both = { q: [1.69 + 0.07 * 13 / 44, 0.92 + 0.09 * 59 / 88, 1.1 + 0.09 * 3 / 88], qhr: [2.89 + 0.16 * 13 / 44, 1.51 + 0.15 * 59 / 88, 1.88 + 0.17 * 3 / 88] };
+  let r = calc([workshop(), canteen()], byN); exact(r, { QT: [7.3, 2.7, 4.6], Qmax: [8.541, 4.131, 6.486], ...both }, "той самий час"); assert.deepEqual(groups(r, 9), [["N", 22]]);
+  exact(calc([canteen(), workshop()], byN), both, "порядок записів не впливає");
+  // Споживачам люди й страви не складаються: дві групи.
+  assert.deepEqual(groups(calc([workshop(), canteen()], { specific: "U" }), 9).map((x) => x[1]).sort(), [100, 400]);
+  // Одна зміна за одною: разом не рахуються, діє більша з двох. Перетин 12–16: разом лише в ці години.
+  r = calc([workshop(), canteen({ start: "16:00" })], byN); exact(r, alone.food, "різні години"); assert.deepEqual([groups(r, 9), groups(r, 17)], [[["N", 10]], [["N", 12]]]);
+  r = calc([workshop(), canteen({ start: "12:00" })], byN); exact(r, both, "частковий перетин"); assert.deepEqual([groups(r, 9), groups(r, 13), groups(r, 17), r.peak.second.tot.span.from, r.peak.second.tot.span.to], [[["N", 10]], [["N", 22]], [["N", 12]], 720, 960]);
+  // Той самий цех двома рядками по 50 осіб і 5 приладів.
+  exact(calc([workshop({ qty: 50, ...counts(5, 5, 5) }), workshop({ qty: 50, ...counts(5, 5, 5) })], byN), alone.shop, "два рядки");
+  // Прилади за А.3 з приладами цеху: 0,3425 м³/год на 13 приладів, між рядками 12 і 14.
+  const share = (26 + 9 / 26 - 26) / 4;
+  r = calc([workshop(), fixtures("laundry_industrial", { 1: 3 })], byN); assert.deepEqual(groups(r, 9), [["N", 13]]); near(r.peak.second.tot.value, (1.12 + 1.18) / 2 + 0.09 * share, "цех і мийки, q", 1e-9); near(r.peak.hour.tot.value, (1.59 + 1.74) / 2 + (0.13 + 0.14) / 2 * share, "цех і мийки, qhr", 1e-9);
+  // Сітки за таблицями о 12:00: окрема група, витрати додаються. В одній групі було б менше: 2,05 л/с і 5,8125 м³/год.
+  r = calc([workshop(), consumer(54, 11, { start: "12:00", hours: 1 })], byN); exact(r, { QT: [8, 4.07, 3.93], q: [2.715, 2.255, 1.9025], qhr: [7.0675, 3.8975, 3.4025] }, "сітки"); assert.deepEqual(groups(r, 12.5).map((x) => x[1]).sort(), [10, 11]);
+  // «Окремо для кожного»: цех приладам, їдальня споживачам. Різні основи не змішано.
+  r = calc([workshop({ basis: "N" }), canteen()]); exact(r, { q: [1.52, 1.06, 0.9275], qhr: [2.1675, 1.4375, 1.2725] }, "різні основи"); assert.equal(groups(r, 9).length, 2);
+  // Без кількості приладів: N = U за п. 5.2, тож у групі 10 приладів і 400 умовних.
+  r = calc([workshop(), canteen(counts(null, null, null))], byN); assert.deepEqual(groups(r, 9), [["N", 410]]);
+});
+
 test("ТЗ, розділ 6: неповний запис і нульова кількість не стають нулем і не дають NaN", () => {
   const [base] = OBJECT, clean = solved(base), blank = consumer(SHOP, null, { title: "Пункт керування, дані не введено" }), zero = consumer(27, 0, { title: "Нульова кількість" });
   const r = solved({ ...base, items: [...base.items, blank, zero] });

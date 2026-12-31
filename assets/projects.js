@@ -390,14 +390,16 @@ const VKProjects = (() => {
     if (value === null || typeof value !== "object" || Array.isArray(value)) wrong(path, "має бути запис");
     return Object.fromEntries(Object.entries(value).map(([code, n]) => /^\d{1,3}$/.test(code) ? [code, COUNT(n, `${path}.${code}`)] : wrong(`${path}.${code}`, "невідоме поле")));
   };
+  const SHIFTS = list(record({ people: MAYBE, start: nullable(CLOCK), hours: MAYBE }), 100), CYCLES = list(record({ used: MAYBE, together: MAYBE, start: nullable(CLOCK), minutes: MAYBE }), 100);
   const WATER_USER = {
-    id: ENTRY_ID, title: NAME, code: nullable(COUNT), qty: MAYBE, hours: MAYBE, start: nullable(CLOCK), shifts: list(record({ people: MAYBE, start: nullable(CLOCK), hours: MAYBE }), 100),
+    id: ENTRY_ID, title: NAME, code: nullable(COUNT), qty: MAYBE, hours: MAYBE, start: nullable(CLOCK), shifts: SHIFTS,
     basis: oneOf("U", "N"), n: FLOW_MAYBE, food: nullable(record(same("seats m hours psi", MAYBE)))
   };
+  // book і tables: параметри другого способу душових (методика 1.2), щоб після відкриття повернутися до нього без втрат. На числа не впливають.
   const WATER_ENTRY = byKind({
-    consumer: record({ kind: oneOf("consumer"), ...WATER_USER }),
+    consumer: record({ kind: oneOf("consumer"), ...WATER_USER, book: mayMiss(record({ installed: MAYBE, cycles: CYCLES, q0: FLOW_MAYBE })) }),
     custom: record({ kind: oneOf("custom"), ...WATER_USER, ...same("name unit source", TEXT), ...same("total hot factor", MAYBE) }),
-    showers: record({ kind: oneOf("showers"), id: ENTRY_ID, title: NAME, installed: MAYBE, cycles: list(record({ used: MAYBE, together: MAYBE, start: nullable(CLOCK), minutes: MAYBE }), 100), q0: FLOW_MAYBE }),
+    showers: record({ kind: oneOf("showers"), id: ENTRY_ID, title: NAME, installed: MAYBE, cycles: CYCLES, q0: FLOW_MAYBE, tables: mayMiss(record({ basis: oneOf("U", "N"), shifts: SHIFTS })) }),
     watering: record({ kind: oneOf("watering"), id: ENTRY_ID, title: NAME, code: COUNT, ...same("area norm times minutes ls", MAYBE), starts: list(CLOCK, 24), daily: BOOL, peak: BOOL }),
     pool: record({ kind: oneOf("pool"), id: ENTRY_ID, title: NAME, ...same("volume percent hours ls fillHours", MAYBE), start: nullable(CLOCK), daily: BOOL, peak: BOOL }),
     fixtures: record({ kind: oneOf("fixtures"), id: ENTRY_ID, title: NAME, building: TEXT, counts: COUNTS })
@@ -470,6 +472,7 @@ const VKProjects = (() => {
     const { inputs, balance: b, results: r, checks, state, display, rows } = item, at = where + ".balance", users = new Map(inputs.items.map((x) => [x.id, x]));
     for (const [name, x] of [["inputs.specific", inputs.specific], ["inputs.drain", inputs.drain], ["inputs.heat.hot", inputs.heat.hot], ["inputs.heat.loss", inputs.heat.loss], ["inputs.heat.percent", inputs.heat.percent], ["balance.rows", b.rows], ["balance.sum", b.sum], ["balance.drain", b.drain], ["balance.heat.hot", b.heat.hot], ["balance.heat.mode", b.heat.mode], ["balance.heat.percent", b.heat.percent], ...b.spans.flatMap((x, i) => x.groups.map((g) => [`balance.spans[${i}].groups.devices`, g.devices]))])
       if ((x !== undefined) !== modern) wrong(`${where}.${name}`, modern ? "немає обов'язкового поля" : "у цій методиці такого поля немає");
+    inputs.items.forEach((x, i) => { for (const key of ["book", "tables"]) if (x[key] !== undefined && (!modern || key === "book" && x.code !== 54)) wrong(`${where}.inputs.items[${i}].${key}`, modern ? "параметри другого способу мають лише душові" : "у цій методиці такого поля немає"); });
     if (item.data.version !== (modern ? 2 : 1)) wrong(where + ".data.version", "версія набору даних не відповідає методиці");
     const basisOf = (x) => modern && inputs.specific !== "each" ? inputs.specific : x.basis;
     // Скільки годин працює хоч одна зміна.

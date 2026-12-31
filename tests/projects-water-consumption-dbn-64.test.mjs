@@ -643,6 +643,67 @@ test("попередній аудит: обидва способи душови�
   await project.close();
 });
 
+test("фінальний аудит: параметри обох способів душових є в проєкті, файлі, чистому браузері й після перемикання, а на числа не впливають", async () => {
+  const page = await open(), how = (target, x) => target.click(`#showerHow [data-value="${x}"]`), form = (target) => target.evaluate(() => { const { id, ...x } = readForm(); return JSON.parse(JSON.stringify(x)); });
+  const rows = async (target, holder, list) => { for (const [i, x] of list.entries()) for (const [key, value] of Object.entries(x)) await target.locator(`#${holder} .shift`).nth(i).locator(`[data-field=${key}]`).fill(String(value)); };
+  // Усе введено руками у формі. А: рахується за довідником, другий спосіб має свої години. Б: рахується за таблицями, другий спосіб має свої хвилини, сітки й витрату.
+  await page.selectOption("#consumer", "54"); await page.fill("#showerTitle", "Душові А"); await page.fill("#showerCount", "12"); await page.click("#cycleAdd");
+  await rows(page, "cycles", [{ used: 11, together: 9, start: "14:00", minutes: 40 }, { used: 8, start: "22:00", minutes: 60 }]); await page.fill("#q0tot", "0.22"); await page.fill("#q0cold", "0.15");
+  await how(page, "tables"); await rows(page, "shifts", [{ hours: 1.5 }, { hours: 2 }]); await how(page, "book"); await page.click("#add");
+  await page.fill("#showerTitle", "Душові Б"); await page.fill("#showerCount", "6"); await page.locator("#cycles .mini").nth(1).click(); await rows(page, "cycles", [{ used: 5, together: 4, start: "08:00", minutes: 30 }]);
+  await how(page, "tables"); await page.fill("#duration", "3"); await page.click("#add");
+  const A = { book: { installed: 12, cycles: [{ used: 11, together: 9, start: "14:00", minutes: 40 }, { used: 8, together: null, start: "22:00", minutes: 60 }], q0: { tot: 0.22, hot: 0.14, cold: 0.15 } }, tables: { basis: "U", shifts: [{ people: 11, start: "14:00", hours: 1.5 }, { people: 8, start: "22:00", hours: 2 }] } };
+  const B = { book: { installed: 6, cycles: [{ used: 5, together: 4, start: "08:00", minutes: 30 }], q0: { tot: 0.22, hot: 0.14, cold: 0.15 } }, tables: { basis: "U", shifts: [{ people: 5, start: "08:00", hours: 3 }] } };
+  // Обидва набори запису, незалежно від того, яким способом він рахується.
+  const both = (x) => (x.kind === "showers" ? { book: { installed: x.installed, cycles: x.cycles, q0: x.q0 }, tables: x.tables } : { book: x.book, tables: { basis: x.basis, shifts: x.shifts.length ? x.shifts : [{ people: x.qty, start: x.start, hours: x.hours }] } });
+  const kept = (items) => { assert.deepEqual(items.map((x) => x.kind), ["showers", "consumer"]); same(both(items[0]), A); same(both(items[1]), B); };
+  const id = await saveNew(page, { project: "Два способи" }), saved = await lastOf(page, id), numbers = await screen(page);
+  kept(saved.items[0].inputs.items); assert.equal(saved.adapterDataVersion, 2);
+  // На числа набір другого способу не впливає: без нього результат той самий.
+  const bare = await page.evaluate((x) => { const { climate, site, ...input } = x, cut = { ...input, items: input.items.map(({ book, tables, ...y }) => y) }, run = (y) => JSON.stringify(W.calculate({ climate: { row: climate }, ...y }, data), (key, v) => (key === "item" ? undefined : v)); return [run(input) === run(cut), run(input).length]; }, saved.items[0].inputs);
+  assert.equal(bare[0], true); assert.ok(bare[1] > 1000);
+  // Повторне відкриття: кожен спосіб показує свої параметри; якщо перемкнути й повернути, незбережених змін немає.
+  const check = async (target) => {
+    assert.match(await bar(target), /Незбережених змін немає/); assert.deepEqual(await screen(target), numbers);
+    for (const [name, set, ways] of [["Душові А", A, ["tables", "book"]], ["Душові Б", B, ["book", "tables"]]]) { await edit(target, name); same(both(await form(target)), set); for (const x of ways) { await how(target, x); same(both(await form(target)), set); } assert.equal(await target.locator("#draftNote").isHidden(), true, "запис не змінено"); assert.deepEqual(await screen(target), numbers); await target.click("#add"); }
+    kept(await target.evaluate(() => host.captureInputs().items)); assert.match(await bar(target), /Незбережених змін немає/);
+  };
+  const project = await openCalculation(id); await check(project);
+  // Файл проєкту: формат 1, обидва набори всередині.
+  const text = await store(project, "async (s) => { const { files } = await s.exportProject((await s.listProjects())[0].id); return files[0].blob.text(); }"), file = JSON.parse(text);
+  assert.equal(file.formatVersion, 1); kept(file.payload.revisions[0].snapshot.items[0].inputs.items);
+  // Інший браузер, у якому довідника ще не відкривали.
+  const other = await browser.newContext({ locale: "uk-UA", viewport: { width: 1366, height: 900 } });
+  try {
+    await other.route("**/*", (route) => { const { pathname } = new URL(route.request().url()); let body = readFileSync(new URL("." + pathname, root)); if (pathname === FILE) body = body.toString().replace("VKWaterConsumption.connect(host);", "window.host = host; VKWaterConsumption.connect(host);"); return route.fulfill({ contentType: TYPES[extname(pathname)] ?? "text/plain", body }); });
+    const first = await open(PROJECTS, other), there = await store(first, "async (s, text) => { const { projects: [{ id }] } = await s.importFile(new Blob([text])); return (await s.getProject(id)).calculations[0].id; }", text), clean = await open(`${PAGE}#calculation=${there}`, other);
+    await clean.waitForSelector("#projectBar h2"); same(await lastOf(clean, there), saved); await check(clean);
+    // Спосіб змінено й збережено: нова редакція, перша та сама, а повернення знов дає початкові числа.
+    await edit(clean, "Душові А"); await how(clean, "tables"); await clean.click("#add"); await saveRevision(clean, "За таблицями");
+    await edit(clean, "Душові А"); await how(clean, "book"); await clean.click("#add"); assert.deepEqual(await screen(clean), numbers); await saveRevision(clean, "Знов за довідником");
+    const [last, middle, start] = await revisions(clean, there);
+    same(start.snapshot, saved); same(last.snapshot.items[0].results, saved.items[0].results); kept(last.snapshot.items[0].inputs.items);
+    const [x] = middle.snapshot.items[0].inputs.items; assert.equal(x.kind, "consumer"); same(both(x), A); assert.notDeepEqual(middle.snapshot.items[0].results, saved.items[0].results);
+  } finally { await other.close(); }
+  // Чернетка несе обидва набори так само.
+  await edit(project, "Душові Б"); await how(project, "book"); await project.click("#add"); await shown(project, "Чернетку записано"); await project.close();
+  const again = await openCalculation(id); await barButton(again, "Продовжити чернетку").click(); await again.waitForFunction(() => items[1]?.kind === "showers"); same(both(await again.evaluate(() => items[1])), B);
+});
+
+test("параметри другого способу мають лише душові методики 1.2: чуже, зайве або зіпсоване поле файл не відкриває", async () => {
+  const book = { installed: 12, cycles: [cycle(11, "16:00", 40, 9)], q0: { tot: 0.22, hot: 0.14, cold: 0.15 } }, tables = { basis: "N", shifts: [shift(11, "16:00", 2)] };
+  const item = itemOf([work(), { ...showers(11, [cycle(11, "16:00")]), tables }, { ...consumer(54, 11, { hours: 1 }), book }, watering(60, 2000, 2)]), at = (x) => x.inputs.items;
+  const back = await readBack(snapshotOf(structuredClone(item))); same(at(back.items[0]), at(item));
+  // Недописаний другий спосіб збережено як є: порожнє поле лишається порожнім.
+  await readBack(snapshotOf(((x) => { at(x)[1].tables.shifts[0].hours = null; at(x)[2].book.q0.tot = null; at(x)[2].book.cycles[0].minutes = null; return x; })(structuredClone(item))));
+  for (const [name, change] of Object.entries({
+    "набір за довідником у цеху": (x) => { at(x)[0].book = book; }, "набір за таблицями у споживача": (x) => { at(x)[2].tables = tables; }, "набір за довідником у душових за довідником": (x) => { at(x)[1].book = book; }, "набір у поливу": (x) => { at(x)[3].tables = tables; },
+    "невідоме поле": (x) => { at(x)[1].tables.note = "x"; }, "основа each": (x) => { at(x)[1].tables.basis = "each"; }, "години текстом": (x) => { at(x)[1].tables.shifts[0].hours = "2"; }, "час 25:00": (x) => { at(x)[2].book.cycles[0].start = "25:00"; }, "немає витрати": (x) => { delete at(x)[2].book.q0; }, "набір порожній": (x) => { at(x)[2].book = null; },
+  })) { const x = structuredClone(item); change(x); await assert.rejects(readBack(snapshotOf(x)), /Неправильні дані/, name); }
+  const [old] = JSON.parse(read(SAMPLE_11)).payload.revisions.map((x) => x.snapshot), nets = old.items[0].inputs.items.findIndex((x) => x.kind === "showers"); assert.ok(nets >= 0);
+  const x = structuredClone(old); x.items[0].inputs.items[nets].tables = tables; await assert.rejects(readBack(x), /у цій методиці такого поля немає/);
+});
+
 test("режими питомої витрати, страви, тепловтрати й прилад для стоків: збережено, відкрито, експортовано й імпортовано без змін", async () => {
   const page = await open();
   for (const [i, [specific, heat, drain]] of MODES.entries()) {
@@ -668,6 +729,9 @@ test("редакція методики 1.1 відкривається зі св
   const id = await store(first, "async (s) => { const [{ id }] = await s.listProjects(); return (await s.getProject(id)).calculations[0].id; }"), page = await openCalculation(id), text = (x) => page.evaluate((y) => document.querySelector(y).textContent.replace(/\s+/g, " "), x);
   same(await lastOf(page, id), was.snapshot);
   assert.match(await bar(page), /Незбережених змін немає/); assert.match(await text("#dailyFlows"), /16,629/);
+  // Погляд на другий спосіб душових і повернення старих чисел не чіпає.
+  await edit(page, "Групові душові"); await page.click('#showerHow [data-value="tables"]'); assert.equal(await page.locator("#draftNote").isVisible(), true); await page.click('#showerHow [data-value="book"]'); assert.equal(await page.locator("#draftNote").isVisible(), false); assert.match(await text("#dailyFlows"), /16,629/); await page.click("#add");
+  same(await page.evaluate(() => host.captureInputs()), was.snapshot.items[0].inputs); assert.match(await bar(page), /Незбережених змін немає/);
   await page.waitForSelector("#projectCompare:not([hidden])");
   assert.match(await flat(page, "#projectCompare"), /Максимальна добова, загальна, м³\/добу 16,629 15,529 /);
   assert.equal(await page.locator("[data-recalc]:visible").count(), 0, "без зміни перерахунку немає");
