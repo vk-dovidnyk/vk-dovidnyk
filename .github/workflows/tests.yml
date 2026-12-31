@@ -110,10 +110,10 @@ jobs:
         run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/library-page.test.mjs
       - name: Водоспоживання у Firefox
         if: ${{ !cancelled() }}
-        run: BROWSER=firefox node --test --test-timeout=60000 --test-force-exit tests/water-consumption.test.mjs
+        run: BROWSER=firefox node --test --test-timeout=180000 --test-force-exit tests/water-consumption.test.mjs
       - name: Водоспоживання у WebKit
         if: ${{ !cancelled() }}
-        run: BROWSER=webkit node --test --test-timeout=60000 --test-force-exit tests/water-consumption.test.mjs
+        run: BROWSER=webkit node --test --test-timeout=180000 --test-force-exit tests/water-consumption.test.mjs
       - name: Водоспоживання у проєктах у Firefox
         if: ${{ !cancelled() }}
         run: BROWSER=firefox node --test --test-timeout=240000 --test-force-exit tests/projects-water-consumption-dbn-64.test.mjs

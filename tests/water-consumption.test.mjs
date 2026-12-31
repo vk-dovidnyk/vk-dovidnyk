@@ -48,24 +48,27 @@ async function open() {
 
 test("таблиця А.5: менше 4 і понад 80 л/год видно, рівно 4 і 80 без застереження", async () => {
   const { page, errors, add } = await open();
-  const marked = () => page.locator(".flows .edge").evaluateAll((all) => all.map((x) => x.id));
+  const marked = () => page.locator(".flows .edge").evaluateAll((all) => all.map((x) => x.id)), under = (id) => page.evaluate((x) => document.getElementById(x).parentElement.querySelector("small")?.textContent ?? "", id);
   let r = await add(26, 100, 5); // 20 л / 5 год = 4 рівно; гаряча 8 / 5 = 1,6
-  assert.match(r.notes, /менша за 4 л\/год/);
+  assert.match(r.notes, /менша за 4 л\/год: прийнято стовпець 4 л\/год; це прийняте правило калькулятора, не окреме значення ДБН/);
   assert.doesNotMatch(r.notes, /загальна 4 л\/год/);
-  assert.match(r.notes, /гаряча 1,6 л\/год/);
-  assert.match(r.method, /поза межами/);
-  assert.match(await page.textContent("#edgeNote strong"), /нормою не підтверджено/);
+  assert.match(r.notes, /гаряча 1,6 л\/год, холодна 2,4 л\/год/);
+  assert.match(await page.textContent("#edgeNote strong"), /Оцінка поза межами таблиці А\.5/);
   assert.deepEqual(await marked(), ["peakHotLs", "peakColdLs", "peakHotM3h", "peakColdM3h", "minHotM3h", "minColdM3h"]); // загальна рівно 4
-  // Рішення Р4: число крайнього стовпця (1,1 л/с) є лише в довідковій частині застереження, а не в результаті.
+  // ТЗ 2.0, Р-1: число крайнього стовпця входить у результат і підписане як оцінка. Рядок 100, стовпець 4: 1,10 / 1,10 / 0,85 л/с; 2,38 / 2,38 / 1,83 м³/год.
   assert.equal(r.second, "1,1");
-  assert.equal(await page.textContent("#peakHotLs"), "не визначено");
-  assert.match(await page.textContent("#edgeNote"), /у підсумок не включено\. Лише довідково, за крайнім стовпцем 4 л\/год \(може бути завищено\): гаряча 1,1 л\/с і 2,38 м³\/год; холодна 0,85 л\/с/);
+  assert.deepEqual(await page.evaluate(() => ["peakHotLs", "peakColdLs", "peakTotalM3h", "peakHotM3h", "peakColdM3h"].map((id) => document.getElementById(id).textContent)), ["1,1", "0,85", "2,38", "2,38", "1,83"]);
+  assert.deepEqual([await under("peakTotalLs"), await under("peakHotLs")], ["", "оцінка поза А.5"]);
+  assert.match(await page.textContent("#quick"), /Поза межами А\.5/);
   r = await add(48, 10); // 360 / 3 = 120; гаряча 240 / 3 = 80 рівно
-  assert.match(r.notes, /більша за 80 л\/год.*загальна 120 л\/год/);
+  assert.match(r.notes, /більша за 80 л\/год: прийнято стовпець 80 л\/год; оцінка може бути меншою за фактичний максимум.*загальна 120 л\/год/);
   assert.deepEqual(await marked(), ["peakTotalLs", "peakTotalM3h", "minTotalM3h"]);
   assert.doesNotMatch(await page.textContent("#edgeNote"), /гаряча/);
-  assert.equal(r.second, "не визначено");
-  assert.match(await page.textContent("#quick"), /Поза межами А\.5/);
+  assert.deepEqual([r.second, r.hour], ["1,5", "2,24"]); // рядок 10, стовпець 80
+  r = await add(48, 1); // 0,12 м³/год більше за табличне? ні: рядок 1, стовпець 80 дає 0,52
+  assert.equal(r.hour, "0,52");
+  r = await add(48, 10, 0.5); // 720 л/год: середня 7,2 м³/год більша за 2,24, тож прийнято середню
+  assert.equal(r.hour, "7,2"); assert.match(r.notes, /прийнято середню/);
   r = await add(48, 10, 6); // 60, 40 і 20 л/год: усе в межах таблиці
   assert.doesNotMatch(r.notes, /менша за 4|більша за 80/);
   assert.equal(r.method, "А.5");
@@ -90,23 +93,26 @@ test("житло: таблиці ДБН, інтерпольовані набор
 
 test("про житло сказано лише тоді, коли воно вибране або є в розрахунку", async () => {
   const { page, add } = await open();
-  const rules = () => page.evaluate(() => { document.getElementById("rulesMore").open = true; const seen = (id) => document.getElementById(id).checkVisibility(); return [seen("rulesMore") && document.getElementById("rulesNow").textContent, seen("residentialTable"), seen("rulesHint"), document.getElementById("conditions").textContent.replace(/^.*?II\.\s*/, "")]; });
+  const rules = () => page.evaluate(() => { const seen = (id) => document.getElementById(id).checkVisibility(); return [seen("rulesHome"), seen("residentialTable"), document.getElementById("conditions").textContent.replace(/^.*?II\.\s*/, "")]; });
   const printed = () => page.evaluate(() => { const t = document.createElement("div"); t.innerHTML = R.html(shot, "full", ""); return /Житло/.test(t.textContent); });
+  // Слово «житло» в самій формі: без списку споживачів, де воно є назвою групи.
+  const mentioned = () => page.evaluate(() => { const form = document.querySelector(".form").cloneNode(true), seen = [...document.querySelectorAll(".form *")]; [...form.querySelectorAll("*")].forEach((x, i) => { if (!seen[i].checkVisibility()) x.dataset.off = 1; }); form.querySelectorAll("[data-off], select").forEach((x) => x.remove()); return /житл/i.test(form.textContent); });
   await page.selectOption("#climate", "2");
-  assert.deepEqual(await rules(), ["житло за А.6–А.9", true, false, ""], "у формі стоїть житловий будинок, але нічого ще не введено");
+  assert.deepEqual(await rules(), [true, true, ""], "у формі стоїть житловий будинок, але нічого ще не введено");
   await page.selectOption("#consumer", "52");
-  assert.deepEqual(await rules(), ["максимальні витрати за таблицею А.5", false, true, "Максимальні витрати споживачів за таблицею А.5."], "у формі вибрано цех");
+  assert.deepEqual(await rules(), [false, false, "Максимальні витрати споживачів за таблицею А.5. Питома витрата на споживача (U)."], "у формі вибрано цех");
+  assert.equal(await mentioned(), false, "для цеху форма про житло не пише");
   await page.click('[data-kind="showers"]');
   assert.equal((await rules())[0], false, "для самих душових таблиці А.5–А.9 не діють");
   await page.click('[data-kind="consumer"]');
   await add(52, 100, "", "2");
-  assert.deepEqual(await rules(), ["максимальні витрати за таблицею А.5", false, true, "Максимальні витрати споживачів за таблицею А.5."]);
+  assert.deepEqual(await rules(), [false, false, "Максимальні витрати споживачів за таблицею А.5. Питома витрата на споживача (U)."]);
   assert.equal(await printed(), false, "у звіті цеху житла немає");
   await page.selectOption("#consumer", "6"); await page.click("#add"); await page.selectOption("#consumer", "52");
-  assert.deepEqual(await rules(), ["житло за А.6–А.9", true, false, "Житло за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою."], "житло є в переліку");
+  assert.deepEqual(await rules(), [true, true, "Житло за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою. Питома витрата на споживача (U)."], "житло є в переліку");
   assert.equal(await printed(), true);
   await page.selectOption("#residentialTable", "A5");
-  assert.deepEqual((await rules()).filter((x) => typeof x === "string"), ["житло за А.5", "Житло за таблицею А.5."]);
+  assert.equal((await rules())[2], "Житло за таблицею А.5. Питома витрата на споживача (U).");
   await page.close();
 });
 
@@ -124,21 +130,24 @@ test("А.8 для одного мешканця: надруковане 9,35 і�
 test("клітинки А.5, що потребують уточнення, позначено", async () => {
   const { page, add } = await open();
   let r = await add(20, 5000, 1); // 60 л/год, N = 5000
-  assert.equal(r.hour, "393");
-  assert.match(r.notes, /у калькуляторі 393, у ДБН надруковано 395, розбіжність джерел не вирішено/);
+  assert.equal(r.hour, "395"); // ТЗ 2.0, Р-6: надруковане в ДБН число
+  assert.doesNotMatch(r.notes, /393|розбіжність джерел/);
+  r = await add(20, 60, 1); // 60 і 30 л/год: сусідні стовпці, число 5,58 сюди не входить
+  assert.doesNotMatch(r.notes, /5,58/);
   r = await add(22, 100, 1); // 40 л/год, N = 100
   assert.equal(r.second, "3,34");
   assert.match(r.notes, /число 3,34 менше за сусіднє 3,37/);
-  assert.equal(await page.locator("#a5Doubts tbody tr").count(), 29); // п'ять розбіжностей, 21 підозріла клітинка А.5 і по одній в А.7, А.8, А.9
+  assert.equal(await page.locator("#a5Doubts tbody tr").count(), 28); // 25 підозрілих клітинок А.5, що збігаються з ДБН, і по одній в А.7, А.8, А.9
+  assert.doesNotMatch(await page.textContent("#a5Doubts"), /4,58|35,4|62,4|72,8|393/)
   await page.close();
 });
 
 test("T = 24 год для житла позначено як припущення, його можна змінити", async () => {
   const { page, add } = await open();
-  const t = () => page.textContent("#rows td:nth-child(11)");
+  const t = () => page.textContent("#summary tbody tr:first-child td:nth-child(10)");
   let r = await add(6, 100);
   assert.match(r.notes, /T = 24 год для житла є припущенням/);
-  assert.equal(await t(), "24*");
+  assert.equal(await t(), "24");
   r = await add(6, 100, 20);
   assert.doesNotMatch(r.notes, /припущенням/);
   assert.equal(await t(), "20");
@@ -148,7 +157,7 @@ test("T = 24 год для житла позначено як припущенн
 /* ---------- Кліматичний район за місцем ---------- */
 
 const PLACE = { uzhhorod: "UA21100230010016545" };
-const flows = (page) => page.locator("#peakRows, .flows, #rows").allInnerTexts();
+const flows = (page) => page.locator("#peakRows, .flows, #summary").allInnerTexts();
 async function pick(page, query, name) {
   await page.evaluate(() => { document.getElementById("siteMore").open = true; });
   await page.fill("#siteSearch", query);
@@ -308,7 +317,7 @@ async function twoShifts(page, first, second, devices = "") {
   const rows = page.locator("#shifts .shift");
   await rows.nth(0).locator("[data-field=people]").fill("100"); await rows.nth(0).locator("[data-field=start]").fill(first);
   await rows.nth(1).locator("[data-field=people]").fill("80"); await rows.nth(1).locator("[data-field=start]").fill(second);
-  if (devices) { await page.evaluate(() => { document.getElementById("devicesMore").open = true; }); await page.fill("#devices", devices); }
+  if (devices) await page.fill("#devices", devices);
   await page.click("#add");
 }
 const SECOND = ["peakTotalLs", "peakHotLs", "peakColdLs"], DAY = ["qday", "qhday", "qcday"], MEAN = ["meanTotal", "meanHot", "meanCold"], HOUR = ["peakTotalM3h", "peakHotM3h", "peakColdM3h"];
@@ -318,7 +327,7 @@ test("сценарії 2, 3 і 12: зміни на сторінці, редаг�
   await twoShifts(page, "06:00", "14:00");
   assert.deepEqual(await cells(page, DAY), ["4,5", "1,98", "2,52"]);
   assert.equal(await page.textContent("#qmax"), "6,885");
-  assert.deepEqual(await cells(page, SECOND), ["не визначено", "не визначено", "не визначено"]);
+  assert.deepEqual(await cells(page, [...SECOND, ...HOUR]), ["1,1", "1,1", "0,85", "2,38", "2,38", "1,83"]); // стовпець 4, рядок 100
   await page.getByRole("button", { name: "Змінити: Виробничі цехи звичайні" }).click();
   assert.equal(await page.textContent("#add"), "Зберегти зміни");
   assert.equal(await page.locator("#shifts .shift").count(), 2);
@@ -329,20 +338,23 @@ test("сценарії 2, 3 і 12: зміни на сторінці, редаг�
   assert.match(await text(page, "#otherFlows"), /0,563 ?13:00–14:00/);
   await page.getByRole("button", { name: "Змінити: Виробничі цехи звичайні" }).click();
   await page.locator("#shifts [data-field=start]").nth(1).fill("06:00");
-  await page.click("#devicesMore summary");
   await page.fill("#devices", "10");
   await page.click("#add");
-  assert.deepEqual(await cells(page, [SECOND[0], HOUR[0]]), ["1,4", "1,98"]);
+  // На споживача 3,125 л/год: рядок 10 і стовпець 4. На прилад 56,25 л/год: ті самі прилади обох змін.
+  assert.deepEqual(await cells(page, [SECOND[0], HOUR[0]]), ["0,34", "0,563"]);
+  assert.match(await text(page, "#edgeNote"), /прийнято середню/);
+  await page.click('#specific [data-value="N"]');
+  assert.deepEqual(await cells(page, [SECOND[0], HOUR[0]]), ["1,398", "1,983"]);
   assert.match(await text(page, "#peakRows"), /N: 10; 10; 10/);
   assert.deepEqual(errors, []);
   await page.close();
 });
 
-test("сценарії 5, 6 і 13: душові за довідником, частковий результат без крайнього стовпця", async () => {
+test("сценарії 5, 6 і 13: душові за довідником без Kd, цех за крайнім стовпцем", async () => {
   const { page, errors } = await open();
   await page.click('[data-kind="showers"]');
   await page.click("#add");
-  assert.deepEqual(await cells(page, [...DAY, "qmax", ...HOUR, ...SECOND]), ["5", "2,7", "2,3", "5,5", "5", "2,7", "2,3", "2", "1,4", "1,4"]);
+  assert.deepEqual(await cells(page, [...DAY, "qmax", ...HOUR, ...SECOND]), ["5", "2,7", "2,3", "5", "5", "2,7", "2,3", "2", "1,4", "1,4"]);
   const table = await text(page, "#showerTable");
   for (const part of [/за зміну, л\/сітку ?500 ?270 ?230/, /за найбільшу годину, л\/сітку ?500 ?270 ?230/, /за 45 хв, л\/год на сітку ?666,7 ?360 ?306,7/, /секундна, л\/с на сітку ?0,2 ?0,14 ?0,14/, /м³\/год ?6,667 ?3,6 ?3,067/, /роботи, л\/с ?1,852/, /таблиця А\.2, рядок 20/, /1990; не вимога ДБН/]) assert.match(table, part);
   assert.match(await text(page, "#heatTable"), /за об’ємом у найбільшій годині.*?156,6.*Теплова потужність за середньою інтенсивністю водорозбору протягом душового періоду \(довідкова оцінка\).*?208,8/);
@@ -360,10 +372,10 @@ test("сценарії 5, 6 і 13: душові за довідником, ча�
   await page.click("#cycleAuto");
   assert.deepEqual(await page.locator("#cycles [data-field=start]").evaluateAll((all) => all.map((x) => x.value)), ["14:00", "22:00"]);
   await page.click("#add");
-  assert.deepEqual(await cells(page, [DAY[0], ...SECOND]), ["14,5", "2", "1,4", "1,4"]);
-  assert.match(await text(page, "#peakFlows"), /Максимальна секундна ?q, л\/с ?2 ?частково ?14:00–14:45/);
-  assert.match(await text(page, "#edgeNote"), /Виробничі цехи звичайні.*не включено/);
-  assert.doesNotMatch(await page.evaluate(() => document.body.textContent), /2,95/);
+  assert.deepEqual(await cells(page, [DAY[0], "qmax", ...SECOND, ...HOUR]), ["14,5", "16,885", "2,95", "2,35", "2,14", "6,99", "4,69", "3,83"]); // 4,5 × 1,53 + 10; рядок 80, стовпець 4, разом із душовими
+  assert.match(await text(page, "#peakFlows"), /Максимальна секундна ?q, л\/с ?2,95 ?оцінка поза А\.5 ?14:00–14:45/);
+  assert.match(await text(page, "#peakFlows"), /Максимальна годинна ?qhr, м³\/год ?6,99 ?частково ?14:00–15:00/);
+  assert.match(await text(page, "#edgeNote"), /прийнято стовпець 4 л\/год.*Виробничі цехи звичайні: загальна 3,1/);
   assert.match(await text(page, "#spans"), /14:00–14:45.*?6,917/);
   assert.deepEqual(errors, []);
   await page.close();
@@ -403,8 +415,8 @@ test("сценарій 9: тепло з тепловтратами; сценар
   const { page, add } = await open();
   await add(52, 100);
   await page.getByRole("button", { name: /^Змінити/ }).click();
-  await page.click("#devicesMore summary"); await page.fill("#devices", "10"); await page.click("#add");
-  assert.match(await text(page, "#heatTable"), /tc = 5 °С ?За середньою.*7,975.*53,795/);
+  await page.fill("#devices", "10"); await page.click("#add"); await page.click('#specific [data-value="N"]'); await page.evaluate(() => { document.getElementById("heatInput").open = true; }); await page.click('#lossMode [data-value="pipes"]');
+  assert.match(await text(page, "#heatTable"), /tc = 5 °С, th = 55 °С ?За середньою.*7,975.*53,795/);
   await page.evaluate(() => { for (const x of document.querySelectorAll(".input-panel details")) x.open = true; });
   await page.fill("#lengthK", "200"); await page.fill("#lengthS", "300");
   assert.match(await text(page, "#heatTable"), /12,275.*58,095.*4,3/);
@@ -458,16 +470,17 @@ test("звіт PDF: три режими, ті самі числа й засте�
   };
   const only = await report("printTable"), note = await report("printNote"), full = await report("printReport");
   assert.deepEqual([only.wide, note.wide, full.wide], [[true], [false], [true, false]]);
-  if (engine.name() === "chromium") { // справжній PDF: таблиця лише альбомна, записка лише книжкова, повний звіт має обидві частини
-    assert.ok(only.boxes.length && only.boxes.every(Boolean)); assert.ok(note.boxes.length && !note.boxes.some(Boolean));
-    assert.deepEqual(full.boxes, [...only.boxes, ...note.boxes]);
+  if (engine.name() === "chromium") { // справжній PDF: таблиця лише альбомна; записка книжкова, а її зведена таблиця (ТЗ 2.0, В-3, В-4) на альбомних сторінках; у повному звіті зведена таблиця стоїть один раз, у табличній частині
+    assert.ok(only.boxes.length && only.boxes.every(Boolean)); 
+    const turns = (list) => list.filter((x, i) => x !== list[i - 1]);
+    assert.deepEqual(turns(note.boxes), [false, true, false]); assert.deepEqual(turns(full.boxes), [true, false]);
   }
   for (const x of [only, note, full]) {
-    assert.match(x.text, /Об’єкт: Цех <1>/); assert.match(x.text, /версія 0\.3\.0/); assert.match(x.text, /Методика: 1\.1, набір даних: 1/);
+    assert.match(x.text, /Об’єкт: Цех <1>/); assert.match(x.text, /версія 0\.4\.0/); assert.match(x.text, /Методика: 1\.2, набір даних: 2/);
     for (const value of screen) assert.ok(x.rows.includes(value), `${value} є у звіті`);
     assert.equal(x.notes, notes, "усі застереження екрана");
   }
-  for (const part of [/Методика та розрахункові залежності/, /4,5 × 1,53 = 6,885/, /500 × 10 \/ 1000 = 5 м³/, /0,2 × 10 = 2 л\/с/, /Староверов И\. Г\., Шиллер Ю\. И\./, /табл\. 2\.1, с\. 6, і табл\. 2\.2, рядок 33, с\. 10 .*с\. 15 \(45 хв/, /Висновок.*Максимальна годинна: загальна 5 \(частково\).*Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Виробничі цехи звичайні: питома витрата/, /Об’єм за найбільшу рухому годину, за середніми витратами.*?5,266.*?2,817.*?2,449/, /Теплова потужність за середньою інтенсивністю водорозбору протягом душового періоду \(довідкова оцінка\)/, /не довше за годину, тому за найбільшу годину проходить увесь об’єм/]) assert.match(note.text, part);
+  for (const part of [/Формули ДБН В\.2\.5-64 і позначення/, /1\. Об’єкт, кліматичний район, головні результати.*2\. Вихідні дані.*3\. Середні добові витрати.*4\. Максимальні добові витрати й kd.*5\. Середні годинні та питомі витрати.*6\. Максимальні секундні та годинні витрати.*7\. Тепловий розрахунок.*8\. Оцінка стоків.*9\. Підсумок по об’єкту й зведена таблиця/, /= 4,5 × 1,53 ?= 6,885 м³\/добу/, /= 500 × \(10 \+ 10\) \/ 1000 ?= 10 м³/, /= 0,2 × 10 ?= 2 л\/с/, /Староверов И\. Г\., Шиллер Ю\. И\./, /табл\. 2\.1, с\. 6, і табл\. 2\.2, рядок 33, с\. 10 .*с\. 15 \(45 хв/, /Максимальна годинна: загальна 6,99 \(частково\).*Результат частковий/, /Об’єм за найбільшу рухому годину, за середніми витратами.*?5,266.*?2,817.*?2,449/, /Теплова потужність за середньою інтенсивністю водорозбору протягом душового періоду \(довідкова оцінка\)/, /не довше за годину, тому за найбільшу годину проходить увесь об’єм/]) assert.match(note.text, part);
   // Літери, індекси й знаки формул (1)–(7) такі, як у розділі 5 ДБН: без риски зверху, k з індексом d, «hr min» без коми.
   const printed = await page.evaluate(() => { const t = document.createElement("div"); t.innerHTML = R.html(shot, "note", printBook); const show = (x) => ({ msubsup: (c) => `${show(c[0])}^${c[2].textContent}_${c[1].textContent}`, msub: (c) => `${show(c[0])}_${c[1].textContent}`, msup: (c) => `${show(c[0])}^${c[1].textContent}`, mfrac: (c) => `${show(c[0])}/${show(c[1])}`, mtable: (c) => c.map(show).join("; "), mspace: () => " " }[x.localName]?.([...x.children]) ?? (x.children.length ? [...x.children].map(show).join("") : x.textContent)); return { text: t.textContent, list: [...t.querySelectorAll(".book .eq")].map((x) => `${x.querySelector(".no").textContent} ${show(x.querySelector("math"))}`) }; });
   assert.deepEqual(printed.list, ["(1) Q^tot_max=Q^tot_T×k_d; Q^h_max=Q^h_T×k_d; Q^c_max=Q^c_T×k_d", "(2) q^tot_T=Q^tot_T/T; q^h_T=Q^h_T/T; q^c_T=Q^c_T/T", "(3) q_hr min=q_T×k_min", "(4) k_max=q_hr/q_T",
@@ -489,17 +502,23 @@ test("висновок про повноту: повний, частковий �
   assert.match(await printed(), /Витрати визначено для всіх введених груп у межах реалізованих методик\./);
   const table = await text(page, "#showerTable");
   for (const part of [/найбільшу годину, л\/сітку ?333,3\d* ?180 ?153,3/, /за 90 хв, л\/год на сітку ?333,3 ?180 ?153,3/, /за найбільшу годину проходить 60\/90 об’єму/, /припущенням, а не вимогою ДБН/]) assert.match(table, part);
-  assert.match(await text(page, "#steps"), /5 × 60 \/ 90 = 3,333 м³/);
-  // Цех поза таблицею А.5 і душові: частковий; лише цех: невизначений.
+  assert.match(await text(page, "#steps"), /= 5 × 60 \/ 90 ?= 3,333 м³/);
+  // Цех поза таблицею А.5 і душові: усе визначено, але частину оцінено за крайнім стовпцем.
   await twoShifts(page, "06:00", "14:00");
-  assert.match(await verdict(), /^Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Виробничі цехи звичайні\./);
+  const rough = "Витрати визначено для всіх введених груп, частину оцінено за крайнім стовпцем таблиці А.5.";
+  assert.equal(await verdict(), rough); assert.ok((await printed()).includes(rough));
+  // Власний споживач без тривалості T і душові: частковий; лише він: невизначений.
+  await page.click("#clear"); await page.click('[data-kind="consumer"]'); await page.selectOption("#consumer", "own"); await page.fill("#ownName", "Лабораторія"); await page.fill("#ownTotal", "60"); await page.fill("#ownHot", "20"); await page.fill("#ownSource", "Аналог"); await page.fill("#qty", "30"); await page.fill("#duration", ""); await page.click("#add");
+  await page.click('[data-kind="showers"]'); await page.click("#add");
+  assert.match(await verdict(), /^Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Лабораторія\./);
+  assert.match(await printed(), /Результат частковий\. Не всі введені групи мають визначені максимальні витрати\. Не враховано: Лабораторія: не задано тривалість T/);
   await page.getByRole("button", { name: "Видалити: Групові душові" }).click();
-  assert.match(await verdict(), /^Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць\. Не враховано: Виробничі цехи звичайні\./);
-  assert.match(await printed(), /Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць\. Не враховано: Виробничі цехи звичайні: питома витрата/);
+  assert.match(await verdict(), /^Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць\. Не враховано: Лабораторія\./);
+  assert.match(await printed(), /Максимальну витрату не визначено через нестачу вихідних даних або межі таблиць\. Не враховано: Лабораторія: не задано тривалість T/);
   // 10 приладів, зміни перетинаються на 30 хв: табличне число не ділиться, оцінка лише в застереженні.
   await page.click("#clear"); await twoShifts(page, "06:00", "13:30");
-  await page.getByRole("button", { name: "Змінити: Виробничі цехи звичайні" }).click(); await page.click("#devicesMore summary"); await page.fill("#devices", "10"); await page.click("#add");
-  assert.match(await text(page, "#peakFlows"), /Максимальна годинна ?qhr, м³\/год ?1,57 ?частково/);
+  await page.getByRole("button", { name: "Змінити: Виробничі цехи звичайні" }).click(); await page.fill("#devices", "10"); await page.click("#add"); await page.click('#specific [data-value="N"]');
+  assert.match(await text(page, "#peakFlows"), /Максимальна годинна ?qhr, м³\/год ?1,568 ?частково/);
   assert.match(await text(page, "#tableNotes"), /Година, коли змінюється склад споживачів\. .*загальна 1,98 м³\/год близько 13:30 \(визначено 1,57\)/);
   assert.match(await verdict(), /Не враховано: Година зі зміною складу споживачів/);
   assert.deepEqual(errors, []);
@@ -528,8 +547,9 @@ test("результат видно під час введення: без кн�
   assert.ok(await hidden("#draftNote"));
   assert.equal(await page.textContent("#qday"), "—", "доки нічого не введено, чисел немає");
   await page.selectOption("#consumer", "52");
+  await page.click('#specific [data-value="N"]');
   await page.fill("#qty", "100"); await page.fill("#devices", "10");
-  assert.deepEqual(await cells(page, [DAY[0], HOUR[0], SECOND[0]]), ["2,5", "1,57", "1,16"]);
+  assert.deepEqual(await cells(page, [DAY[0], HOUR[0], SECOND[0]]), ["2,5", "1,568", "1,16"]);
   assert.match(await note(), /^Попередній результат для «Виробничі цехи звичайні»\. Запис ще не додано до переліку\.$/);
   assert.equal(await list(), 0);
   // Незаповнене або хибне числа не дає, а каже, чого бракує.
@@ -582,15 +602,362 @@ test("початок і зміни є лише у виробничих цехі�
   await page.close();
 });
 
+test("доповнення до ТЗ: душові є у списку споживачів, спосіб розрахунку вибирають перемикачем, введене не губиться", async () => {
+  const { page, errors } = await open(), now = () => page.evaluate(() => [document.querySelector('[data-kind][aria-pressed="true"]').dataset.kind, document.querySelector('#showerHow [aria-pressed="true"]').dataset.value, document.getElementById("showerHowField").checkVisibility()]);
+  const result = () => cells(page, ["qday", "qmax", ...SECOND, ...HOUR]), how = (x) => page.click(`#showerHow [data-value="${x}"]`);
+  assert.equal(await page.locator('#consumer option[value="54"]').count(), 1);
+  assert.deepEqual(await now(), ["consumer", "book", false]);
+  // Зі списку відкривається спосіб за довідником: він типовий.
+  await page.selectOption("#consumer", "52"); await page.selectOption("#consumer", "54");
+  assert.deepEqual(await now(), ["showers", "book", true]);
+  await page.fill("#showerCount", "11");
+  assert.deepEqual(await result(), ["5,5", "5,5", "2,2", "1,54", "1,54", "5,5", "2,97", "2,53"]);
+  // За таблицями: рядки 10 і 12, стовпець 80: 1,555 і 1,255 л/с; kd 1,10; година не менша за об'єм 5,5 / 2,97 / 2,53 м³.
+  await how("tables");
+  assert.deepEqual(await now(), ["showers", "tables", true]); // душові лишаються душовими в обох способах
+  assert.deepEqual(await page.evaluate(() => ["consumer", "qty", "duration"].map((id) => document.getElementById(id).value)), ["54", "11", "1"]);
+  assert.deepEqual(await result(), ["5,5", "6,05", "1,555", "1,555", "1,255", "5,5", "2,97", "2,53"]);
+  assert.match(await page.textContent("#edgeNote"), /більша за 80 л\/год.*загальна 500 л\/год.*прийнято середню/s);
+  assert.match(await page.textContent("#infoNotes"), /спосіб вибрав інженер.*була б 2,2 \/ 1,54 \/ 1,54 л\/с/);
+  assert.ok(await page.locator("#startField").isVisible()); assert.ok(await page.locator("#devicesRow").isHidden()); assert.ok(await page.locator('[data-shifts="2x8"]').isHidden());
+  await page.fill("#duration", "0.5"); await page.click("#add");
+  assert.match(await page.textContent("#addState"), /не менша за 1 год/);
+  await page.fill("#duration", "1"); await page.click("#add");
+  assert.match(await page.textContent("#entries"), /Душові в побутових приміщеннях.*за таблицями А\.4 і А\.5/);
+  assert.match(await text(page, "#summary"), /Душові в побутових приміщеннях промислових підприємств/);
+  // Відкритий запис переходить в інший спосіб і назад: сітки й початок лишаються.
+  await page.getByRole("button", { name: /^Змінити: Душові/ }).click();
+  await page.fill("#start", "16:00"); await how("book");
+  assert.deepEqual(await page.evaluate(() => [document.getElementById("showerCount").value, ...[...document.querySelectorAll("#cycles input")].map((x) => x.value)]), ["11", "11", "", "16:00", "45"]);
+  await page.click("#add");
+  assert.deepEqual(await page.evaluate(() => items.map((x) => [x.kind, x.installed, x.cycles[0].start, x.cycles[0].minutes])), [["showers", 11, "16:00", 45]]);
+  // Два періоди стають двома змінами.
+  await page.getByRole("button", { name: "Змінити: Групові душові" }).click(); await page.click("#cycleAdd");
+  await page.locator("#cycles .shift").nth(1).locator("[data-field=start]").fill("00:00"); await how("tables"); await page.click("#add");
+  assert.deepEqual(await page.evaluate(() => items.map((x) => [x.kind, x.code, x.shifts])), [["consumer", 54, [{ people: 11, start: "16:00", hours: 1 }, { people: 11, start: "00:00", hours: 1 }]]]);
+  assert.deepEqual((await result()).slice(0, 2), ["11", "12,1"]);
+  // До іншого споживача години сіток не переходять.
+  await page.selectOption("#consumer", "52");
+  assert.deepEqual(await page.evaluate(() => [document.querySelectorAll("#shifts .shift").length, document.getElementById("duration").value, document.getElementById("showerHowField").checkVisibility()]), [0, "", false]);
+  await page.setViewportSize({ width: 390, height: 800 }); await page.click('[data-kind="showers"]'); await how("tables");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+const formOf = (page) => page.evaluate(() => [document.querySelector('[data-kind][aria-pressed="true"]').dataset.kind, [...document.querySelectorAll("[data-form]")].filter((x) => x.checkVisibility()).map((x) => x.dataset.form).join(), document.getElementById("consumer").value]);
+
+test("попередній аудит 1: один список відкриває всі рядки А.1 і А.2, прилади А.3 та власний споживач; кнопки й список показують те саме", async () => {
+  const { page, errors } = await open();
+  const codes = (await readFile(new URL("data/library/normative/dbn-v2-5-64-tables-a1-a2.csv", root), "utf8")).trim().split("\n").slice(1).map((x) => x.split(",")[0]);
+  const listed = await page.locator("#consumer option").evaluateAll((all) => all.map((x) => x.value));
+  assert.equal(codes.length, 65);
+  assert.deepEqual([...listed].sort(), [...codes, "own", "fixtures"].sort(), "кожен рядок норми є у списку один раз");
+  assert.deepEqual(await page.locator("#consumer optgroup").evaluateAll((all) => all.map((x) => [x.label, x.children.length])), [["Житло, таблиця А.1", 6], ["Споживачі, таблиця А.2", 46], ["Душові, басейн і полив, таблиця А.2", 13], ["Інше", 2]]);
+  // Кожен рядок відкриває свою форму, а список завжди видно й він показує вибране.
+  const wanted = (x) => (x === "54" ? "showers" : x === "45" ? "pool" : x === "fixtures" ? "fixtures" : +x >= 55 ? "watering" : "consumer");
+  for (const x of listed) { await page.selectOption("#consumer", x); assert.deepEqual(await formOf(page), [wanted(x), wanted(x), x], x); if (wanted(x) === "watering") assert.equal(await page.inputValue("#waterCode"), x); }
+  // Кнопки ведуть туди ж. Вид поверхні можна змінити і в самій формі поливу.
+  await page.click('[data-kind="watering"]'); await page.selectOption("#waterCode", "56"); assert.deepEqual(await formOf(page), ["watering", "watering", "56"]);
+  for (const [kind, value] of [["showers", "54"], ["pool", "45"], ["fixtures", "fixtures"]]) { await page.click(`[data-kind="${kind}"]`); assert.deepEqual(await formOf(page), [kind, kind, value]); }
+  await page.selectOption("#consumer", "22"); await page.click('[data-kind="pool"]'); await page.click('[data-kind="consumer"]');
+  assert.deepEqual(await formOf(page), ["consumer", "consumer", "22"], "кнопка «Споживач» повертає попередній вибір");
+  // Шість видів записів внесено лише через список.
+  await page.selectOption("#consumer", "6"); await page.fill("#qty", "40"); await page.click("#add");
+  await page.selectOption("#consumer", "54"); await page.click("#add");
+  await page.selectOption("#consumer", "60"); await page.fill("#waterArea", "1000"); await page.click("#add");
+  await page.selectOption("#consumer", "45"); await page.fill("#poolVolume", "500"); await page.click("#add");
+  await page.selectOption("#consumer", "fixtures"); await page.locator("#a3rows input:enabled").first().fill("2"); await page.click("#add");
+  await page.selectOption("#consumer", "own"); for (const [id, x] of [["ownName", "Лабораторія"], ["ownTotal", "60"], ["ownHot", "24"], ["ownSource", "Завдання"], ["qty", "50"], ["duration", "10"]]) await page.fill("#" + id, x); await page.click("#add");
+  assert.deepEqual(await page.evaluate(() => items.map((x) => x.kind)), ["consumer", "showers", "watering", "pool", "fixtures", "custom"]);
+  assert.equal(await page.textContent("#qday"), "72,4"); // 40 × 0,285 + 5 + 3 + 50 + 50 × 0,06
+  // Відкритий для зміни запис показує у списку свій тип.
+  for (const [name, form] of [["Групові душові", ["showers", "showers", "54"]], ["Поповнення басейну", ["pool", "pool", "45"]], ["Лабораторія", ["consumer", "consumer", "own"]], ["Санітарні прилади за А.3", ["fixtures", "fixtures", "fixtures"]]]) { await page.getByRole("button", { name: `Змінити: ${name}` }).click(); assert.deepEqual(await formOf(page), form); }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("попередній аудит 2: спосіб одного запису не змінює решти; власний споживач зберігає норму, одиницю, тривалість і джерело", async () => {
+  const { page, errors } = await open(), row = (n) => page.evaluate((i) => JSON.stringify(shot.result.rows.find((x) => x.id === items[i].id)), n), same = async (before, but, why) => { for (const [i, x] of before.entries()) if (i !== but) assert.equal(await row(i), x, `${why}: рядок ${i + 1}`); };
+  const all = async () => Promise.all([0, 1, 2, 3, 4, 5].map(row)), how = (x) => page.click(`#showerHow [data-value="${x}"]`), change = (name, n = 0) => page.getByRole("button", { name: `Змінити: ${name}` }).nth(n).click();
+  await page.selectOption("#consumer", "52"); await page.fill("#qty", "100"); await page.fill("#devices", "10"); await page.click("#add");
+  await page.selectOption("#consumer", "53"); await page.fill("#qty", "60"); await page.fill("#devices", "8"); await page.click("#add");
+  await page.selectOption("#consumer", "54"); await page.click("#add");
+  await page.selectOption("#consumer", "54"); await how("tables"); await page.click("#add");
+  await page.selectOption("#consumer", "own"); const own = { ownName: "Мийка тари", ownUnit: "кг продукції", ownTotal: "12.5", ownHot: "4", ownSource: "Технологічне завдання, арк. 3", ownFactor: "1.2", qty: "300", duration: "7.5" };
+  for (const [id, x] of Object.entries(own)) await page.fill("#" + id, x);
+  await page.click("#add");
+  await page.selectOption("#consumer", "45"); await page.fill("#poolVolume", "80"); await page.click("#add");
+  assert.deepEqual(await page.evaluate(() => items.map((x) => [x.kind, x.code ?? null])), [["consumer", 52], ["consumer", 53], ["showers", null], ["consumer", 54], ["custom", null], ["pool", null]]);
+  // Душові: перемкнуто лише третій запис, потім назад. Решта рядків ті самі до знака.
+  const first = await all();
+  await change("Групові душові"); await how("tables"); await page.click("#add"); await same(first, 2, "душові за таблицями"); assert.notEqual(await row(2), first[2]);
+  await change("Душові в побутових", 0); await how("book"); await page.click("#add"); assert.deepEqual(await all(), first);
+  // Питома витрата окремо для кожного: змінено лише другий цех.
+  await page.click('#specific [data-value="each"]'); assert.deepEqual(await all(), first);
+  await change("Виробничі цехи з тепло"); await page.click('#basisOwn [data-value="N"]'); await page.click("#add"); await same(first, 1, "основа N"); const mixed = await all(); assert.notEqual(mixed[1], first[1]);
+  // Спільний вибір діє на всіх, а повернення до «окремо» відновлює вибір кожного запису.
+  await page.click('#specific [data-value="U"]'); assert.deepEqual(await all(), first);
+  await page.click('#specific [data-value="each"]'); assert.deepEqual(await all(), mixed);
+  assert.deepEqual(await page.evaluate(() => items.slice(0, 2).map((x) => x.basis)), ["U", "N"]);
+  // Власний споживач: інший тип у списку й назад введеного не губить; запис відкривається з тими самими полями.
+  const values = () => page.evaluate((ids) => ids.map((id) => document.getElementById(id).value), Object.keys(own));
+  await change("Мийка тари"); assert.deepEqual(await values(), Object.values(own));
+  await page.selectOption("#consumer", "6"); await page.selectOption("#consumer", "45"); await page.selectOption("#consumer", "own"); assert.deepEqual(await values(), Object.values(own));
+  await page.click("#add"); assert.deepEqual(await all(), mixed);
+  assert.match(await text(page, "#summary"), /Мийка тари ?360|Мийка тари/); assert.match(await text(page, "#steps"), /Технологічне завдання, арк\. 3/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("попередній аудит 3: перемикання способів душових в обидва боки не губить сіток, графіка й параметрів", async () => {
+  const { page, errors } = await open(), how = (x) => page.click(`#showerHow [data-value="${x}"]`), change = () => page.locator("#entries button[aria-label^='Змінити']").first().click();
+  // form — вибраний спосіб, second — параметри другого, які запис несе з собою.
+  const form = () => page.evaluate(() => { const { id, book, tables, ...x } = readForm(); return x; }), second = () => page.evaluate(() => { const { book, tables } = readForm(); return { book, tables }; });
+  const set = async (n, values) => { for (const [key, x] of Object.entries(values)) await page.locator("#cycles .shift").nth(n).locator(`[data-field=${key}]`).fill(x); };
+  await page.selectOption("#consumer", "54"); await page.fill("#showerCount", "12"); await page.fill("#showerTitle", "Душові цеху"); await page.click("#cycleAdd");
+  await set(0, { used: "11", together: "9", start: "16:00", minutes: "40" }); await set(1, { used: "8", start: "00:00", minutes: "60" }); await page.fill("#q0tot", "0.22"); await page.fill("#q0cold", "0.15");
+  const book = await form();
+  assert.deepEqual(book, { kind: "showers", title: "Душові цеху", installed: 12, cycles: [{ used: 11, together: 9, start: "16:00", minutes: 40 }, { used: 8, together: null, start: "00:00", minutes: 60 }], q0: { tot: 0.22, hot: 0.14, cold: 0.15 } });
+  await how("tables");
+  assert.deepEqual([await page.inputValue("#netTitle"), (await form()).shifts], ["Душові цеху", [{ people: 11, start: "16:00", hours: 1 }, { people: 8, start: "00:00", hours: 1 }]]);
+  await page.locator("#shifts [data-field=hours]").nth(1).fill("2"); const tables = await form(), { installed, cycles, q0 } = book;
+  assert.deepEqual(await second(), { book: { installed, cycles, q0 }, tables: undefined });
+  await how("book"); assert.deepEqual(await form(), book); assert.deepEqual(await second(), { book: undefined, tables: { basis: "U", shifts: tables.shifts } }); await how("tables"); assert.deepEqual(await form(), tables);
+  // Те саме після внесення в перелік: рахується вибраний спосіб, а повернення відновлює інший.
+  await page.click("#add"); assert.match(await text(page, "#summary"), /Душові цеху/); await change(); assert.deepEqual(await form(), tables); await how("book"); assert.deepEqual(await form(), book); await page.click("#add"); await change(); assert.deepEqual(await form(), book);
+  // Змінене в другому способі переходить: сіток 7 і новий початок, хвилини того самого періоду лишаються.
+  await how("tables"); await page.locator("#shifts [data-field=people]").nth(0).fill("7"); await page.locator("#shifts [data-field=start]").nth(0).fill("15:30"); await how("book");
+  assert.deepEqual((await form()).cycles, [{ used: 7, together: null, start: "15:30", minutes: 40 }, { used: 8, together: null, start: "00:00", minutes: 60 }]); assert.equal((await form()).installed, 12);
+  await page.click("#cancel");
+  // Кнопка «Душові» вибраного способу не міняє.
+  await page.click('[data-kind="showers"]'); await how("tables"); await page.click('[data-kind="showers"]'); assert.deepEqual(await formOf(page), ["showers", "consumer", "54"]);
+  // Набори не переходять між записами: новий запис починає з типових, а копія має обидва набори свого зразка.
+  await how("book"); await page.fill("#showerCount", "6"); await page.locator("#cycles .mini").nth(1).click(); await set(0, { used: "6", together: "", start: "14:00", minutes: "45" }); await page.click("#q0reset"); await how("tables"); await page.fill("#netTitle", ""); await page.click("#add"); assert.deepEqual(await page.evaluate(() => items.map((x) => [x.kind, !!x.book, !!x.tables])), [["showers", false, true], ["consumer", false, false]]);
+  await change(); assert.equal((await form()).q0.tot, 0.22); await page.getByRole("button", { name: "Змінити: Душові в побутових" }).click(); await how("book");
+  assert.deepEqual(await form(), { kind: "showers", title: "", installed: 6, cycles: [{ used: 6, together: null, start: "14:00", minutes: 45 }], q0: { tot: 0.2, hot: 0.14, cold: 0.14 } });
+  // Типове в запис не йде: погляд на другий спосіб запису не змінює, і витрати лишаються ті самі.
+  await page.click("#cancel"); const flows = await cells(page, SECOND); await page.getByRole("button", { name: "Змінити: Душові в побутових" }).click(); await how("book"); await how("tables"); assert.equal(await page.locator("#draftNote").isHidden(), true); assert.deepEqual(await second(), { book: undefined, tables: undefined }); await page.click("#cancel"); assert.deepEqual(await cells(page, SECOND), flows);
+  await page.locator("#entries button[aria-label^='Копіювати']").first().click(); await page.locator("#entries button[aria-label^='Змінити']").nth(1).click(); await how("tables"); assert.deepEqual(await form(), tables);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("фінальний аудит 3: «приладам» рахує прилади цеху й їдальні однією групою, а умовне N = U у ній названо", async () => {
+  const { page, errors } = await open(), mix = /Частину приладів прийнято умовно/, seen = async () => mix.test(await text(page, "#tableNotes"));
+  await page.click('#specific [data-value="N"]');
+  for (const [code, qty] of [["52", "100"], ["29", "400"]]) { await page.selectOption("#consumer", code); if (code === "29") await page.click('#foodHow [data-value="known"]'); await page.fill("#qty", qty); await page.fill("#duration", "8"); await page.fill("#devices", code === "52" ? "10" : ""); await page.click("#add"); }
+  assert.deepEqual(await cells(page, [SECOND[0], HOUR[0]]), ["3,056", "7,866"]); assert.equal(await seen(), true);
+  assert.match(await page.evaluate(() => shot.notes.find((x) => x.key === "devicesMix").text), /N не введено, прийнято N = U = 400\. Це число стоїть в одній групі з установленими приладами \(Виробничі цехи звичайні: N = 10\)/);
+  await page.getByRole("button", { name: "Змінити: Підприємства харчування" }).click(); await page.fill("#devices", "12"); await page.click("#add");
+  assert.deepEqual(await cells(page, [...SECOND, ...HOUR]), ["1,711", "0,98", "1,103", "2,937", "1,611", "1,886"]); assert.equal(await seen(), false);
+  // Споживачам умовне N стоїть лише у своєму рядку, спільної групи немає.
+  await page.getByRole("button", { name: "Змінити: Підприємства харчування" }).click(); await page.fill("#devices", ""); await page.click("#add"); assert.equal(await seen(), true); await page.click('#specific [data-value="U"]'); assert.equal(await seen(), false);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test("попередній аудит 4: полив і басейн у формі: витрати, одночасність, норма й час не губляться", async () => {
+  const { page, errors } = await open(), main = () => cells(page, ["qday", "qmax", SECOND[0], HOUR[0]]);
+  await page.selectOption("#consumer", "52"); await page.fill("#qty", "100"); await page.fill("#devices", "10"); await page.fill("#start", "8"); await page.fill("#duration", "8"); await page.click("#add");
+  await page.selectOption("#consumer", "54"); await page.fill("#showerCount", "11"); await page.locator("#cycles [data-field=start]").fill("16:00"); await page.click("#add");
+  await page.selectOption("#consumer", "60");
+  // Норму можна стерти й набрати наново; стала норма іншої поверхні її не заступає.
+  await page.fill("#waterNorm", ""); assert.equal(await page.inputValue("#waterNorm"), ""); await page.locator("#waterNorm").pressSequentially("4");
+  await page.selectOption("#consumer", "61"); assert.deepEqual([await page.inputValue("#waterNorm"), await page.isDisabled("#waterNorm")], ["15", true]);
+  await page.selectOption("#consumer", "60"); assert.deepEqual([await page.inputValue("#waterNorm"), await page.isDisabled("#waterNorm")], ["4", false]);
+  await page.fill("#waterArea", "2000"); await page.fill("#waterTimes", "2"); await page.locator("#waterStarts input").nth(0).fill("5"); await page.locator("#waterStarts input").nth(1).fill("16"); await page.click("#add");
+  await page.selectOption("#consumer", "45"); await page.fill("#poolVolume", "500"); await page.fill("#poolStart", "10"); await page.fill("#poolFill", "24"); await page.click("#add");
+  // Ті самі ручні числа, що в tests/water-consumption-core.test.mjs.
+  assert.deepEqual(await main(), ["74", "75,325", "6,158", "19,75"]);
+  assert.match(await text(page, "#peakFlows"), /16:00–16:45/); assert.match(await text(page, "#fillNote"), /500 м³ за 24 год, 20,83 м³\/год\. У добовий баланс не входить/);
+  await page.getByRole("button", { name: "Змінити: Поливання зелених" }).click();
+  assert.deepEqual(await page.evaluate(() => { const { id, ...x } = readForm(); return x; }), { kind: "watering", title: "", code: 60, area: 2000, norm: 4, times: 2, minutes: 60, starts: ["05:00", "16:00"], daily: true, peak: true, ls: null });
+  await page.uncheck("#waterPeak"); await page.click("#add"); assert.deepEqual(await main(), ["74", "75,325", "3,936", "11,75"]);
+  await page.getByRole("button", { name: "Змінити: Поповнення басейну" }).click(); await page.uncheck("#poolDaily"); await page.click("#add"); assert.deepEqual(await main(), ["24", "25,325", "3,936", "11,75"]);
+  // Неможливий графік названо одразу.
+  await page.getByRole("button", { name: "Змінити: Поливання зелених" }).click(); await page.fill("#waterTimes", "24"); await page.fill("#waterMinutes", "90"); for (const x of await page.locator("#waterStarts input").all()) await x.fill(""); await page.click("#add");
+  assert.match(await page.textContent("#addState"), /не вміщуються в добу: 24 по 90 хв/); assert.equal(await page.getAttribute("#waterMinutes", "aria-invalid"), "true");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test("вікно результатів: головне видно без прокручування, решта згорнута; тепло стоїть у кінці форми", async () => {
   const { page, errors } = await open();
-  await page.selectOption("#consumer", "52"); await page.fill("#devices", "10");
+  await page.selectOption("#consumer", "52"); await page.fill("#devices", "10"); await page.click('#specific [data-value="N"]');
   const box = await page.locator("#result").boundingBox();
   assert.ok(box.y + box.height <= 900, `вікно результатів закінчується на ${Math.round(box.y + box.height)} px`);
   assert.deepEqual(await page.locator("#result details").evaluateAll((all) => all.filter((x) => x.open).length), 0);
   assert.deepEqual(await page.evaluate(() => ["peakTotalLs", "peakTotalM3h", "qday", "qmax"].map((id) => document.getElementById(id).checkVisibility())), [true, true, true, true]);
   assert.equal(await page.evaluate(() => Boolean(document.getElementById("add").compareDocumentPosition(document.getElementById("heatInput")) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
   assert.equal(await page.locator("#tcSummer").count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+/* ---------- ТЗ 2.0 від 31.12.2026: перемикачі, страви, тепло, стоки, зведена таблиця ---------- */
+
+const QMAX = ["qmax", "qhmax", "qcmax"];
+// Цех на дві зміни по 12 год (ТЗ 2.0, п. 5.3): люди в кожній зміні та прилади N, Nh, Nc.
+async function shop(page, people, devices) {
+  await page.selectOption("#consumer", "52");
+  await page.click('[data-shifts="2x12"]');
+  for (const [i, start] of ["8", "2000"].entries()) { const row = page.locator("#shifts .shift").nth(i); await row.locator("[data-field=people]").fill(String(people)); await row.locator("[data-field=start]").fill(start); }
+  for (const [i, id] of ["devices", "devicesHot", "devicesCold"].entries()) await page.fill("#" + id, String(devices[i]));
+}
+
+test("ТЗ 5.3: «споживачам», «приладам» і «окремо для кожного» дають числа ТЗ; вибір показано біля результату", async () => {
+  const { page, errors } = await open(), pressed = () => page.locator("#specific [aria-pressed=true]").textContent();
+  await page.selectOption("#climate", "1");
+  await shop(page, 17, [7, 3, 7]); await page.click("#add"); await shop(page, 69, [22, 15, 22]); await page.click("#add");
+  assert.equal(await pressed(), "Споживачам", "типове положення погоджено в ТЗ, Р-3");
+  assert.deepEqual(await cells(page, [...DAY, ...QMAX]), ["4,3", "1,892", "2,408", "6,579", "2,895", "3,684"]); // kd 1,53
+  assert.deepEqual(await cells(page, [...HOUR, ...SECOND]), ["0,92", "0,66", "0,705", "0,53", "0,42", "0,41"]);
+  assert.match(await text(page, "#conditions"), /Питома витрата на споживача \(U\)/);
+  await page.click('#specific [data-value="N"]');
+  assert.equal(await pressed(), "Приладам");
+  assert.deepEqual(await cells(page, QMAX), ["7,611", "3,349", "4,262"]); // kd 1,77 за тими самими приладами обох змін
+  assert.deepEqual(await cells(page, [...HOUR, ...SECOND]), ["1,081", "0,683", "0,705", "0,629", "0,435", "0,41"]);
+  assert.match(await text(page, "#conditions"), /Питома витрата на прилад \(N\)/);
+  // Окремо для кожного: цех А лишається за споживачами, цех Б переведено на прилади. Різні основи не об'єднуються в одну групу.
+  await page.click('#specific [data-value="U"]'); await page.click('#specific [data-value="each"]');
+  assert.deepEqual(await cells(page, [...HOUR, ...SECOND]), ["0,92", "0,66", "0,705", "0,53", "0,42", "0,41"], "перемикання саме чисел не змінює");
+  assert.equal(await page.locator("#basisField").isVisible(), true);
+  await page.getByRole("button", { name: /^Змінити/ }).nth(1).click();
+  await page.click('#basisOwn [data-value="N"]'); await page.click("#add");
+  assert.deepEqual(await cells(page, [...HOUR, ...SECOND]), ["1,287", "0,816", "0,86", "0,874", "0,649", "0,59"]); // 0,36 + 0,927; 0,22 + 0,596; 0,28 + 0,58; 0,3 + 0,574; 0,25 + 0,399; 0,23 + 0,36
+  assert.deepEqual(await page.locator("#summary tbody tr td:nth-child(12)").evaluateAll((all) => all.slice(0, 2).map((x) => x.textContent)), ["U = 17 / 17 / 17", "N = 22 / 15 / 22"]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("ТЗ В-3: зведена таблиця має рядок кожного споживача, суму рядків і спільний розрахунок, підписані окремо", async () => {
+  const { page, errors } = await open();
+  await page.selectOption("#climate", "1");
+  await shop(page, 17, [7, 3, 7]); await page.click("#add"); await shop(page, 69, [22, 15, 22]); await page.click("#add");
+  const heads = await page.locator("#summary thead").evaluateAll((all) => all.map((x) => x.textContent.replace(/\s+/g, " "))), rows = await page.locator("#summary tbody tr").evaluateAll((all) => all.map((x) => [...x.children].map((c) => c.textContent)));
+  assert.match(heads.join(" "), /№.*Споживач.*Норма, л\/добу.*Прилади.*T, год.*Графік.*Питому віднесено до.*QT, м³\/добу.*kd.*Qmax, м³\/добу.*qT, м³\/год.*Питома, л\/год.*qhr, м³\/год.*q, л\/с.*kmin.*qhr min, м³\/год.*Тепло, кВт/);
+  const labels = rows.map((x) => x.join(" ").trim().replace(/ +/g, " "));
+  assert.equal(labels.filter((x) => /^1 ?Виробничі цехи звичайні/.test(x)).length, 1); assert.equal(labels.filter((x) => /^2 ?Виробничі цехи звичайні/.test(x)).length, 1);
+  const sum = labels.find((x) => x.startsWith("Сума рядків")), joint = labels.find((x) => x.startsWith("По об’єкту, спільний розрахунок"));
+  // Сума рядків: 0,36 + 0,76; 0,22 + 0,585; 0,28 + 0,58 м³/год; 0,3 + 0,47; 0,25 + 0,39; 0,23 + 0,36 л/с. Спільний розрахунок менший.
+  assert.match(sum, /1,12 0,805 0,86 0,77 0,64 0,59/); assert.match(joint, /0,92 0,66 0,705 0,53 0,42 0,41/);
+  assert.match(await text(page, "#summaryNotes"), /[Сс]ум.* рядків/);
+  assert.ok(await page.locator("#summary").isVisible());
+  // Те саме в аркуші друку й у записці.
+  await page.evaluate(() => { window.print = () => { window.printed = 1; }; });
+  for (const id of ["printTable", "printNote"]) { await page.evaluate((x) => { window.printed = 0; document.getElementById(x).click(); }, id); await page.waitForFunction(() => window.printed); const printed = await page.evaluate(() => document.getElementById("printReportRoot").textContent); assert.match(printed, /Сума рядків/); assert.match(printed, /По об’єкту, спільний розрахунок/); assert.match(printed, /1,120,8050,860,770,640,59/); assert.match(printed, /0,920,660,7050,530,420,41/); await page.evaluate(() => dispatchEvent(new Event("afterprint"))); }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("ТЗ Ф-6: кількість страв автоматично й власноруч (898 і 1150); час роботи й місця тоді не впливають", async () => {
+  const { page, errors } = await open();
+  await page.selectOption("#consumer", "29");
+  await page.fill("#foodSeats", "100"); await page.selectOption("#foodMode", "canteen"); await page.fill("#foodHours", "8");
+  assert.match(await text(page, "#foodFormula"), /2,2 × 100 × 3 × 8 × 0,45 = 2\s?376 страв/);
+  await page.click("#add");
+  assert.deepEqual(await cells(page, DAY), ["28,512", "9,504", "19,008"]); // 2376 × 12 / 1000; 4; 8
+  assert.match(await text(page, "#entries"), /кількість страв розраховано автоматично/);
+  for (const [qty, day] of [["898", ["10,776", "3,592", "7,184"]], ["1150", ["13,8", "4,6", "9,2"]]]) {
+    await page.click("#clear"); await page.selectOption("#consumer", "29"); await page.click('#foodHow [data-value="known"]');
+    assert.ok(await page.locator("#foodSeats").isHidden(), "поля формули сховано");
+    await page.fill("#qty", qty); await page.fill("#duration", "8"); await page.click("#add");
+    assert.deepEqual(await cells(page, DAY), day, qty);
+    assert.match(await text(page, "#entries"), new RegExp(`${qty.replace(/^1/, "1\\s?")} × 8 год; страва.*кількість страв введено інженером`));
+    // Редагування не повертає автоматичної кількості.
+    await page.getByRole("button", { name: /^Змінити/ }).click();
+    assert.equal(await page.locator("#foodHow [aria-pressed=true]").getAttribute("data-value"), "known"); assert.equal(await page.inputValue("#qty"), qty);
+    await page.click("#cancel");
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("ТЗ Ф-1: час приймається як 8, 830, 8:30 і завжди показується на 24 год", async () => {
+  const { page, errors } = await open();
+  await page.selectOption("#consumer", "52");
+  for (const [typed, shown] of [["8", "08:00"], ["830", "08:30"], ["8:30", "08:30"], ["8.30", "08:30"], ["2000", "20:00"], ["23:59", "23:59"], ["0", "00:00"]]) { await page.fill("#start", typed); await page.locator("#start").blur(); assert.equal(await page.inputValue("#start"), shown, typed); }
+  assert.equal(await page.locator('input[type="time"]').count(), 0, "поля, яке браузер показує з AM/PM, немає");
+  await page.fill("#start", "25"); await page.click("#add");
+  assert.match(await text(page, "#addState"), /Час уведіть у вигляді 08:00/); assert.equal(await page.locator("#entries li").count(), 0);
+  await page.fill("#start", "20"); await page.click("#add");
+  assert.match(await text(page, "#entries"), /20:00/); assert.doesNotMatch(await page.evaluate(() => document.getElementById("main").textContent), /\b[AP]M\b/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("ТЗ Р-7 і Р-9: тепловтрати відсотком або за довжинами, не разом; температура гарячої води змінює тепло, а не воду", async () => {
+  const { page, errors, add } = await open(), heat = () => text(page, "#heatTable");
+  await add(52, 100); await page.evaluate(() => { document.getElementById("heatInput").open = true; });
+  const water = await cells(page, [...DAY, ...HOUR, ...SECOND]);
+  assert.deepEqual([await page.inputValue("#lossPercent"), await page.inputValue("#thWater"), await page.inputValue("#tcWinter")], ["10", "55", "5"]);
+  assert.match(await heat(), /8,773 ?без втрат 7,975|без втрат 7,975.*8,773/); assert.match(await heat(), /151,844/); // 1,16 × 0,1375 × 50 × 1,1; 1,16 × 2,38 × 50 × 1,1
+  await page.fill("#thWater", "60");
+  assert.match(await heat(), /th = 60 °С.*9,65.*167,028/); // 1,16 × 0,1375 × 55 × 1,1; 1,16 × 2,38 × 55 × 1,1
+  assert.deepEqual(await cells(page, [...DAY, ...HOUR, ...SECOND]), water, "витрат води температура не змінює");
+  assert.match(await text(page, "#infoNotes") + await text(page, "#tableNotes"), /температур.*60 °С/i, "сказано, що температуру змінив користувач");
+  await page.fill("#thWater", "5"); assert.equal(await heat(), "Перевірте температуру й тепловтрати."); assert.match(await text(page, "#tableNotes"), /Теплове навантаження не пораховано/); // гаряча має бути гарячішою за холодну
+  await page.fill("#thWater", "55"); await page.fill("#lossPercent", "0");
+  assert.match(await heat(), /7,975.*138,04/);
+  await page.fill("#lossPercent", "25");
+  assert.equal(await heat(), "Перевірте температуру й тепловтрати."); assert.match(await text(page, "#tableNotes"), /відсоток тепловтрат від 0 до 20 %/); // понад 20 % не приймається й мовчки не обрізається
+  await page.fill("#lossPercent", "10"); await page.click('#lossMode [data-value="pipes"]');
+  assert.ok(await page.locator("#lossPercent").isHidden()); assert.match(await heat(), /7,975.*138,04/); // відсоток не додається
+  await page.fill("#lengthK", "200"); await page.fill("#lengthS", "300");
+  assert.match(await heat(), /12,275.*142,34.*4,3/);
+  await page.click('#lossMode [data-value="percent"]');
+  assert.ok(await page.locator("#lengthK").isHidden()); assert.match(await heat(), /151,844/); assert.doesNotMatch(await heat(), /4,3(?!\d)/); // втрати за довжинами не додаються
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("ТЗ Р-8: стоки = вода + один прилад із найбільшим стоком, з незмінним застереженням і без межі 8 л/с", async () => {
+  const { page, errors, add } = await open(), table = () => text(page, "#drainTable");
+  await add(52, 100);
+  assert.match(await table(), /1,1 \+ 1,6 = 2,7/); assert.match(await table(), /Унітаз/);
+  assert.match(await table(), /Спрощена оцінка для об’єкта\. Не замінює розрахунок конкретного каналізаційного стояка за п\. 5\.4: потрібен перелік приладів, приєднаних саме до цього стояка/);
+  assert.match(await table(), /балансова оцінка/);
+  await page.evaluate(() => { document.getElementById("drainInput").open = true; });
+  const other = await page.locator("#drainFixture option").evaluateAll((all) => all.map((x) => [x.value, x.textContent]).find(([, x]) => /^Раковина/.test(x) || /0,6 л\/с/.test(x)));
+  await page.selectOption("#drainFixture", other[0]);
+  const s = +other[1].match(/([\d,]+) л\/с/)[1].replace(",", ".");
+  assert.match(await table(), new RegExp(`1,1 \\+ ${String(s).replace(".", ",")} = ${String(Math.round((1.1 + s) * 1000) / 1000).replace(".", ",")}`));
+  // Велика витрата води: прилад додається так само, межі 8 л/с немає. Полив у стоки не входить.
+  await add(52, 5000); const q = +(await page.textContent("#peakTotalLs")).replace(",", "."); assert.ok(q > 8);
+  assert.match(await table(), new RegExp(`\\+ ${String(s).replace(".", ",")} = ${String(Math.round((q + s) * 1000) / 1000).replace(".", ",")}`));
+  const before = await table(); await page.click('[data-kind="watering"]'); await page.fill("#waterArea", "1000"); await page.click("#add");
+  assert.equal((await table()).match(/Середня добова ?([\d,\s]+ ?м³)/)[1], before.match(/Середня добова ?([\d,\s]+ ?м³)/)[1]); assert.match(await table(), /[Пп]олив/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("ТЗ, розділ 6: порожня й нульова кількість не стають нулем у розрахунку, причину названо", async () => {
+  const { page, errors, add } = await open();
+  await add(52, 100); const clean = await cells(page, [...DAY, ...HOUR, ...SECOND]);
+  for (const qty of ["", "0"]) {
+    await page.fill("#qty", qty); await page.click("#add");
+    assert.match(await text(page, "#addState"), /Кількість U має бути цілим числом, більшим за нуль/); assert.equal(await page.locator("#entries li").count(), 1);
+    await page.fill("#qty", "100"); if (await page.locator("#draftOff").isVisible()) await page.click("#draftOff");
+  }
+  assert.deepEqual(await cells(page, [...DAY, ...HOUR, ...SECOND]), clean);
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /NaN|undefined|#VALUE|Infinity/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("1366 × 768: головні числа видно без прокручування в обох режимах; 390 px: нові перемикачі й таблиця не розширюють сторінки", async () => {
+  const { page, errors } = await open();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.selectOption("#climate", "1"); await shop(page, 17, [7, 3, 7]);
+  for (const mode of ["U", "N", "each"]) {
+    await page.click(`#specific [data-value="${mode}"]`); await page.evaluate(() => scrollTo(0, 0));
+    const low = await page.evaluate((ids) => Math.max(...ids.map((id) => document.getElementById(id).getBoundingClientRect().bottom)), [...DAY, ...QMAX, ...HOUR, ...SECOND]);
+    assert.ok(low <= 768, `${mode}: останнє число закінчується на ${Math.round(low)} px`);
+  }
+  await page.click("#add"); await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { for (const x of document.querySelectorAll("details")) x.open = true; });
+  for (const act of ['#lossMode [data-value="pipes"]', '#lossMode [data-value="percent"]', '#specific [data-value="U"]']) { await page.click(act); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), act); }
+  await page.selectOption("#consumer", "29"); await page.click('#foodHow [data-value="known"]'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "страви");
   assert.deepEqual(errors, []);
   await page.close();
 });
