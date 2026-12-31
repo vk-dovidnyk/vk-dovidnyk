@@ -141,8 +141,7 @@ const WaterReport = (() => {
     if (r.idle && r.minimum.tot.value !== null) note("info", "idle", "Мінімальна годинна", "Стосується лише часу, коли споживачі працюють. У решту доби витрати немає, і це число її не описує. Душові, полив і басейн до неї не входять.");
     if (r.heat.valid && r.entries.consumers.length + showers.length) {
       if (r.heat.loss.lossK > W.HEAT.lossK || r.heat.loss.lossS > W.HEAT.lossS) note("warn", "loss", "Питомі тепловтрати більші за межі п. 5.3", `За п. 5.3 вони мають бути не більшими за ${W.HEAT.lossK} Вт/м для труб у підвалах, техпідпіллях і на горищах та ${W.HEAT.lossS} Вт/м для труб у шахтах, каналах і штрабах.`);
-      note("info", "cold", "Температура холодної води", r.heat.t.summer !== null ? `${fmt(r.heat.t.winter)} і ${fmt(r.heat.t.summer)} °С. ${r.heat.t.winter === W.HEAT.winter && r.heat.t.summer === W.HEAT.summer ? "Типові 5 і 15 °С є довідковими, за додатком К ДБН В.2.5-39:2008; ДБН В.2.5-64 їх не встановлює." : "Значення введено користувачем."}`
-        : `${fmt(r.heat.t.winter)} °С. ${r.heat.t.winter === W.HEAT.winter ? "Типове значення 5 °С є довідковим, за додатком К ДБН В.2.5-39:2008; ДБН В.2.5-64 його не встановлює." : "Значення введено користувачем."}`);
+      note("info", "cold", "Температура холодної води", `${fmt(r.heat.t.winter)} °С. ${r.heat.t.winter === W.HEAT.winter ? "Типове значення 5 °С є довідковим, за додатком К ДБН В.2.5-39:2008; ДБН В.2.5-64 його не встановлює." : "Значення введено користувачем."}`);
     }
     if (!r.heat.valid) note("bad", "heat", "Теплове навантаження не пораховано", "Температура холодної води має бути від 0 до 55 °С, довжини й питомі тепловтрати не можуть бути від’ємними.");
     if (consumers.length) note("info", "circulation", "Гаряча вода", "Витрата лише на водорозбір. Циркуляцію за розділом 12 і залишкову циркуляційну витрату за п. 5.2 не враховано.");
@@ -249,7 +248,7 @@ const WaterReport = (() => {
   const cellHtml = (key, cell) => `<b>${value(key, cell)}</b>${under(cell) ? `<br>${under(cell)}` : ""}`;
   const resultRows = (r, rows) => rows.map(([key, x]) => [`${label(key, r)} <span class="fx">${NAMES[key][1]}</span>, ${NAMES[key][2]}`, ...S.map((s) => cellHtml(key, x[s])), uniq(S.map((s) => STATE[x[s].state])).join("; ")]);
   const HEADS = ["Величина", "Загальна (tot)", "Гаряча (h)", "Холодна (c)", "Стан"];
-  // Методика 1.0 рахує тепло для двох періодів. У записах версії 0.3.0 (методика 1.1) температура одна: їх показуємо так, як збережено.
+  // Методика 1.0 рахувала тепло для двох періодів, 1.1 — для однієї температури. Старі редакції показуємо так, як їх збережено.
   const seasons = (h) => (h.t.summer === null ? ["winter"] : ["winter", "summer"]);
   const coldText = (h) => seasons(h).map((t) => fmt(h.t[t])).join(" і ");
   function heatRows(h) {
@@ -282,7 +281,7 @@ const WaterReport = (() => {
   // За якими таблицями взято максимуми. Вибір А.5 або А.6–А.9 є лише для житла, тому без нього житло не згадується. Без споживачів рядка немає.
   const RESIDENTIAL = { A5: "за таблицею А.5", A6A9: "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою" };
   const ruleOf = ({ input, result: { entries } }) => !entries?.consumers.length ? [] : entries.consumers.some((e) => e.house !== null) ? [["Житло", RESIDENTIAL[input.residential]]] : [["Максимальні витрати споживачів", RESIDENTIAL.A5]];
-  const conditions = (shot) => `${shot.project ? `<b>Проєкт:</b> ${esc(shot.project)}. ` : ""}${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)} <b>Житло:</b> ${shot.input.residential === "A5" ? "за таблицею А.5" : "за таблицями А.6–А.9, якщо споживачі лише мешканці з однією нормою"}.`;
+  const conditions = (shot) => `${shot.project ? `<b>Проєкт:</b> ${esc(shot.project)}. ` : ""}${shot.object ? `<b>Об’єкт:</b> ${esc(shot.object)}. ` : ""}<b>Кліматичний район:</b> ${esc(shot.climate.text)}${ruleOf(shot).map(([name, text]) => ` <b>${name}:</b> ${text}.`).join("")}`;
   // Висновок про повноту: чи для всіх груп визначено добову, годинну й секундну витрату. Числа окремих потоків наведено в застереженнях.
   function verdict(r) {
     const cells = [r.daily.average, r.daily.maximum, r.peak.hour, r.peak.second], lost = uniq(cells.flatMap((x) => S.flatMap((s) => x[s].missing)).map((m) => `${m.name}: ${reason(["low", "high", "mixed"].includes(m.reason) ? { ...m, specific: undefined, upper: undefined } : m)}`));
