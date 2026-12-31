@@ -11,8 +11,8 @@ const PRESETS = {
     { type: "object", name: "Лікарня", kind: "hospital", volume: 20 }],
     pumps: { first: "all", on: 6, off: 22, mode: "steps", from: 22, to: 5, share: 2.5 }, fire: { high: true, inner: 5, time: 3, refill: true, area: 10, building: "a", volume: 10 }, least: { kd: 0.8, alpha: 0.5 }, tank: { single: false, repair: 8, other: 0 } },
   plant: { name: "Лише підприємство", consumers: [
-    { type: "plant", name: "Переробний завод", netNorm: 500, start: 8, shifts: [{ tech: 240, cold: 150, hot: 40, nets: 14 }, { tech: 180, cold: 90, hot: 30, nets: 9 }] },
-    { type: "object", name: "Їдальня", kind: "canteen", volume: 9 },
+    { type: "plant", name: "Технологія заводу", netNorm: 500, start: 8, techMode: "own", periods: [[8, 17, 30], [17, 18, 12], [18, 0, 22]], shifts: [{ tech: 0, cold: 0, hot: 0, nets: 0 }] },
+    ...["shop", "office", "canteen"].map((k) => ({ type: "building", name: SAMPLES[k].title, from: SAMPLES[k].title, kd: 1.2, alpha: 1.3, ...Core.readBuilding(SAMPLES[k].inputs, SAMPLES[k].entries) })),
     { type: "water", name: "Полив території", volume: 30, spans: [[4, 7], [21, 0]] }],
     pumps: { first: "all", on: 6, off: 22, mode: "steps", from: 0, to: 8, share: 1 }, fire: { high: false, inner: 5.2, time: 3, refill: true, area: 12, building: "b", volume: 18 }, least: { kd: 0.8, alpha: 0.5 }, tank: { single: false, repair: 8, other: 0 } },
   book: { name: "Місто з книги, 45 700 жителів", consumers: [

@@ -4,7 +4,7 @@ const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const n = (x, d = 0) => x.toLocaleString("uk-UA", { minimumFractionDigits: d, maximumFractionDigits: d });
 const v = (x) => n(x, Math.abs(x) < 100 ? 1 : 0);
 const hr = (h) => `${h}–${h + 1}`;
-const TYPES = { homes: "Житлова забудова", plant: "Підприємства", water: "Полив", object: "Окремі об’єкти" };
+const TYPES = { homes: "Житлова забудова", plant: "Підприємства", water: "Полив", object: "Окремі об’єкти", building: "Будівлі з проєкту" };
 const TABS = { flow: "Витрати", pumps: "Насоси", tanks: "Резервуар і башта", fire: "Пожежа", net: "Для мережі", table: "За годинами" };
 const COLOR = (t) => `var(--${t})`;
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -25,6 +25,20 @@ const pick = (path, label, options, cls = "") => `<div class="field ${cls}"><lab
 const check = (path, label) => `<label class="check"><input type="checkbox" id="${path}" data-path="${path}"${get(path) ? " checked" : ""}>${label}</label>`;
 const hours = (end) => [...Array(24).keys()].map((h) => end ? [h + 1 === 24 ? 0 : h + 1, `${h + 1}:00`] : [h, `${h}:00`]);
 
+/* Графік проміжками: з котрої до котрої години скільки кубометрів за годину */
+const periods = (path, note) => { const list = get(path); return `<div class="periods"><p class="cap">Проміжок і витрата, м³/год</p>${list.map((_, s) => `<div class="period">${[0, 1].map((k) => `<select id="${path}.${s}.${k}" data-path="${path}.${s}.${k}" aria-label="${k ? "До" : "З"}">${hours(k === 1).map(([a, b]) => `<option value="${a}"${list[s][k] === a ? " selected" : ""}>${b}</option>`).join("")}</select>`).join("<span>–</span>")}<input id="${path}.${s}.2" data-path="${path}.${s}.2" data-min="0" data-max="1000000" inputmode="decimal" aria-label="Витрата, м³/год" value="${String(list[s][2]).replace(".", ",")}">${list.length > 1 ? `<button class="x" type="button" data-cut="${path}.${s}" aria-label="Прибрати проміжок">×</button>` : "<span></span>"}</div>`).join("")}<button class="mini" type="button" data-more="${path}">+ Проміжок</button><p class="found">${note}</p></div>`; };
+const partGraphs = (p) => [["auto", `Пропоную: ${GRAPH_NAME(Core.suggest(p))}`], ...(Core.hasTimes(p) ? [["times", "За годинами з розрахунку будівлі"]] : []), ...(p.residents ? [["k", "За K населеного пункту"]] : []), ...Object.entries(Core.OBJECTS).map(([k, x]) => [k, x[0]]), ["even", "Рівномірно всю добу"], ["own", "Свій графік"]];
+const GRAPH_NAME = (g) => ({ times: "як у будівлі", k: "за K пункту", even: "рівномірно" })[g] ?? Core.OBJECTS[g][0].toLowerCase();
+const clockOf = (m) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`;
+function partInfo(p) {
+  const times = Core.hasTimes(p) ? p.events.map((e) => `${clockOf(e.start)}–${(e.start + e.length) % 1440 ? clockOf(e.start + e.length) : "24:00"}`).join(", ") : "";
+  return [p.count !== null ? `${esc(p.unit)}: ${n(p.count)}` : "", p.norm ? `по ${n(p.norm, p.norm % 1 ? 2 : 0)} л` : "", times].filter(Boolean).join(", ");
+}
+function buildingBody(c, p) {
+  return `<p class="found">Споживачі прийшли з розрахунку «${esc(c.from)}». Норми, кількість і зміни тут не вводять, їх змінюють у самому розрахунку будівлі.</p>`
+    + c.parts.map((x, k) => `<div class="part"><label class="check"><input type="checkbox" id="${p}.parts.${k}.on" data-path="${p}.parts.${k}.on"${x.on ? " checked" : ""}><span>${esc(x.name)}<small>${partInfo(x)}</small></span><b data-out="${p}.${k}"></b></label>${x.on ? pick(`${p}.parts.${k}.graph`, "Графік", partGraphs(x)) + (x.graph === "own" ? periods(`${p}.parts.${k}.periods`, `Ваш графік задає лише години. Добова витрата ${n(x.daily, 2)} м³ лишається з розрахунку.`) : "") : ""}</div>`).join("")
+    + (c.parts.some((x) => x.residents) ? `<div class="fields">${num(`${p}.kd`, "K<sub>доб.max</sub>, 1,1–1,3", 1, 2)}${num(`${p}.alpha`, "α<sub>max</sub>, 1,2–1,4", 1, 2)}</div>` : "") + `<p class="found" data-out="${p}.note"></p>`;
+}
 function itemBody(c, i) {
   const p = `consumers.${i}`;
   let html = `<div class="field full"><label for="${p}.name">Назва</label><input id="${p}.name" data-path="${p}.name" data-text maxlength="60" value="${esc(c.name)}"></div>`;
@@ -32,11 +46,13 @@ function itemBody(c, i) {
     html = `<div class="fields">${html}${num(`${p}.people`, "Жителів", 1, 1e7)}${num(`${p}.norm`, "Норма, л/добу", 1, 1000)}${num(`${p}.extra`, "Невраховані, %", 0, 100)}${num(`${p}.kd`, "K<sub>доб.max</sub>, 1,1–1,3", 1, 2)}${num(`${p}.alpha`, "α<sub>max</sub>, 1,2–1,4", 1, 2)}${pick(`${p}.graph`, "Графік", [["auto", "Найближчий"], ...Core.GRAPH_K.map((k) => [k, `для K = ${n(k, k * 10 % 1 ? 2 : 1)}`]), ["own", "Свій графік"]])}</div><p class="found" data-out="k${i}"></p>`;
     if (c.graph === "own") html += `<div class="own">${c.own.map((x, h) => `<div><label for="${p}.own.${h}">${hr(h)}, %</label><input id="${p}.own.${h}" data-path="${p}.own.${h}" data-min="0" data-max="100" inputmode="decimal" value="${String(x).replace(".", ",")}"></div>`).join("")}</div>`;
   } else if (c.type === "plant") {
-    html = `<div class="fields">${html}${pick(`${p}.start`, "Початок першої зміни", hours())}<div class="field"><label for="${p}.count">Змін по 8 годин</label><select id="${p}.count" data-shifts="${i}">${[1, 2, 3].map((x) => `<option${x === c.shifts.length ? " selected" : ""}>${x}</option>`).join("")}</select></div>${num(`${p}.netNorm`, "Вода на душову сітку, л за зміну. ДБН В.2.5-64: 500", 1, 5000, "full")}</div>`
-      + c.shifts.map((x, s) => `<div class="shift"><p>Зміна ${s + 1}: ${(c.start + 8 * s) % 24}:00–${(c.start + 8 * s + 8) % 24 || 24}:00</p>${[["tech", "Технологія, м³"], ["cold", "Холодні цехи, осіб"], ["hot", "Гарячі цехи, осіб"], ["nets", "Душових сіток"]].map(([k, l]) => `<div><label for="${p}.shifts.${s}.${k}">${l}</label><input id="${p}.shifts.${s}.${k}" data-path="${p}.shifts.${s}.${k}" data-min="0" data-max="1000000" inputmode="decimal" value="${String(x[k]).replace(".", ",")}"></div>`).join("")}</div>`).join("");
+    html = `<div class="fields">${html}${pick(`${p}.start`, "Початок першої зміни", hours())}<div class="field"><label for="${p}.count">Змін по 8 годин</label><select id="${p}.count" data-shifts="${i}">${[1, 2, 3].map((x) => `<option${x === c.shifts.length ? " selected" : ""}>${x}</option>`).join("")}</select></div>${num(`${p}.netNorm`, "Вода на душову сітку, л за зміну. ДБН В.2.5-64: 500", 1, 5000, "full")}${pick(`${p}.techMode`, "Вода на технологію", [["even", "Рівномірно протягом зміни"], ["own", "За технологічним завданням"]], "full")}</div>${c.techMode === "own" ? periods(`${p}.periods`, `<span data-out="t${i}"></span>`) : ""}`
+      + c.shifts.map((x, s) => `<div class="shift"><p>Зміна ${s + 1}: ${(c.start + 8 * s) % 24}:00–${(c.start + 8 * s + 8) % 24 || 24}:00</p>${[["tech", "Технологія, м³"], ["cold", "Холодні цехи, осіб"], ["hot", "Гарячі цехи, осіб"], ["nets", "Душових сіток"]].filter(([k]) => k !== "tech" || c.techMode !== "own").map(([k, l]) => `<div><label for="${p}.shifts.${s}.${k}">${l}</label><input id="${p}.shifts.${s}.${k}" data-path="${p}.shifts.${s}.${k}" data-min="0" data-max="1000000" inputmode="decimal" value="${String(x[k]).replace(".", ",")}"></div>`).join("")}</div>`).join("");
+  } else if (c.type === "building") {
+    html = `<div class="fields">${html}</div>${buildingBody(c, p)}`;
   } else if (c.type === "water") {
     html = `<div class="fields">${html}${num(`${p}.volume`, "Витрата, м³/добу", 0, 1e6, "full")}${c.spans.map((_, s) => pick(`${p}.spans.${s}.0`, `${s ? "Друге" : "Перше"} поливання з`, hours()) + pick(`${p}.spans.${s}.1`, "до", hours(true))).join("")}</div><p class="found" data-out="w${i}"></p>`;
-  } else html = `<div class="fields">${html}${pick(`${p}.kind`, "Графік за таблицею 14", Object.entries(Core.OBJECTS).map(([k, x]) => [k, x[0]]), "full")}${num(`${p}.volume`, "Витрата, м³/добу", 0, 1e6, "full")}</div>`;
+  } else html = `<div class="fields">${html}${pick(`${p}.kind`, "Графік", [...Object.entries(Core.OBJECTS).map(([k, x]) => [k, x[0]]), ["own", "Свій графік"]], "full")}${num(`${p}.volume`, "Витрата, м³/добу", 0, 1e6, "full")}</div>${c.kind === "own" ? periods(`${p}.periods`, "Ваш графік задає лише години, його зведено до добової витрати.") : ""}`;
   return `<div class="body">${html}${S.consumers.length > 1 ? `<button class="link" type="button" data-remove="${i}">Прибрати споживача</button>` : ""}</div>`;
 }
 function renderItems() {
@@ -65,7 +81,7 @@ function draw() {
     out += "</g>";
   });
   const say = (h, q, text) => { const w = text.length * 7.4 / 2, c = Math.min(Math.max(x(h + .5), L + w), W - 4 - w); return `<text class="strong" x="${c}" y="${Math.max(y(q) - 7, 12)}" text-anchor="middle">${text}</text>`; };
-  if (tab === "flow") out += `<path d="M${L} ${y(R.avg)}H${W - 4}" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/>` + say(R.maxHour, R.max, `найбільша ${v(f(R.max))}`) + say(R.minHour, R.min, `найменша ${v(f(R.min))}`);
+  if (tab === "flow") out += `<path d="M${L} ${y(R.avg)}H${W - 4}" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/>` + say(R.maxHour, R.max, `найбільша ${v(f(R.max))}`) + (R.min > R.max / 100 ? say(R.minHour, R.min, `найменша ${v(f(R.min))}`) : "");
   if (["pumps", "tanks"].includes(tab)) out += `${R.direct ? "" : `<path d="${steps(R.pump1, x, y)}" stroke="#fff" stroke-width="5" fill="none"/><path d="${steps(R.pump1, x, y)}" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>`}<path d="${steps(R.pump2, x, y)}" stroke="#fff" stroke-width="6" fill="none"/><path d="${steps(R.pump2, x, y)}" stroke="var(--ink)" stroke-width="3" fill="none"/>`;
   if (tab === "net") out += `<path d="${steps(R.pump2, x, y)}" stroke="var(--ink)" stroke-width="3" fill="none"/>`;
   if (tab === "fire" && F.known) out += say((F.from + 1) % 24, R.max + 3.6 * F.q, `пожежа + ${v(f(3.6 * F.q))}`);
@@ -132,10 +148,16 @@ function renderPane() {
 }
 function update() {
   recalc();
-  const out = {};
+  const out = {}, town = S.consumers.some((c) => c.type === "homes");
   R.items.forEach((x, i) => {
     out[`q${i}`] = v(x.max); out[`name${i}`] = esc(x.c.name);
     if (x.c.type === "homes") out[`k${i}`] = `K = α · β = ${n(x.c.alpha, 2)} · ${n(x.beta, 2)} = <b>${n(x.k, 2)}</b>. ` + (x.c.graph === "own" ? `Сума вашого графіка ${n(x.shareSum, 1)} %${Math.abs(x.shareSum - 100) < .05 ? "." : ", у розрахунку її зведено до 100 %."}` : x.c.graph === "auto" ? `Узято найближчий типовий графік, для K = ${n(x.auto, 2)}.` : `Вибрано графік для K = ${n(x.c.graph, 2)}, найближчий для K = ${n(x.auto, 2)}.`);
+    if (x.c.type === "plant") out[`t${i}`] = x.c.techMode === "own" ? `За добу на технологію: <b>${v(Core.sum(Core.fromPeriods(x.c.periods)))} м³</b>.` : "";
+    if (x.c.type === "building") {
+      x.parts.forEach((p, k) => { out[`consumers.${i}.${k}`] = `${n(p.max, Math.abs(p.max) < 10 ? 2 : 1)} м³`; });
+      const res = x.parts.find((p) => p.k && p.max), none = x.parts.filter((p, k) => p.max && p.mode === "even" && x.c.parts[k].graph === "auto").length;
+      out[`consumers.${i}.note`] = [res ? `K = α · β = ${n(x.c.alpha, 2)} · ${n(res.k / x.c.alpha, 2)} = <b>${n(res.k, 2)}</b> для ${n(R.people)} жителів. Запропоновано типовий графік для K = ${n(res.auto ?? Core.nearest(res.k), 2)}.` : "", res && town ? `<b>Якщо ці ${n(x.residents)} мешканців уже є в забудові, зніміть позначку, інакше воду пораховано двічі.</b>` : "", none ? "Є споживач без годин роботи. Задайте йому графік." : "", x.c.skipped?.length ? `Не ввійшло, бо добової витрати немає: ${esc(x.c.skipped.join(", "))}.` : ""].filter(Boolean).join(" ");
+    }
     if (x.c.type === "water") out[`w${i}`] = (() => { const list = x.hours.filter((q) => q > 0), high = x.hours.some((q, h) => q > 0 && R.use[h] - q > R.avg); return `${list.length} год по ${v(list[0] ?? 0)} м³. ${high ? "Частина годин припадає на споживання, більше за середнє. ДБН (п. 6.1.7) радить поливати в інші години." : "Полив не збігається з годинами великого споживання."}`; })();
   });
   for (const k in out) document.querySelectorAll(`[data-out="${k}"]`).forEach((e) => { e.innerHTML = out[k]; });
@@ -151,15 +173,37 @@ function render() {
   $("wrong").hidden = true; recalc(); renderItems(); renderPane(); update();
 }
 
+/* Будівлі з проєкту: вигадані зразки або файл, збережений на сайті. Файл читається тут, у браузері */
+let fromFile = [];
+const dailyOf = (b) => { const r = Core.readBuilding(b.inputs, b.entries); return `${n(Core.sum(r.parts.map((p) => p.daily)), 1)} м³/добу`; };
+function renderPicker(message = "") {
+  const list = (items, kind) => items.map((b, k) => `<button type="button" class="pickrow" data-sample="${kind}:${k}"><span>${esc(b.title)}</span><b>${dailyOf(b)}</b></button>`).join("");
+  $("picker").innerHTML = `<p class="cap">Розрахунки будівель у проєкті, вигадані для показу</p>${list(Object.values(SAMPLES), "sample")}<p class="cap">Або ваш проєкт із сайту: «Проєкти», «Зберегти у файл». Файл нікуди не надсилається.</p><label class="btn file">Вибрати файл проєкту<input type="file" id="file" accept=".json"></label>${message ? `<p class="found">${message}</p>` : ""}${list(fromFile, "file")}`;
+}
+function readProject(text) {
+  const p = JSON.parse(text).payload, last = new Map(p.revisions.map((r) => [r.id, r]));
+  return p.calculations.filter((c) => c.calculatorId === "water-consumption" && !c.trashedAt).flatMap((c) => { const s = last.get(c.currentRevisionId)?.snapshot?.items?.[0]; const b = s?.balance?.entries && { title: String(c.object || c.title || "Будівля").slice(0, 60), inputs: s.inputs, entries: s.balance.entries }; return b && Core.readBuilding(b.inputs, b.entries).parts.length ? [b] : []; });
+}
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "file" || !e.target.files[0]) return;
+  try { fromFile = readProject(await e.target.files[0].text()); renderPicker(fromFile.length ? "Виберіть будівлю з файла:" : "У цьому файлі немає розрахунків водоспоживання будівлі."); }
+  catch (x) { fromFile = []; renderPicker("Файл не прочитано. Потрібен файл проєкту, збережений на сайті."); }
+});
+
 const NEW = {
   homes: () => ({ type: "homes", name: "Нова забудова", people: 1000, norm: 180, extra: 10, kd: 1.2, alpha: 1.3, graph: "auto" }),
   plant: () => ({ type: "plant", name: "Нове підприємство", netNorm: 500, start: 8, shifts: [{ tech: 50, cold: 50, hot: 0, nets: 4 }] }),
   water: () => ({ type: "water", name: "Новий полив", volume: 50, spans: [[4, 7], [21, 0]] }),
+  building: (b) => { const r = Core.readBuilding(b.inputs, b.entries); return { type: "building", name: b.title, from: b.title, kd: 1.2, alpha: 1.3, ...r }; },
   object: () => ({ type: "object", name: "Новий об’єкт", kind: "canteen", volume: 10 }),
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.preset) { S = fresh(d.preset); hover = null; render(); }
+  if (d.sample) { const [kind, k] = d.sample.split(":"); S.consumers.push(NEW.building((kind === "file" ? fromFile : Object.values(SAMPLES))[+k])); S.open = S.consumers.length - 1; $("picker").hidden = true; $("addBuilding").setAttribute("aria-expanded", false); renderItems(); update(); renderPane(); update(); $(`consumers.${S.open}.name`).focus(); }
+  else if (b.id === "addBuilding") { const open = $("picker").hidden; if (open) renderPicker(); $("picker").hidden = !open; b.setAttribute("aria-expanded", open); }
+  else if (d.more) { const list = get(d.more), end = list.at(-1)[1]; list.push([end, (end + 1) % 24, list.at(-1)[2]]); renderItems(); update(); $(`${d.more}.${list.length - 1}.0`).focus({ preventScroll: true }); }
+  else if (d.cut) { const at = d.cut.lastIndexOf("."); get(d.cut.slice(0, at)).splice(+d.cut.slice(at + 1), 1); renderItems(); update(); }
+  else if (d.preset) { S = fresh(d.preset); hover = null; render(); }
   else if (d.unit) { S.unit = d.unit; render(); }
   else if (d.tab) { S.tab = d.tab; hover = null; renderPane(); update(); $(`tab-${d.tab}`).focus({ preventScroll: true }); }
   else if (d.open) { S.open = S.open === +d.open ? null : +d.open; renderItems(); update(); document.querySelector(`[data-open="${d.open}"]`).focus({ preventScroll: true }); }
@@ -169,7 +213,7 @@ document.addEventListener("click", (e) => {
   else if (d.toast) { $("toast").textContent = d.toast; $("toast").hidden = false; }
   else if (b.classList.contains("menu-toggle")) { const open = $("menu").classList.toggle("open"); b.setAttribute("aria-expanded", open); }
 });
-const STRUCTURE = /\.graph$|\.start$|^pumps\.(mode|first)$|^tank\.single$/;
+const STRUCTURE = /\.graph$|\.on$|\.techMode$|\.kind$|\.start$|^pumps\.(mode|first)$|^tank\.single$/;
 document.addEventListener("input", (e) => {
   const x = e.target, path = x.dataset?.path;
   if (x.dataset?.shifts) { const list = S.consumers[+x.dataset.shifts].shifts; while (list.length < +x.value) list.push({ ...list.at(-1) }); list.length = +x.value; renderItems(); update(); $(x.id).focus(); return; }
@@ -183,8 +227,9 @@ document.addEventListener("input", (e) => {
     x.toggleAttribute("aria-invalid", wrong); $("wrong").hidden = !document.querySelector("[aria-invalid]");
     if (wrong) return;
   }
-  if (path.endsWith(".graph") && value === "own") { const i = +path.split(".")[1], c = S.consumers[i], r = R.items[i]; c.own = [...r.shares]; }
+  if (path.endsWith(".graph") && value === "own" && S.consumers[+path.split(".")[1]].type === "homes") { const i = +path.split(".")[1], c = S.consumers[i], r = R.items[i]; c.own = [...r.shares]; }
   put(path, value);
+  if (value === "own" && /\.(graph|kind|techMode)$/.test(path) && S.consumers[+path.split(".")[1]].type !== "homes") { const o = get(path.slice(0, path.lastIndexOf("."))); o.periods ??= path.endsWith("techMode") ? [[o.start, (o.start + 8) % 24, Math.round(o.shifts[0].tech / 8 * 100) / 100]] : [[8, 17, 1], [17, 18, 0.5]]; }
   if (/^pumps\.(from|to|share)$/.test(path)) { S.auto = false; if ($("auto")) $("auto").checked = false; }
   if (STRUCTURE.test(path)) { path.startsWith("consumers") ? renderItems() : renderPane(); $(x.id)?.focus({ preventScroll: true }); }
   update();

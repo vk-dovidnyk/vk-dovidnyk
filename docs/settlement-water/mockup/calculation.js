@@ -34,7 +34,50 @@ const Core = (() => {
   const nearest = (k) => GRAPH_K.reduce((best, x) => Math.abs(x - k) < Math.abs(best - k) - 1e-9 ? x : best, GRAPH_K[0]);
   const inHours = (h, from, to) => from === to ? true : from < to ? h >= from && h < to : h >= from || h < to;
 
-  function consumer(c) {
+  // Свій графік проміжками: скільки води йде за кожну годину. Проміжки, що збігаються, додаються.
+  const fromPeriods = (list) => zeros().map((_, h) => sum(list.filter(([a, b]) => inHours(h, a, b)).map(([, , q]) => q)));
+
+  /* ---------- Будівля з калькулятора «Водоспоживання будівлі» ---------- */
+  // Графік для споживача без годин: за кодом рядка таблиць А.1, А.2 ДБН В.2.5-64. Де книга графіка не має, береться рівномірно.
+  const GRAPH_OF = [[7, 8, "hostel"], [9, 19, "hospital"], [22, 25, "kinder"], [28, 30, "canteen"], [46, 51, "laundry"]];
+  const clock = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s ?? ""); return m ? +m[1] * 60 + +m[2] : null; };
+  const okNumber = (x) => typeof x === "number" && isFinite(x) && x >= 0;
+  // item — збережений розрахунок: inputs.items і balance.entries. Повертає складові будівлі, кожна зі своєю витратою й годинами.
+  function readBuilding(inputs, entries) {
+    const codes = new Map(inputs.items.map((x) => [x.id, x.code])), parts = [], skipped = [];
+    const add = (x) => { if (okNumber(x.daily) && x.daily > 0 && x.events.every((e) => okNumber(e.volume) && e.length > 0 && e.length <= 1440)) parts.push({ on: true, graph: "auto", ...x }); else skipped.push(x.name); };
+    for (const e of entries.consumers ?? []) {
+      if (!e.Q) { skipped.push(e.name); continue; }
+      const code = codes.get(e.id) ?? null, home = e.house != null;
+      add({ kind: "people", name: e.name, count: e.people, unit: e.unit, norm: e.per.tot, daily: e.Q.tot, residents: home ? e.people : 0, shop: code === 52 ? "cold" : code === 53 ? "hot" : null, own: e.kind === "custom",
+        object: GRAPH_OF.find(([a, b]) => code >= a && code <= b)?.[2] ?? null, events: e.events.map((v) => ({ start: v.start, length: v.length, volume: v.rate.tot * v.length / 60 })) });
+    }
+    for (const e of entries.showers ?? []) add({ kind: "shower", name: e.name, count: Math.max(...e.cycles.map((c) => c.used)), unit: "душові сітки", norm: null, daily: e.Q.tot, residents: 0, shop: null, object: null, events: e.cycles.map((c) => ({ start: clock(c.start), length: c.minutes ?? 60, volume: c.V.tot })) });
+    for (const e of entries.steady ?? []) if (e.daily === false) skipped.push(e.name); else add({ kind: e.kind === "watering" ? "water" : "other", name: e.name, count: null, unit: "", norm: null, daily: e.Q.tot, residents: 0, shop: null, object: null, events: (e.events ?? []).map((v) => ({ start: v.start ?? null, length: v.length, volume: e.Q.tot / e.events.length })) });
+    return { parts, skipped };
+  }
+  const hasTimes = (p) => p.events.length > 0 && p.events.every((e) => e.start !== null);
+  // Який графік пропонується: години зі збереженого розрахунку, далі графік за K для мешканців, далі графік такої будівлі з книги.
+  const suggest = (p) => hasTimes(p) ? "times" : p.residents ? "k" : p.object ?? "even";
+  function partHours(p, max, served, alpha) {
+    const mode = p.graph === "auto" ? suggest(p) : p.graph, hours = zeros(), spread = (shares) => { const t = sum(shares) || 1; return shares.map((x) => max * x / t); };
+    const k = p.residents ? alpha * beta(served) : null;
+    if (mode === "times" && hasTimes(p)) {
+      const scale = max / (sum(p.events.map((e) => e.volume)) || 1);
+      for (const e of p.events) {
+        // Цех із 8-годинною зміною: частки за таблицею 15. Решта рівномірно від початку до кінця, з точністю до хвилини.
+        if (p.shop && e.length === 480 && e.start % 60 === 0) SHIFT[p.shop].forEach((x, i) => { hours[H(e.start / 60 + i)] += e.volume * scale * x / 100; });
+        else for (let m = e.start, end = e.start + e.length; m < end;) { const next = Math.min(end, (Math.floor(m / 60) + 1) * 60); hours[H(Math.floor(m / 60))] += e.volume * scale * (next - m) / e.length; m = next; }
+      }
+      return { mode, k, hours };
+    }
+    if (mode === "k") return { mode, k, auto: nearest(k ?? 1.2), hours: spread(GRAPHS[GRAPH_K.indexOf(nearest(k ?? 1.2))]) };
+    if (mode === "own") return { mode, k, hours: spread(fromPeriods(p.periods)), given: sum(fromPeriods(p.periods)) };
+    if (OBJECTS[mode]) return { mode, k, hours: spread(OBJECTS[mode][1]) };
+    return { mode: "even", k, hours: hours.map(() => max / 24) };
+  }
+
+  function consumer(c, served = 0) {
     const hours = zeros(), excluded = zeros(), household = zeros();
     if (c.type === "homes") {
       const avg = c.people * c.norm / 1000 * (1 + c.extra / 100), max = avg * c.kd, b = beta(c.people), k = c.alpha * b;
@@ -44,15 +87,25 @@ const Core = (() => {
     }
     if (c.type === "plant") for (let s = 0; s < c.shifts.length; s++) {
       const x = c.shifts[s], start = c.start + 8 * s;
-      for (let i = 0; i < 8; i++) hours[H(start + i)] += x.tech / 8;
+      if (c.techMode !== "own") for (let i = 0; i < 8; i++) hours[H(start + i)] += x.tech / 8;
       for (const [kind, liters] of [["cold", 25], ["hot", 45]]) SHIFT[kind].forEach((p, i) => { const q = x[kind] * liters / 1000 * p / 100; hours[H(start + i)] += q; household[H(start + i)] += q; });
       const shower = x.nets * c.netNorm / 1000; hours[H(start + 8)] += shower; excluded[H(start + 8)] += shower;
+    }
+    if (c.type === "plant" && c.techMode === "own") fromPeriods(c.periods).forEach((q, h) => { hours[h] += q; });
+    if (c.type === "building") {
+      const avg = zeros(), people = sum(c.parts.map((p) => p.on ? p.residents : 0));
+      const parts = c.parts.map((p) => {
+        const max = p.on ? p.daily * (p.residents ? c.kd : 1) : 0, x = partHours(p, max, served, c.alpha);
+        x.hours.forEach((q, h) => { hours[h] += q; if (p.kind === "shower" || p.kind === "water") excluded[h] += q; else if (!p.residents && !p.own) household[h] += q; });
+        return { ...x, max };
+      });
+      return { c, hours, excluded, household, parts, residents: people, avg: sum(c.parts.map((p) => p.on && p.residents ? p.daily : 0)), max: sum(hours) };
     }
     if (c.type === "water") {
       const list = [...Array(24).keys()].filter((h) => c.spans.some(([a, b]) => inHours(h, a, b)));
       list.forEach((h) => { hours[h] = excluded[h] = c.volume / list.length; });
     }
-    if (c.type === "object") OBJECTS[c.kind][1].forEach((p, h) => { hours[h] = c.volume * p / 100; });
+    if (c.type === "object") { const shares = c.kind === "own" ? fromPeriods(c.periods) : OBJECTS[c.kind][1], t = sum(shares) || 1; shares.forEach((p, h) => { hours[h] = c.volume * p / (c.kind === "own" ? t : 100); }); }
     return { c, hours, excluded, household, max: sum(hours) };
   }
 
@@ -78,15 +131,16 @@ const Core = (() => {
   }
 
   function calculate(s) {
-    const items = s.consumers.map(consumer), use = zeros(), ex = zeros();
+    const people = sum(s.consumers.map((c) => c.type === "homes" ? c.people : c.type === "building" ? sum(c.parts.map((p) => p.on ? p.residents : 0)) : 0));
+    const items = s.consumers.map((c) => consumer(c, people)), use = zeros(), ex = zeros();
     items.forEach((x) => x.hours.forEach((v, h) => { use[h] += v; ex[h] += x.excluded[h]; }));
     const total = sum(use), avg = total / 24, max = Math.max(...use), min = Math.min(...use);
     const maxHour = use.indexOf(max), minHour = use.indexOf(min);
-    const homes = items.filter((x) => x.c.type === "homes"), people = sum(homes.map((x) => x.c.people));
+    const homes = items.filter((x) => x.c.type === "homes" || x.residents > 0);
     // П. 6.2.10 ДБН: для пожежі на підприємстві не враховують побутових потреб працівників, миття й поливу.
     if (!homes.length) items.forEach((x) => x.household.forEach((v, h) => { ex[h] += v; }));
     // Режими п. 8.10 ДБН: середня доба і найменша година найменшої доби, лише для забудови.
-    const meanDay = sum(homes.map((x) => x.avg)) / 24, leastHour = sum(homes.map((x) => x.avg * s.least.kd / 24 * s.least.alpha * beta(x.c.people, BETA_MIN)));
+    const meanDay = sum(homes.map((x) => x.avg)) / 24, leastHour = sum(homes.map((x) => x.avg * s.least.kd / 24 * s.least.alpha * beta(x.residents ? people : x.c.people, BETA_MIN)));
     // Схеми: steps і even — НС I, резервуар, НС II, мережа з баштою; follow — те саме без башти; direct — НС I подає одразу в мережу з баштою.
     const p = s.pumps, on = zeros().map((_, h) => p.first === "hours" ? inHours(h, p.on, p.off) : true), hours1 = on.filter(Boolean).length, pump1 = on.map((x) => x ? total / hours1 : 0), direct = p.mode === "direct";
     let steps = null, pump2;
@@ -115,5 +169,5 @@ const Core = (() => {
       fire: { count, outer, q1, q: qFire, known, from: window3, need: best, refill, water: fireWater, volume: wFire, line },
       tankTotal: direct ? wFire : tank.volume + wFire + single + wBreak + s.tank.other, single, wBreak, towerFire, towerTotal: tower.volume + towerFire, transit, transitHour };
   }
-  return { FIRE5, GRAPH_K, GRAPHS, OBJECTS, calculate, consumer, bestSteps, twoSteps, storage, nearest, beta, sum, inHours };
+  return { readBuilding, suggest, hasTimes, fromPeriods, FIRE5, GRAPH_K, GRAPHS, OBJECTS, calculate, consumer, bestSteps, twoSteps, storage, nearest, beta, sum, inHours };
 })();
