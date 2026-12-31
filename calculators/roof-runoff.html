@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<title>Дощовий стік з покрівлі — ВК / ЗВК Довідник</title>
-<meta name="description" content="Розрахункова витрата дощових вод з покрівлі за ДБН В.2.5-64:2012: параметри дощу населеного пункту, водозбірні зони, графік K = f(B, n), звіт у PDF.">
+<title>Розрахунок дощового стоку з покрівлі за ДБН В.2.5-64:2012 — ВК / ЗВК Довідник</title>
+<meta name="description" content="Онлайн-калькулятор розрахункової витрати дощових вод з покрівлі за ДБН В.2.5-64:2012: параметри дощу населеного пункту, водозбірні зони, коефіцієнт K. Стояків і відвідних труб не розраховує.">
+<link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/calculators/roof-runoff.html">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/calc.css">
 <style>
@@ -171,6 +172,10 @@
 <p class="sheet-note">Ведіть по графіку курсором або торкніться його: калькулятор покаже K для цієї точки. На розрахунок це не впливає, у ньому завжди n₃ вибраного населеного пункту.</p>
 </div></section>
 <section class="panel docs"><h2>Методика</h2>
+<details><summary>Що рахує калькулятор</summary><p>Розрахункова витрата дощових вод з покрівлі: окремо для кожної водозбірної зони й разом. Потрібні населений пункт або параметри дощу, площа покрівлі та прилеглих стін, довжина стоку, ухил і умови покрівлі.</p>
+<p>Коефіцієнт K калькулятор визначає сам за оцифрованим рисунком 1 ДБН. Інтерактивний графік K = f(B, n) потрібен лише для ознайомлення: перегляд точок на ньому не змінює K у вашому розрахунку.</p>
+<p>Це не повний гідравлічний розрахунок внутрішнього водостоку: стояків і відвідних труб калькулятор не рахує й не підтверджує, що воронок достатньо.</p>
+<p>На цьому сайті також: <a href="../map.html">карта з параметрами дощу</a>, <a href="sewer-hydraulics.html">розрахунок самопливної каналізації</a>, <a href="../reference/normative.html">нормативна база</a>.</p></details>
 <details open><summary>Формули</summary><div class="book" id="book"></div></details>
 <details><summary>Як калькулятор читає графік</summary>
 <ul>

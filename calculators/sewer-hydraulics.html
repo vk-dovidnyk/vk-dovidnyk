@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c6a83"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<title>Гідравлічний розрахунок самопливної каналізації v0.8.0 — ВК / ЗВК Довідник</title>
+<title>Гідравлічний розрахунок самопливної каналізації за ДБН В.2.5-75:2013 — ВК / ЗВК Довідник</title>
+<meta name="description" content="Онлайн-калькулятор побутової та дощової каналізації за ДБН В.2.5-75:2013: наповнення h/D, швидкість і витрата в круглій трубі, перевірка гідравлічних параметрів і нормативних обмежень для заданих діаметра й ухилу.">
+<link rel="canonical" href="https://vk-dovidnyk.github.io/vk-dovidnyk/calculators/sewer-hydraulics.html">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/calc.css">
 <style>
@@ -96,6 +98,10 @@
 <div class="table-wrap"><table class="history-table"><thead><tr><th>№</th><th>Ділянка</th><th>Мережа</th><th>Труба</th><th>ID,&nbsp;мм</th><th>Ухил i</th><th>Q, л/с</th><th>h/D</th><th>v,&nbsp;м/с</th><th>Метод і шорсткість</th><th>Зауваження</th><th class="no-print">Дія</th></tr></thead><tbody id="historyBody"></tbody></table></div>
 </section>
 <section class="panel docs"><h2>Подробиці й методика</h2>
+<details><summary>Що рахує калькулятор</summary><p>Гідравлічний розрахунок ділянки побутової або дощової каналізації з круглих труб. За витратою, ухилом і діаметром калькулятор знаходить наповнення h/D та швидкість, а за наповненням пропускну здатність труби.</p>
+<p>Діаметр та ухил задаєте ви. Для них калькулятор перевіряє гідравлічні параметри й нормативні обмеження ДБН В.2.5-75:2013: наповнення, швидкість, найменший діаметр і найменший ухил. Де норма не дає однозначної відповіді, він просить перевірити вручну.</p>
+<p>Витрату стоків калькулятор не визначає: її вводять готовою.</p>
+<p>На цьому сайті також: <a href="../reference/pipe-tables.html">гідравлічні таблиці труб і таблиці за Лукиних</a>, <a href="roof-runoff.html">дощовий стік з покрівлі</a>, <a href="../reference/normative.html">нормативна база</a>.</p></details>
 <details><summary>Проміжні результати</summary><div id="intermediate" class="table-wrap"></div></details>
 <details><summary>Нормативні перевірки</summary><div id="normative"></div></details>
 <details><summary>Формули</summary><p>В одному розрахунку застосовується лише один метод. Номери (10)–(15) взято з п. 8.2.1 ДБН В.2.5-75:2013, літерами позначено формули, яких у цьому пункті немає.</p><div class="book" id="book"></div></details>

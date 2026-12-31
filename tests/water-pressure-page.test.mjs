@@ -181,7 +181,6 @@ test("PDF-звіт містить версії, дату й обидві пер�
   await calculate(pe(110, "11", { segment: "Тест", flow: flowFor(3000 * 1.307e-6 / 0.09, 90) }));
   await page.click("#addRecord");
   const version = await page.textContent("#calcVersion");
-  assert.ok((await page.title()).includes(` v${version} `));
   assert.equal(await page.evaluate(() => CALC_VERSION), version);
   for (const mode of ["table", "note", "full"]) {
     const text = await page.evaluate((m) => { fillReport(m); return document.getElementById("printReportRoot").textContent; }, mode);
