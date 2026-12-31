@@ -14,7 +14,7 @@ import { consumer, custom, cycle, data, fixtures, pool, shift, showers, water, w
 
 const engine = createRequire(import.meta.url)("playwright")[process.env.BROWSER || "chromium"];
 const root = new URL("../", import.meta.url);
-const ORIGIN = "https://projects.test", FILE = "/calculators/water-consumption-dbn-64.html", PAGE = ORIGIN + FILE, PROJECTS = ORIGIN + "/projects.html", SAMPLE = "tests/data/projects/zrazok-vodospozhyvannia-v1.vk-project.json", SAMPLE_11 = "tests/data/projects/zrazok-vodospozhyvannia-0.3.0.vk-project.json";
+const ORIGIN = "https://projects.test", FILE = "/calculators/water-consumption-dbn-64.html", PAGE = ORIGIN + FILE, PROJECTS = ORIGIN + "/projects.html", SAMPLE = "tests/data/projects/zrazok-vodospozhyvannia-v1.vk-project.json", SAMPLE_11 = "tests/data/projects/zrazok-vodospozhyvannia-0.3.0.vk-project.json", SAMPLE_12 = "tests/data/projects/zrazok-vodospozhyvannia-0.4.0.vk-project.json";
 const PAYLOAD = `"'><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".csv": "text/csv", ".json": "application/json" };
 const VERSION = `const CALC_VERSION = "${HOST.CALC_VERSION}"`, NEWER = (x) => x.replace(VERSION, 'const CALC_VERSION = "9.0.0"');
@@ -660,6 +660,19 @@ test("чернетка версії 0.3.0 продовжується зі сво
   const now = await again.evaluate(() => host.captureInputs());
   same(now.items, inputs.items); assert.deepEqual([now.specific, now.heat.loss, now.heat.hot, now.drain, now.climate], ["N", "pipes", 55, 8, inputs.climate]);
   assert.match(await flat(again, "#dailyFlows"), /15,529/);
+});
+
+test("зразок версії 0.4.0: три редакції відкриваються без змін, числа ті самі, порівнювати нічого", async () => {
+  const { payload } = JSON.parse(read(SAMPLE_12)), first = await open(), saved = payload.revisions.map((x) => x.snapshot);
+  assert.deepEqual(saved.map((x) => [x.calcVersion, x.methodVersion, x.adapterDataVersion, x.items[0].inputs.specific, x.items[0].inputs.heat.loss, x.items[0].inputs.items.length]), [["0.4.0", "1.2", 2, "U", "percent", 5], ["0.4.0", "1.2", 2, "N", "pipes", 2], ["0.4.0", "1.2", 2, "each", "percent", 7]]);
+  for (const snapshot of saved) {
+    same((await readBack(snapshot)).items, snapshot.items);
+    const { results } = (await first.evaluate(([{ itemId, inputs }]) => { host.setRecords([{ itemId, inputs }]); return adapter.createSnapshot(); }, snapshot.items)).items[0]; same(results, snapshot.items[0].results);
+  }
+  await store(first, "async (s, text) => { await s.importFile(new Blob([text])); }", read(SAMPLE_12));
+  const id = await store(first, "async (s) => (await s.getProject((await s.listProjects())[0].id)).calculations[0].id"), page = await openCalculation(id);
+  same((await revisions(page, id)).map((x) => x.snapshot).reverse(), saved); same(await page.evaluate(() => host.captureInputs()), saved[2].items[0].inputs);
+  assert.match(await bar(page), /Незбережених змін немає/); assert.ok(await page.locator("#projectCompare").isHidden());
 });
 
 test("PDF-звіт проєкту за методикою 1.2: зведена таблиця, хід розрахунку й стоки ті самі, що в калькуляторі; звіт старої редакції без нових розділів", async () => {

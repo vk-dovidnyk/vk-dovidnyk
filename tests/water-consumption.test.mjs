@@ -671,7 +671,7 @@ test("ТЗ В-3: зведена таблиця має рядок кожного 
   await page.close();
 });
 
-test("ТЗ Р-5: кількість страв автоматично й власноруч (898 і 1150); час роботи й місця тоді не впливають", async () => {
+test("ТЗ Ф-6: кількість страв автоматично й власноруч (898 і 1150); час роботи й місця тоді не впливають", async () => {
   const { page, errors } = await open();
   await page.selectOption("#consumer", "29");
   await page.fill("#foodSeats", "100"); await page.selectOption("#foodMode", "canteen"); await page.fill("#foodHours", "8");
@@ -694,7 +694,7 @@ test("ТЗ Р-5: кількість страв автоматично й вла�
   await page.close();
 });
 
-test("ТЗ В-1: час приймається як 8, 830, 8:30 і завжди показується на 24 год", async () => {
+test("ТЗ Ф-1: час приймається як 8, 830, 8:30 і завжди показується на 24 год", async () => {
   const { page, errors } = await open();
   await page.selectOption("#consumer", "52");
   for (const [typed, shown] of [["8", "08:00"], ["830", "08:30"], ["8:30", "08:30"], ["8.30", "08:30"], ["2000", "20:00"], ["23:59", "23:59"], ["0", "00:00"]]) { await page.fill("#start", typed); await page.locator("#start").blur(); assert.equal(await page.inputValue("#start"), shown, typed); }
@@ -707,7 +707,7 @@ test("ТЗ В-1: час приймається як 8, 830, 8:30 і завжди
   await page.close();
 });
 
-test("ТЗ Р-7: тепловтрати відсотком або за довжинами, не разом; температура гарячої води змінює тепло, а не воду", async () => {
+test("ТЗ Р-7 і Р-9: тепловтрати відсотком або за довжинами, не разом; температура гарячої води змінює тепло, а не воду", async () => {
   const { page, errors, add } = await open(), heat = () => text(page, "#heatTable");
   await add(52, 100); await page.evaluate(() => { document.getElementById("heatInput").open = true; });
   const water = await cells(page, [...DAY, ...HOUR, ...SECOND]);
@@ -716,6 +716,8 @@ test("ТЗ Р-7: тепловтрати відсотком або за довж�
   await page.fill("#thWater", "60");
   assert.match(await heat(), /th = 60 °С.*9,65.*167,028/); // 1,16 × 0,1375 × 55 × 1,1; 1,16 × 2,38 × 55 × 1,1
   assert.deepEqual(await cells(page, [...DAY, ...HOUR, ...SECOND]), water, "витрат води температура не змінює");
+  assert.match(await text(page, "#infoNotes") + await text(page, "#tableNotes"), /температур.*60 °С/i, "сказано, що температуру змінив користувач");
+  await page.fill("#thWater", "5"); assert.equal(await heat(), "Перевірте температуру й тепловтрати."); assert.match(await text(page, "#tableNotes"), /Теплове навантаження не пораховано/); // гаряча має бути гарячішою за холодну
   await page.fill("#thWater", "55"); await page.fill("#lossPercent", "0");
   assert.match(await heat(), /7,975.*138,04/);
   await page.fill("#lossPercent", "25");
