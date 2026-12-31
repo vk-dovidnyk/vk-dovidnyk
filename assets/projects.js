@@ -680,6 +680,12 @@ const VKProjects = (() => {
     // Рядки перегляду: записи названо всі, числа ті самі, що в display.
     const shownRows = new Set(rows.map(([, value]) => value));
     if ([...Object.keys(cellsOf), "heat"].some((id) => !shownRows.has(display[id])) || everyone.some((e, i) => !rows.some(([name]) => name === `${i + 1}. ${e.name}`))) wrong(where + ".rows", "рядки не відповідають збереженим даним");
+    if (modern) {
+      const text = (name) => rows.find(([x]) => x === name)?.[1], hot = text("Температура гарячої води, °С"), drain = text("Оцінка стоків, л/с");
+      if ((drain !== undefined) !== (b.drain !== null)) wrong(where + ".rows", "рядки не відповідають збереженим даним");
+      if (b.drain) { if (b.drain.ls === null) { if (!drain.startsWith(UNKNOWN)) wrong(where + ".rows", "рядки не відповідають збереженим даним"); } else checkNumbers(drain.split(". ")[0], [shown(b.drain.ls, 0, 0.0005)], where + ".rows"); }
+      checkNumbers(hot ?? "", [shown(set.hot, 0, 0.005)], where + ".rows");
+    }
 
     // Застереження: про все, чого бракує, має бути сказано, а зайвого «неповно» бути не може.
     const lost = Object.values(cellsOf).slice(0, 4).flatMap((x) => STREAMS.flatMap((s) => x[s].missing)), reasons = new Set(lost.map((x) => x.reason)), ids = new Set(checks.map((x) => x.id.replace(/-\d+$/, "")));

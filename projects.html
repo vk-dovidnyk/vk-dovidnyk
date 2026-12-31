@@ -126,9 +126,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
 <script src="assets/site.js"></script>
-<script src="assets/projects.js?v=70746ce5"></script>
+<script src="assets/projects.js?v=493ea09b"></script>
 <script src="assets/water-consumption-core.js?v=1865b4eb"></script>
-<script src="assets/water-consumption-report.js?v=614a20f6"></script>
+<script src="assets/water-consumption-report.js?v=9b408147"></script>
 <script src="assets/projects-report.js?v=0b0007e3"></script>
 <script>
 // Сторінка показує й змінює записи сховища assets/projects.js. Інженерних формул тут немає: числа беруться зі збережених знімків.
@@ -754,7 +754,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:no
   function itemView(item) {
     const list = (title, values) => values.length ? [el("h3", {}, title), el("ul", {}, values)] : [];
     // Водоспоживання: рядок про житло лишається тільки там, де житло є. Сам запис не змінюється.
-    const saved = item.balance ? item.rows.flatMap((row) => (row[0] === "Житло" ? WaterReport.ruleOf({ input: item.inputs, result: item.balance }) : [row])) : item.rows;
+    const saved = item.balance ? item.rows.flatMap((row) => (row[0] === "Житло" ? WaterReport.ruleOf({ input: item.inputs, result: item.balance }).slice(0, 1) : [row])) : item.rows;
     const rows = item.rows.length || !item.display ? saved : [["Труба", item.adopted.pipe], ["Q, л/с", item.display.Q], ["v, м/с", item.display.v], ["HΣ, м", item.display.H]].filter(([, value]) => value);
     return el("div", { className: "item" },
       !item.complete && line("warn", "Лише перегляд: у цьому записі недостатньо вихідних даних."),

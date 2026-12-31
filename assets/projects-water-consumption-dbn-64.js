@@ -126,7 +126,7 @@ const VKWaterConsumption = typeof VKProjectCalculator === "undefined" ? undefine
       ...base, adopted: { climate: shot.climate.text, residential }, results: flat(r), balance: R.pack(shot), state, status: statusOf(r, state), checks: checksOf(shot.notes),
       display: { ...Object.fromEntries(Object.keys(FLOWS).map((id) => [id, three(r, id)])), heat: heatText(r) },
       rows: [
-        ["Кліматичний район", shot.climate.text], ...(site ? [["Місце, для якого взято норми", site.name], ["Код КАТОТТГ", site.code]] : []), ["Житло", residential],
+        ["Кліматичний район", shot.climate.text], ...(site ? [["Місце, для якого взято норми", site.name], ["Код КАТОТТГ", site.code]] : []), ["Житло", residential], ...(r.entries.consumers.length ? [["Питома витрата", R.SPECIFIC[inputs.specific]]] : []),
         ...entries.map((e, i) => [`${i + 1}. ${e.name}`, R.describe(e)]),
         ...Object.entries(FLOWS).map(([id, [name, unit]]) => [`${name}, ${unit}: загальна / гаряча / холодна`, three(r, id)]),
         ["Температура холодної води, °С", R.fmt(r.heat.t.winter)], ["Температура гарячої води, °С", R.fmt(r.heat.hot)], ["Тепловтрати труб", r.heat.mode === "percent" ? `${R.fmt(r.heat.percent)} % від тепла на нагрівання, проєктне припущення` : `за довжиною труб, формула (7): ${R.fmt(r.heat.kw, 3)} кВт`],

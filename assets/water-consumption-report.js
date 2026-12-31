@@ -294,7 +294,7 @@ const WaterReport = (() => {
     return [
       single("№", 0, (x) => String(x.no)), single("Споживач", 0, (x) => esc(x.e.name), "name"), single("Кількість U за добу", 1, (x) => fmt(amountOf(x.e))), single("Одиниця", 1, (x) => esc(x.e.kind === "watering" ? `м² × ${x.e.times}` : x.e.unit), "unit"),
       ...[["заг.", "tot"], ["гар.", "hot"]].map(([title, s]) => ({ group: "Норма, л/добу", title, part: 1, cls: s, row: (x) => (x.e.norm ? fmt(x.e.norm[s], 3) : "—") })),
-      ...[["N", "tot"], ["N<sup>h</sup>", "hot"], ["N<sup>c</sup>", "cold"]].map(([title, s]) => ({ group: "Прилади", title, part: 1, cls: "", row: (x) => (x.row.read ? (x.e.n && x.e.n[s] !== null ? fmt(x.e.n[s], 0) : "= U") : "—") })),
+      ...[["N", "tot"], ["N<sup>h</sup>", "hot"], ["N<sup>c</sup>", "cold"]].map(([title, s]) => ({ group: "Прилади", title, part: 1, cls: "", row: (x) => (x.row.read ? (x.e.n && x.e.n[s] !== null ? fmt(x.e.n[s], 0) : "=\u00a0U") : "—") })),
       single("T, год", 1, (x) => hoursText(x.e)), single("Графік", 1, (x) => whenText(x.e), "when"),
       single("Питому віднесено до", 1, (x) => (x.row.read ? (x.row.read.method === "А.5" ? `${x.row.read.basis} = ${S.map((s) => fmt(x.row.read.count[s], 0)).join(" / ")}` : `U = ${fmt(x.row.read.count.tot, 0)}, ${esc(x.row.read.method ?? "")}`) : "—"), "base"),
       ...flows("QT", 1, 3, r.daily.average), ...three("k<sub>d</sub>", 1, (x, s) => (x.row.kd[s] === null ? "—" : fmt(x.row.kd[s])), () => "", (s) => (oneKd && oneKd.max[s].kd !== null ? fmt(oneKd.max[s].kd) : "")), ...flows("Qmax", 1, 3, r.daily.maximum),
