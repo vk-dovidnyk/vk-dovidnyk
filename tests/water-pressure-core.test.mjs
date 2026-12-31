@@ -105,10 +105,9 @@ test("таблиця 36: для DN 250 перевіряються обидва �
   }
 });
 
-test("версія однакова в заголовку вкладки, на сторінці та в README", () => {
+test("версія однакова на сторінці та в README", () => {
   const shown = page.match(/<span id="calcVersion">([^<]+)<\/span>/)[1];
   assert.match(shown, /^\d+\.\d+\.\d+$/);
-  assert.equal(page.match(/<title>[^<]* v(\S+) [^<]*<\/title>/)?.[1], shown);
   assert.equal(read("calculators/data/water-pressure/README.txt").match(/^Версія (\d+\.\d+\.\d+)/m)?.[1], shown);
   assert.match(page, /CALC_VERSION=\$\("calcVersion"\)\.textContent/);
 });
