@@ -1,0 +1,19 @@
+fire_resistance,category,volume_from_excl_ths_m3,volume_to_incl_ths_m3,flow_l_s,state
+I; II,А; Б; В,0,50,20,value
+I; II,А; Б; В,50,100,30,value
+I; II,А; Б; В,100,200,40,value
+I; II,А; Б; В,200,300,50,value
+I; II,А; Б; В,300,400,60,value
+I; II,А; Б; В,400,500,70,value
+I; II,А; Б; В,500,600,80,value
+I; II,А; Б; В,600,700,90,value
+I; II,А; Б; В,700,800,100,value
+I; II,Г; Д,0,50,10,value
+I; II,Г; Д,50,100,15,value
+I; II,Г; Д,100,200,20,value
+I; II,Г; Д,200,300,25,value
+I; II,Г; Д,300,400,30,value
+I; II,Г; Д,400,500,35,value
+I; II,Г; Д,500,600,40,value
+I; II,Г; Д,600,700,45,value
+I; II,Г; Д,700,800,50,value

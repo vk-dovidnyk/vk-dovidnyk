@@ -1,0 +1,6 @@
+containers_from_incl,containers_to_incl,flow_l_s,state
+30,50,15,value
+51,100,20,value
+100,300,25,value
+301,1000,40,value
+1001,,50,minimum
