@@ -1,0 +1,27 @@
+row,building_type,conditional_height_from_excl_m,conditional_height_to_incl_m,volume_from_m3,volume_from_included,volume_to_incl_m3,jets,jet_flow_min_l_s,state,reference
+1,residential,26.5,47,,,,1,2.5,value,
+1,residential,47,73.5,,,,2,2.5,value,
+1,residential,73.5,100,,,,,,reference,ДБН В.2.2-24 (замінено на ДБН В.2.2-41:2019)
+2,dormitory_public,0,26.5,5000,yes,25000,1,2.5,value,
+2,dormitory_public,0,26.5,25000,no,,2,2.5,value,
+2,dormitory_public,26.5,47,,,25000,2,2.5,value,
+2,dormitory_public,26.5,47,25000,no,,3,2.5,value,
+2,dormitory_public,47,73.5,,,50000,4,5,value,
+2,dormitory_public,47,73.5,50000,no,,8,5,value,
+2,dormitory_public,73.5,100,,,,,,reference,ДБН В.2.2-24 (замінено на ДБН В.2.2-41:2019)
+3,culture_leisure_halls,,,,,,,,reference,ДБН В.2.2-16
+4,administrative_amenity,0,47,5000,yes,25000,1,2.5,value,
+4,administrative_amenity,0,47,25000,no,,2,2.5,value,
+4,administrative_amenity,47,,,,50000,4,2.5,value,
+4,administrative_amenity,47,,50000,no,,8,2.5,value,
+5,multifunctional,0,26.5,5000,yes,25000,2,2.5,value,
+5,multifunctional,0,26.5,25000,no,,3,2.5,value,
+5,multifunctional,26.5,47,,,25000,3,2.5,value,
+5,multifunctional,26.5,47,25000,no,,4,2.5,value,
+5,multifunctional,47,73.5,,,50000,4,5,value,
+5,multifunctional,47,73.5,50000,no,,8,5,value,
+6,religious,,,,,,,,reference,Посібник з проектування культових будинків; ДБН В.2.2-9
+7,trade,,,5000,yes,25000,2,2.5,value,
+7,trade,,,25000,unclear,50000,3,2.5,value,
+7,trade,,,50000,no,,4,2.5,value,
+8,sports,,,,,,,,reference,ДБН В.2.2-13

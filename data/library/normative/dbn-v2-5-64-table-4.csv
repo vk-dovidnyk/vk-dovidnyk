@@ -1,0 +1,41 @@
+fire_resistance,category,volume_from_ths_m3,volume_to_ths_m3,jets,jet_flow_min_l_s,state
+I; II; IIIa,А; Б; В,0.5,5,2,2.5,value
+I; II; IIIa,А; Б; В,5,10,2,5,value
+I; II; IIIa,А; Б; В,10,50,2,5,value
+I; II; IIIa,А; Б; В,50,100,2,5,value
+I; II; IIIa,А; Б; В,100,200,2,5,value
+I; II; IIIa,А; Б; В,200,300,3,5,value
+I; II; IIIa,А; Б; В,300,400,3,5,value
+I; II; IIIa,А; Б; В,400,500,4,5,value
+III,В,0.5,5,2,2.5,value
+III,В,5,10,2,5,value
+III,В,10,50,2,5,value
+III,В,50,100,2,5,value
+III,В,100,200,2,5,value
+III,В,200,300,,,blank
+III,В,300,400,,,blank
+III,В,400,500,,,blank
+III,Г; Д,0.5,5,,,dash
+III,Г; Д,5,10,2,2.5,value
+III,Г; Д,10,50,2,2.5,value
+III,Г; Д,50,100,2,2.5,value
+III,Г; Д,100,200,2,2.5,value
+III,Г; Д,200,300,,,dash
+III,Г; Д,300,400,,,dash
+III,Г; Д,400,500,,,dash
+IIIb; IV; IVa; V,В,0.5,5,2,2.5,value
+IIIb; IV; IVa; V,В,5,10,2,5,value
+IIIb; IV; IVa; V,В,10,50,2,5,value
+IIIb; IV; IVa; V,В,50,100,,,dash
+IIIb; IV; IVa; V,В,100,200,,,dash
+IIIb; IV; IVa; V,В,200,300,,,dash
+IIIb; IV; IVa; V,В,300,400,,,dash
+IIIb; IV; IVa; V,В,400,500,,,dash
+IIIb; IV; IVa; V,Г; Д,0.5,5,,,dash
+IIIb; IV; IVa; V,Г; Д,5,10,2,2.5,value
+IIIb; IV; IVa; V,Г; Д,10,50,2,2.5,value
+IIIb; IV; IVa; V,Г; Д,50,100,,,dash
+IIIb; IV; IVa; V,Г; Д,100,200,,,dash
+IIIb; IV; IVa; V,Г; Д,200,300,,,dash
+IIIb; IV; IVa; V,Г; Д,300,400,,,dash
+IIIb; IV; IVa; V,Г; Д,400,500,,,dash

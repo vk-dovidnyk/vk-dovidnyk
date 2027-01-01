@@ -1,0 +1,15 @@
+population_from_excl,population_to_incl,simultaneous_fires,flow_up_to_2_floors_l_s,state_up_to_2_floors,flow_3_floors_and_more_l_s
+0,1000,1,5,value,10
+1000,5000,1,10,value,10
+5000,10000,1,10,value,15
+10000,25000,2,10,value,15
+25000,50000,2,20,value,25
+50000,100000,2,25,value,35
+100000,200000,3,,not_normed,40
+200000,300000,3,,not_normed,55
+300000,400000,3,,not_normed,70
+400000,500000,3,,not_normed,80
+500000,600000,3,,not_normed,85
+600000,700000,3,,not_normed,90
+700000,800000,3,,not_normed,95
+800000,1000000,3,,not_normed,100

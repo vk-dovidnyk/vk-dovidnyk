@@ -1,0 +1,85 @@
+fire_resistance,category,volume_from_excl_ths_m3,volume_to_incl_ths_m3,flow_l_s,state
+I; II,Г; Д,0,3,10,value
+I; II,Г; Д,3,5,10,value
+I; II,Г; Д,5,20,10,value
+I; II,Г; Д,20,50,10,value
+I; II,Г; Д,50,200,15,value
+I; II,Г; Д,200,400,20,value
+I; II,Г; Д,400,600,25,value
+I; II,А; Б; В,0,3,10,value
+I; II,А; Б; В,3,5,10,value
+I; II,А; Б; В,5,20,15,value
+I; II,А; Б; В,20,50,20,value
+I; II,А; Б; В,50,200,30,value
+I; II,А; Б; В,200,400,35,value
+I; II,А; Б; В,400,600,40,value
+III,Г; Д,0,3,10,value
+III,Г; Д,3,5,10,value
+III,Г; Д,5,20,15,value
+III,Г; Д,20,50,25,value
+III,Г; Д,50,200,35,value
+III,Г; Д,200,400,,dash
+III,Г; Д,400,600,,dash
+III,В,0,3,10,value
+III,В,3,5,15,value
+III,В,5,20,20,value
+III,В,20,50,30,value
+III,В,50,200,40,value
+III,В,200,400,,dash
+III,В,400,600,,dash
+IIIa,Г; Д,0,3,10,value
+IIIa,Г; Д,3,5,10,value
+IIIa,Г; Д,5,20,15,value
+IIIa,Г; Д,20,50,15,value
+IIIa,Г; Д,50,200,20,value
+IIIa,Г; Д,200,400,,dash
+IIIa,Г; Д,400,600,,dash
+IIIa,А; Б; В,0,3,15,value
+IIIa,А; Б; В,3,5,15,value
+IIIa,А; Б; В,5,20,20,value
+IIIa,А; Б; В,20,50,25,value
+IIIa,А; Б; В,50,200,35,value
+IIIa,А; Б; В,200,400,,dash
+IIIa,А; Б; В,400,600,,dash
+IIIb,Г; Д,0,3,15,value
+IIIb,Г; Д,3,5,20,value
+IIIb,Г; Д,5,20,25,value
+IIIb,Г; Д,20,50,35,value
+IIIb,Г; Д,50,200,,dash
+IIIb,Г; Д,200,400,,dash
+IIIb,Г; Д,400,600,,dash
+IIIb,В,0,3,20,value
+IIIb,В,3,5,25,value
+IIIb,В,5,20,30,value
+IIIb,В,20,50,45,value
+IIIb,В,50,200,,dash
+IIIb,В,200,400,,dash
+IIIb,В,400,600,,dash
+IV,Г; Д,0,3,10,value
+IV,Г; Д,3,5,15,value
+IV,Г; Д,5,20,20,value
+IV,Г; Д,20,50,30,value
+IV,Г; Д,50,200,,dash
+IV,Г; Д,200,400,,dash
+IV,Г; Д,400,600,,dash
+IV; V,В; Д,0,3,15,value
+IV; V,В; Д,3,5,20,value
+IV; V,В; Д,5,20,25,value
+IV; V,В; Д,20,50,40,value
+IV; V,В; Д,50,200,,dash
+IV; V,В; Д,200,400,,dash
+IV; V,В; Д,400,600,,dash
+IVa,Г; Д,0,3,20,value
+IVa,Г; Д,3,5,25,value
+IVa,Г; Д,5,20,30,value
+IVa,Г; Д,20,50,40,value
+IVa,Г; Д,50,200,,dash
+IVa,Г; Д,200,400,,dash
+IVa,Г; Д,400,600,,dash
+IVa,В,0,3,25,value
+IVa,В,3,5,30,value
+IVa,В,5,20,35,value
+IVa,В,20,50,50,value
+IVa,В,50,200,,dash
+IVa,В,200,400,,dash
+IVa,В,400,600,,dash
